@@ -2,7 +2,7 @@
 
 Estrategia geopolítica por turnos simultáneos sobre el mapa de América Latina: 24 países, 134 provincias y ningún dado. Fase 1: prototipo jugable completo contra la IA.
 
-**Para jugar**, abre [`jugar.html`](jugar.html) con doble clic. Es un solo archivo, sin instalación ni conexión, y funciona en ordenador y móvil.
+**Para jugar**, descarga [`jugar.html`](jugar.html) y ábrelo con doble clic. Es un solo archivo, sin instalación ni conexión, y funciona en ordenador y móvil.
 
 ## Cómo se juega
 

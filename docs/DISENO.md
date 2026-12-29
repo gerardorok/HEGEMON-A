@@ -180,7 +180,7 @@ Tres cambios nacieron de estas mediciones: Vanguardia e Influencia pasaron a med
 
 1. **Qué es América Latina.** Decidido: entran los 20 Estados de lengua española, portuguesa y francesa y también Belice, Guyana, Surinam y Puerto Rico. La Guayana Francesa sigue como zona neutral; falta decidir si entra.
 2. **Territorios en disputa real** (Malvinas, Esequibo). Decidido: quedan fuera del juego. Guyana se juega sin el Esequibo, que se dibuja neutral.
-3. **Repositorio.** Decidido: tendrá uno propio. Hasta la mudanza vive en `hegemonia/`, aislado de BUNKAAR.
+3. **Repositorio.** Decidido: el juego vive en este repositorio propio.
 4. **Servidor para la Fase 5.** Pendiente; no condiciona nada de lo anterior.
 
 ## Plan de implementación de la Fase 1 (completado)
