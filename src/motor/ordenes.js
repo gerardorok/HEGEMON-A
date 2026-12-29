@@ -14,6 +14,8 @@ export function orderCost(s, c, o) {
   switch (o.t) {
     case 'invertir': { const k = investCost(s, c, o.area); return k ? { money: k.money, res: 0, cap: k.cap } : null; }
     case 'reclutar': return { money: o.n * B.recruit.money, res: o.n * B.recruit.res, cap: o.n * B.recruit.cap };
+    case 'movilizar': return { money: o.n * B.levy.money, res: o.n * B.levy.res, cap: o.n * B.levy.cap };
+    case 'resistir': return { money: 0, res: attackSupply(s.provinces[o.prov]?.troops || 0), cap: 0 };
     case 'fortificar': return { money: B.fort.money, res: B.fort.res, cap: B.fort.cap };
     case 'comprar': return { money: round1(o.n * B.market.buy), res: -o.n, cap: 0 };
     case 'vender': return { money: -round1(o.n * B.market.sell), res: o.n, cap: 0 };
@@ -61,6 +63,20 @@ export function checkOrder(s, c, o, orders = []) {
       if (!mine(o.prov)) return 'No controlas esa provincia.';
       if (s.provinces[o.prov].occupier) return 'No se recluta en territorio ocupado.';
       break;
+    case 'movilizar': {
+      if (!int(o.n)) return 'Cantidad no válida.';
+      if (!mine(o.prov)) return 'No controlas esa provincia.';
+      if (s.provinces[o.prov].occupier) return 'En territorio ocupado no hay reservistas.';
+      const done = orders.filter(q => q.t === 'movilizar' && q.prov === o.prov).reduce((a, q) => a + q.n, 0);
+      if (done + o.n > B.levy.max) return done ? 'Ya no quedan reservistas ahí.' : `Hay ${B.levy.max} divisiones de reservistas por provincia y turno.`;
+      break;
+    }
+    case 'resistir':
+      if (!mine(o.prov)) return 'No controlas esa provincia.';
+      if (!s.provinces[o.prov].troops) return 'No hay tropas que resistan.';
+      if (orders.some(q => q.t === 'resistir' && q.prov === o.prov)) return 'Ya tienen orden de resistir.';
+      if (orders.some(q => q.from === o.prov)) return 'Parte de esas tropas ya tiene otra orden.';
+      break;
     case 'fortificar':
       if (!mine(o.prov)) return 'No controlas esa provincia.';
       if (s.provinces[o.prov].fort >= B.fort.max) return 'Fortificación máxima.';
@@ -99,6 +115,7 @@ export function checkOrder(s, c, o, orders = []) {
   }
   const b = budget(s, c, orders), k = orderCost(s, c, o);
   if (o.t === 'mover' || o.t === 'atacar') {
+    if (orders.some(q => q.t === 'resistir' && q.prov === o.from)) return 'Esas tropas tienen orden de resistir.';
     const free = s.provinces[o.from].troops - (b.used[o.from] || 0);
     if (o.n > free) return free > 0 ? `Solo quedan ${free} divisiones libres.` : 'No quedan divisiones libres ahí.';
   }

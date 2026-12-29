@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Hegemonía</title>
-<meta name="claude:search" content="Juego de estrategia geopolítica por turnos simultáneos sobre un mapa real de América Latina con 24 países y 134 provincias. Se invierte, se negocian alianzas, se declaran guerras y se conquistan provincias que cambian de color en el mapa. Mapa escolar de colores planos, avisos como titulares de prensa. Parecido a Risk, Diplomacy o Civilization, en partidas de hasta media hora contra la IA.">
+<meta name="claude:search" content="Juego de estrategia geopolítica por turnos simultáneos sobre un mapa real de América Latina con 25 países y 138 provincias. Se invierte, se negocian alianzas, se declaran guerras y se conquistan provincias que cambian de color en el mapa. Mapa escolar de colores planos, avisos como titulares de prensa. Parecido a Risk, Diplomacy o Civilization, en partidas de hasta media hora contra la IA.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="src/ui/estilos.css">
 </head>
@@ -11,7 +11,7 @@
 <canvas id="mapa" aria-label="Mapa de América Latina. Toca una provincia para seleccionarla."></canvas>
 
 <main id="inicio">
-  <div id="portada"><h1>Hegemonía</h1><p>Veinticuatro países, un solo mapa y ningún dado. Gana quien mejor entiende el tablero.</p></div>
+  <div id="portada"><h1>Hegemonía</h1><p>Veinticinco países, un solo mapa y ningún dado. Gana quien mejor entiende el tablero.</p></div>
   <div id="eleccion">
     <label class="sel"><span>Elige país aquí o en el mapa</span><select id="pais"></select></label>
     <div id="ficha"></div>
@@ -30,7 +30,7 @@
 <section id="panel" aria-label="Panel de acciones">
   <nav id="pestanas" role="tablist"><button role="tab" data-act="tab" data-tab="provincia" data-i="meta"><span>Provincia</span></button><button role="tab" data-act="tab" data-tab="pais" data-i="alianza"><span>País</span></button><button role="tab" data-act="tab" data-tab="gobierno" data-i="gobierno"><span>Gobierno</span></button><button role="tab" data-act="tab" data-tab="mundo" data-i="mundo"><span>Mundo</span></button><button role="tab" data-act="tab" data-tab="ordenes" data-i="ordenes"><span>Órdenes</span><em id="n-ordenes"></em></button></nav>
   <div id="cuerpo"></div>
-  <footer><button class="b main big" id="terminar" data-act="end"><span>Terminar turno</span></button></footer>
+  <footer><button id="peligro" data-act="sel" hidden></button><button class="b main big" id="terminar" data-act="end"><span>Terminar turno</span></button></footer>
 </section>
 
 <section id="final" hidden><div id="final-texto"></div><div class="lin"><button data-act="replay" aria-label="Repetir la historia de la partida" data-i="sigue"></button><input id="linea" type="range" min="0" max="20" value="0" aria-label="Turno de la partida"><b id="linea-n">Inicio</b></div><button class="b main big" data-act="again"><span>Nueva partida</span></button></section>

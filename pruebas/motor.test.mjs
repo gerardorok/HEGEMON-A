@@ -13,9 +13,9 @@ const turn = (s, orders = {}) => M.resolveTurn(s, orders).state;
 /* Deja una guerra declarada sin combates */
 const atWar = (a = 'COL', b = 'VEN') => { const s = game({ humans: [a] }); s.turn = 3; M.declareWar(s, a, b); s.calls = []; return s; };
 
-test('datos: 24 países, provincias completas y geometría coherente', () => {
-  assert.equal(COUNTRY_LIST.length, 24);
-  assert.equal(new Set(COUNTRY_LIST.map(c => c.color)).size, 24);
+test('datos: 25 países, provincias completas y geometría coherente', () => {
+  assert.equal(COUNTRY_LIST.length, 25);
+  assert.equal(new Set(COUNTRY_LIST.map(c => c.color)).size, 25);
   for (const c of COUNTRY_IDS) {
     assert.ok(M.HOME[c].length >= 3, c + ' tiene pocas provincias');
     assert.ok(M.CAPITAL[c], c + ' no tiene capital');
@@ -238,6 +238,46 @@ test('diplomacia: los aliados vecinos apoyan la defensa', () => {
   const s = atWar('COL', 'ECU'); const alone = M.defensePower(s, 'ecu-oriente', { against: 'COL' }).power;
   M.sign(s, 'PER', 'ECU', 'alianza'); M.declareWar(s, 'PER', 'COL'); troops(s, 'per-loreto', 12);
   assert.ok(M.defensePower(s, 'ecu-oriente', { against: 'COL' }).power > alone);
+});
+
+/* Colombia ocupa el Zulia con pocas tropas y Venezuela tiene al lado con qué recuperarlo */
+const beachhead = () => { const s = atWar(); Object.assign(s.provinces['ven-zulia'], { occupier: 'COL', troops: 3, entrench: 0, since: s.turn }); M.invalidateHoldings(s); troops(s, 'ven-andes', 6); troops(s, 'ven-occidente', 5); troops(s, 'col-bogota', 9); s.countries.COL.res = 60; s.countries.COL.money = 200; return s; };
+const strike = [{ t: 'atacar', from: 'ven-andes', to: 'ven-zulia', n: 6 }, { t: 'atacar', from: 'ven-occidente', to: 'ven-zulia', n: 5 }];
+test('defensa: el peor ataque posible se conoce, y estar a salvo es exacto', () => {
+  const s = beachhead(), m = M.menace(s, 'COL', 'ven-zulia');
+  assert.equal(m.foe, 'VEN'); assert.equal(m.troops, 11); assert.ok(m.ratio > 1 && m.hold < 0.6); assert.equal(M.dangers(s, 'COL')[0].pid, 'ven-zulia');
+  assert.equal(m.power, M.attackPower(s, 'VEN', 'ven-zulia', strike).power);
+  assert.equal(M.controller(turn(s, { VEN: strike }), 'ven-zulia'), 'VEN', 'sin hacer nada, cae');
+  const help = M.defenseOptions(s, 'COL', 'ven-zulia').find(o => o.k === 'reforzar'); assert.equal(help.hold, 1); assert.equal(help.n, m.lack);
+  assert.equal(M.controller(turn(s, { VEN: strike, COL: help.orders }), 'ven-zulia'), 'COL', 'con los refuerzos propuestos, aguanta');
+  const less = help.orders.map((o, i) => (i ? o : { ...o, n: o.n - 1 })).filter(o => o.n); assert.ok(M.menace(s, 'COL', 'ven-zulia', less).ratio > 1, 'con uno menos ya no es seguro');
+});
+test('defensa: los refuerzos propuestos no abren otro agujero', () => {
+  const s = beachhead(), before = M.menaces(s, 'COL').filter(m => m.ratio <= 1).map(m => m.pid), o = M.reinforcements(s, 'COL', 'ven-zulia');
+  for (const p of before) assert.ok((M.menace(s, 'COL', p, o)?.ratio ?? 0) <= 1, p); assert.ok(M.troopsAtBattle(s, 'col-bogota', o) >= 2);
+});
+test('defensa: resistir a toda costa da un 30 % más, clava a las tropas y nadie se repliega', () => {
+  const s = beachhead(), o = { t: 'resistir', prov: 'ven-zulia' }; troops(s, 'ven-zulia', 6);
+  assert.equal(M.checkOrder(s, 'COL', o), null); assert.ok(Math.abs(M.menace(s, 'COL', 'ven-zulia', [o]).defense / M.menace(s, 'COL', 'ven-zulia').defense - 1 - B.stand) < 1e-9);
+  assert.ok(M.checkOrder(s, 'COL', { t: 'mover', from: 'ven-zulia', to: 'col-guajira', n: 1 }, [o])); assert.ok(M.checkOrder(s, 'COL', o, [{ t: 'mover', from: 'ven-zulia', to: 'col-guajira', n: 1 }]));
+  const a = turn(s, { VEN: strike }), b = turn(s, { VEN: strike, COL: [o] }), fight = x => x.log.find(e => e.kind === 'batalla');
+  assert.ok(fight(b).D > fight(a).D); assert.equal(fight(b).defendersLeft, 0); assert.ok(fight(a).defendersLeft > 0); assert.ok(!('stand' in b.provinces['ven-zulia']), 'solo dura un turno');
+});
+test('defensa: los reservistas llegan antes del combate y los reclutas, después', () => {
+  const s = atWar(); troops(s, 'col-santander', 1); troops(s, 'ven-andes', 5); s.countries.COL.money = 200; s.countries.COL.res = 60; s.countries.VEN.res = 60;
+  const hit = [{ t: 'atacar', from: 'ven-andes', to: 'col-santander', n: 4 }], held = c => turn(s, { VEN: hit, COL: c }).log.find(e => e.kind === 'batalla').held;
+  assert.equal(held([]), 1); assert.equal(held([{ t: 'reclutar', prov: 'col-santander', n: 3 }]), 1); assert.equal(held([{ t: 'movilizar', prov: 'col-santander', n: 3 }]), 4);
+  assert.ok(M.checkOrder(s, 'COL', { t: 'movilizar', prov: 'col-santander', n: B.levy.max + 1 })); assert.ok(M.checkOrder(beachhead(), 'COL', { t: 'movilizar', prov: 'ven-zulia', n: 1 }), 'no en territorio ocupado');
+});
+test('defensa: lo que se anuncia para después de conquistar es lo que ocurre', () => {
+  const s = game(); s.countries.COL.res = 60; troops(s, 'col-guajira', 9); troops(s, 'col-santander', 9);
+  const parts = [{ from: 'col-guajira', n: 8 }, { from: 'col-santander', n: 8 }], say = M.aftermath(s, 'COL', 'ven-zulia', parts);
+  const t = turn(s, { COL: [{ t: 'guerra', target: 'VEN' }, ...parts.map(p => ({ t: 'atacar', from: p.from, to: 'ven-zulia', n: p.n }))] }), m = M.menace(t, 'COL', 'ven-zulia');
+  assert.equal(t.provinces['ven-zulia'].troops, say.left); assert.equal(m.troops, say.troops); assert.ok(Math.abs(m.hold - say.hold) < 1e-9);
+});
+test('países: Colombia empieza con el segundo ejército, solo por debajo de Brasil', () => {
+  const s = game(), rank = f => COUNTRY_IDS.slice().sort((a, b) => f(b) - f(a)).slice(0, 2);
+  assert.deepEqual(rank(c => M.armyOf(s, c)), ['BRA', 'COL']); assert.deepEqual(rank(c => M.armyOf(s, c) * M.quality(s, c)), ['BRA', 'COL']);
 });
 
 test('victoria: la meta hay que sostenerla y el límite de turnos siempre cierra la partida', () => {

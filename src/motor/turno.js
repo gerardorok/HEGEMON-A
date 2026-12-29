@@ -41,14 +41,17 @@ export function resolveTurn(prev, ordersBy) {
     if (k) { st.money = round1(st.money - k.money); st.res = round1(st.res - k.res); }
   }
 
-  /* 3 · Movimientos: los refuerzos llegan antes del combate */
+  /* 3 · Movimientos y medidas de emergencia: todo llega antes del combate */
   each('mover', (c, o) => { s.provinces[o.from].troops -= o.n; });
   each('mover', (c, o) => { s.provinces[o.to].troops += o.n; });
+  each('movilizar', (c, o) => { s.provinces[o.prov].troops += o.n; });
+  each('resistir', (c, o) => { s.provinces[o.prov].stand = true; });
 
   /* 4 · Combates */
   const attacks = [];
   each('atacar', (c, o) => { if (atWar(s, c, controller(s, o.to))) attacks.push({ c, from: o.from, to: o.to, n: o.n }); });
   resolveBattles(s, attacks, surprises);
+  for (const pid in s.provinces) delete s.provinces[pid].stand;
 
   /* 5 · Territorio: anexiones, resistencia, obras y reclutas */
   each('anexionar', (c, o) => { if (!annexCheck(s, c, o.prov)) annex(s, c, o.prov); });

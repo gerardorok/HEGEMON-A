@@ -1,4 +1,5 @@
-/* Genera src/datos/mapa.js a partir de Natural Earth (dominio público).
+/* Genera src/datos/mapa.js a partir de Natural Earth (dominio público) y, solo para dividir la Guayana Francesa,
+   de los municipios de IGN Admin Express (Licence Ouverte).
    Agrupa divisiones reales en provincias, simplifica sin romper las fronteras compartidas
    y guarda cada tramo de frontera una sola vez, con las provincias que tiene a cada lado. */
 import fs from 'node:fs';
@@ -7,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { geoAzimuthalEqualArea, geoArea, geoPath } from 'd3-geo';
 import { topology } from 'topojson-server';
 import { presimplify, simplify } from 'topojson-simplify';
-import { mergeArcs, feature } from 'topojson-client';
+import { mergeArcs, feature, mesh } from 'topojson-client';
 import { PROVINCE_LIST, SEA_LINKS } from '../src/datos/provincias.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -20,7 +21,7 @@ async function load(cache, remote) {
   if (!fs.existsSync(file)) {
     console.log('Descargando Natural Earth…', remote);
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    const r = await fetch(URL_NE + remote);
+    const r = await fetch(remote.startsWith('http') ? remote : URL_NE + remote);
     if (!r.ok) throw new Error('Descarga fallida: ' + r.status);
     fs.writeFileSync(file, Buffer.from(await r.arrayBuffer()));
   }
@@ -32,16 +33,65 @@ const towns = (await load('ne_10m_admin_2.geojson', 'ne_10m_admin_2_counties.geo
   .map(f => ({ ...f, properties: { adm0_a3: 'PRI', name: f.properties.NAME_ES } }));
 /* En Guyana los nombres están cambiados de sitio en el campo name; gn_name sí coincide con cada geometría */
 const nameOf = pr => (pr.adm0_a3 === 'GUY' ? pr.gn_name.replace(/ Region$/, '') : pr.name);
-const source = [...states.filter(f => f.properties.adm0_a3 !== 'PRI'), ...towns];
+/* La Guayana Francesa también llega entera. Se parte con los límites entre sus municipios, enganchados a vértices que ya
+   existen en su contorno: así sigue compartiendo exactamente la frontera con Surinam y Brasil. */
+const guyane = states.find(f => f.properties.name === 'Guyane française');
+const communes = await load('guyane-communes.geojson', 'https://raw.githubusercontent.com/gregoiredavid/france-geojson/master/regions/guyane/communes-guyane.geojson');
+const source = [...states.filter(f => f.properties.adm0_a3 !== 'PRI' && f !== guyane), ...towns, ...split(guyane, communes)];
+
+function split(whole, parts) {
+  const groupOf = {}; for (const p of PROVINCE_LIST) if (p.origin === 'GUF') for (const m of p.members) groupOf[m] = p.id;
+  for (const f of parts) if (!groupOf[f.properties.nom]) throw new Error('Municipio sin provincia: ' + f.properties.nom);
+  const t = topology({ c: { type: 'FeatureCollection', features: parts } }), g = x => groupOf[x.properties.nom];
+  const lines = mesh(t, t.objects.c, (a, b) => a !== b && g(a) !== g(b)).coordinates.map(l => l.slice());
+  /* Une los trozos que solo se tocan entre dos: quedan líneas de contorno a contorno o hasta un cruce */
+  const id = p => p.join(), degree = () => { const d = {}; for (const l of lines) for (const e of [l[0], l.at(-1)]) d[id(e)] = (d[id(e)] || 0) + 1; return d; };
+  for (let again = true; again;) {
+    again = false; const d = degree();
+    for (const a of lines) for (const b of lines) {
+      if (a === b || again) continue;
+      for (const [x, y] of [[a, b], [a, [...b].reverse()], [[...a].reverse(), b], [[...a].reverse(), [...b].reverse()]]) if (!again && id(x.at(-1)) === id(y[0]) && d[id(y[0])] === 2) {
+        lines.splice(lines.indexOf(a), 1); lines.splice(lines.indexOf(b), 1); lines.push([...x, ...y.slice(1)]); again = true;
+      }
+    }
+  }
+  const degreeAll = degree();
+  const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+  let faces = [whole.geometry.coordinates[0].slice(0, -1)], pending = lines.filter(l => dist(l[0], l.at(-1)) > 0.05);
+  /* Corta la cara que contiene la línea. Un extremo en un cruce espera a que exista el corte que pasa por él */
+  while (pending.length) {
+    const before = pending.length;
+    for (const l of [...pending].sort((a, b) => b.length - a.length)) {
+      const mid = l[Math.floor(l.length / 2)], k = faces.findIndex(f => within(mid, f)); if (k < 0) throw new Error('Corte fuera del contorno');
+      const f = faces[k], snap = p => { const i = f.reduce((m, q, j) => (dist(q, p) < dist(f[m], p) ? j : m), 0); return { i, d: dist(f[i], p) }; };
+      const a = snap(l[0]), b = snap(l.at(-1)), joint = p => degreeAll[id(p)] > 1;
+      if ((joint(l[0]) && a.d > 1e-9) || (joint(l.at(-1)) && b.d > 1e-9) || a.i === b.i) continue;
+      const cut = l.slice(1, -1), walk = (i, j) => { const o = []; for (let q = i; ; q = (q + 1) % f.length) { o.push(f[q]); if (q === j) return o; } };
+      faces.splice(k, 1, [...walk(a.i, b.i), ...[...cut].reverse()], [...walk(b.i, a.i), ...cut]);
+      pending = pending.filter(x => x !== l); break;
+    }
+    if (pending.length === before) {      // todo termina en cruces: abre camino uniendo dos líneas por uno de ellos
+      const [x, y] = join(pending); pending = pending.filter(l => l !== x.of && l !== y.of); pending.push([...x.line, ...y.line.slice(1)]);
+    }
+  }
+  function join(ls) { for (const a of ls) for (const b of ls) if (a !== b) for (const x of [a, [...a].reverse()]) for (const y of [b, [...b].reverse()]) if (id(x.at(-1)) === id(y[0])) return [{ of: a, line: x }, { of: b, line: y }]; throw new Error('Cortes imposibles'); }
+  return faces.map(f => {
+    /* Cada cara pertenece a la provincia de los municipios cuyo centro contiene */
+    const votes = {}; for (const c of parts) { const r = (c.geometry.type === 'Polygon' ? c.geometry.coordinates : c.geometry.coordinates[0])[0], m = r.reduce((s, p) => [s[0] + p[0] / r.length, s[1] + p[1] / r.length], [0, 0]); if (within(m, f)) votes[g(c)] = (votes[g(c)] || 0) + 1; }
+    const best = Object.entries(votes).sort((a, b) => b[1] - a[1])[0]; if (!best) throw new Error('Cara sin municipios');
+    return { type: 'Feature', properties: { adm0_a3: 'GUF', name: best[0] }, geometry: { type: 'Polygon', coordinates: [[...f, f[0]]] } };
+  });
+}
+function within([x, y], r) { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; }
 
 /* Contexto neutral (no jugable) que rodea a los países en juego */
 const NEUTRAL = {
-  USA: 'Estados Unidos', GUY: 'Esequibo', GUF: 'Guayana Francesa', JAM: 'Jamaica', BHS: 'Bahamas', TTO: 'Trinidad y Tobago', FLK: 'Islas'
+  USA: 'Estados Unidos', GUY: 'Esequibo', JAM: 'Jamaica', BHS: 'Bahamas', TTO: 'Trinidad y Tobago', FLK: 'Islas'
 };
 const US_STATES = new Set(['California', 'Arizona', 'New Mexico', 'Texas', 'Louisiana', 'Mississippi', 'Alabama', 'Georgia', 'Florida', 'Oklahoma', 'Arkansas', 'South Carolina', 'Nevada']);
 
 const byMember = new Map();
-for (const p of PROVINCE_LIST) for (const m of p.members) byMember.set(p.origin + '|' + m, p.id);
+for (const p of PROVINCE_LIST) for (const m of p.origin === 'GUF' ? [p.id] : p.members) byMember.set(p.origin + '|' + m, p.id);
 
 const inFrame = ring => ring.every(([lon, lat]) => lon > -119 && lon < -34 && lat > -57 && lat < 38);
 const feats = [], used = new Set(), skipped = [];
@@ -51,7 +101,6 @@ for (const f of source) {
   const k = pr.adm0_a3 + '|' + nameOf(pr);
   if (byMember.has(k)) { key = byMember.get(k); used.add(k); }
   else if (pr.adm0_a3 === 'USA') { if (US_STATES.has(pr.name)) key = '#USA'; }
-  else if (pr.name === 'Guyane française') key = '#GUF';
   else if (NEUTRAL[pr.adm0_a3]) key = '#' + pr.adm0_a3;
   else if (PROVINCE_LIST.some(p => p.origin === pr.adm0_a3)) skipped.push(k);
   if (!key || !f.geometry) continue;
@@ -156,7 +205,7 @@ for (const [a, b] of SEA_LINKS) {
 }
 
 const js = `/* Generado por herramientas/construir-mapa.mjs. No editar a mano.
-   Geometría: Natural Earth (dominio público). Coordenadas en décimas de unidad, codificadas en diferencias. */
+   Geometría: Natural Earth (dominio público); límites interiores de la Guayana Francesa, IGN Admin Express (Licence Ouverte). Coordenadas en décimas de unidad, codificadas en diferencias. */
 export const MAP = {
   w: ${out.w}, h: ${out.h},
   /* provincias: anillos → tramos (negativo = recorrido inverso) */

@@ -61,7 +61,10 @@ export function headline(e, me) {
     case 'traicion': return { title: `Traición: ${N(a)} ataca a su socio ${N(b)}`, body: pick(e, [`La ${TREATY[e.treaty] ?? 'alianza'} duró lo que un discurso.`, 'La foto del abrazo ya se vende como antigüedad.', 'El continente toma nota, y con tinta.']) };
     case 'batalla': {
       const where = P(e.prov), lossA = e.sent - e.attackersLeft, lossD = e.held - e.defendersLeft, nums = `Bajas: ${N(e.attacker)} ${lossA}, ${N(e.defender)} ${lossD}.`;
-      if (!e.win) return { title: `${N(e.defender)} resiste en ${where}`, body: `${N(e.attacker)} se retira. ${nums}` };
+      const num = v => String(v).replace('.', ',');
+      /* A quien pierde le importa el porqué */
+      if (e.win && e.defender === me) return { title: `Perdiste ${where}`, body: `${N(e.attacker)} atacó con ${num(e.A)} y defendías con ${num(e.D)}: ${e.lack === 1 ? 'faltó 1 división' : `faltaron ${e.lack} divisiones`}. ${e.stand ? 'Nadie se replegó. ' : ''}${nums}` };
+      if (!e.win) return { title: `${N(e.defender)} resiste en ${where}`, body: `${e.stand ? 'Había orden de no ceder un metro. ' : ''}${N(e.attacker)} se retira. ${nums}` };
       if (e.change === 'recuperada') return { title: `${N(e.attacker)} recupera ${where}`, body: `Campanas, cohetes y tres feriados. ${nums}` };
       if (e.change === 'liberada') return { title: `${N(e.attacker)} libera ${where}`, body: `Y la devuelve a su dueño, para asombro general. ${nums}` };
       return { title: `${N(e.attacker)} ocupa ${where}`, body: `${pick(e, ['Cambió la bandera; el precio del pan, no.', 'Los vecinos preguntan a quién se paga ahora la luz.', 'Primer decreto: aprender el himno nuevo.', 'La plaza central ya estrena estatua.'])} ${nums}` };
@@ -94,6 +97,6 @@ export function headline(e, me) {
 export const TIPS = [
   { title: 'Primer paso: reparte el presupuesto', body: 'Abre Gobierno e invierte en un área. No alcanza para todas: ahí empieza la estrategia.', go: 'gobierno' },
   { title: 'Nadie gobierna solo', body: 'Toca un país vecino, abre la pestaña País y propón comercio o un pacto. Las alianzas duraderas dan puntos.', go: 'mundo' },
-  { title: '¿Guerra? Primero la cuenta', body: 'Toca una provincia extranjera junto a tu frontera. Verás tu porcentaje de éxito y qué tendría que hacer el rival para arruinarlo.', go: 'provincia' },
+  { title: '¿Guerra? Primero la cuenta', body: 'Toca una provincia extranjera junto a tu frontera. Verás tu porcentaje de éxito y si podrías conservarla el turno siguiente.', go: 'provincia' },
   { title: 'Elige dos o tres objetivos', body: 'Nadie llega a la meta haciendo de todo. En Mundo ves qué puntúa y cuánto te falta para el siguiente nivel.', go: 'mundo' }
 ];

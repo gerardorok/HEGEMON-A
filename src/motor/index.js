@@ -2,6 +2,7 @@
 export * from './estado.js';
 export * from './economia.js';
 export * from './militar.js';
+export * from './defensa.js';
 export * from './territorio.js';
 export * from './diplomacia.js';
 export * from './objetivos.js';

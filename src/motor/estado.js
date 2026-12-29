@@ -4,7 +4,7 @@ import { COUNTRIES, COUNTRY_IDS, COUNTRY_LIST } from '../datos/paises.js';
 import { PROVINCES, PROVINCE_LIST, SEA_LINKS } from '../datos/provincias.js';
 import { LAND_LINKS, MAP } from '../datos/mapa.js';
 
-export const VERSION = 2;
+export const VERSION = 3;
 
 /* ───────── Vecindades (fijas) ───────── */
 export const NEIGHBORS = Object.fromEntries(PROVINCE_LIST.map(p => [p.id, []]));

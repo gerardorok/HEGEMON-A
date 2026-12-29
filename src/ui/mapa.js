@@ -38,7 +38,7 @@ export class MapView {
     this.scale = 0.3; this.x = 0; this.y = 0; this.pad = { l: 0, r: 0, t: 0, b: 0 };
     this.mode = 'politico'; this.sel = null; this.targets = null; this.orders = []; this.battles = []; this.flips = {}; this.anims = []; this.dirty = true;
     this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.patterns = {};
+    this.patterns = {}; this.risks = {};
     this.bindInput();
     new ResizeObserver(() => this.resize()).observe(canvas);
     this.resize();
@@ -187,7 +187,7 @@ export class MapView {
   }
   frame(t) {
     if (this.cam) { const k = Math.min(1, (t - this.cam.t) / this.cam.d), e = ease(Math.max(0, k)), { from, to } = this.cam; for (const q of ['scale', 'x', 'y']) this[q] = from[q] + (to[q] - from[q]) * e; if (k >= 1) this.cam = null; this.dirty = true; }
-    if (this.anims.length || Object.keys(this.flips).length || (this.alarm?.length && !this.calm)) this.dirty = true;
+    if (this.anims.length || Object.keys(this.flips).length || ((this.alarm?.length || Object.keys(this.risks).length) && !this.calm)) this.dirty = true;
     if (!this.dirty || !this.s || !this.w) return;
     this.dirty = false; this.draw(t);
   }
@@ -233,7 +233,7 @@ export class MapView {
 
     /* Desde aquí, en píxeles de pantalla */
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const marks = this.drawPlaces(g, t); this.drawNames(g); this.drawArrows(g, t); this.drawTroops(g, ...marks); this.drawAnims(g, t);
+    const marks = this.drawPlaces(g, t); this.drawNames(g); this.drawArrows(g, t); this.drawTroops(g, t, ...marks); this.drawAnims(g, t);
   }
   drawNames(g) {
     const k = this.scale; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -309,19 +309,24 @@ export class MapView {
       } else if (KEYS[p.id] && k > 0.16) this.gem(g, cx, cy, Math.min(7, 3.5 + k * 3));
       if (cap && KEYS[p.id] && k > 0.3) this.gem(g, cx + 12, cy, 5);
       if ((cap || KEYS[p.id]) && k > 0.16) taken.push([cx, cy, 16, 16]);
-      if (me && !s.past && (r > 12 || (hot && r > 5))) seen.push({ p, q, v, c, r, rel, hot });
+      if (me && !s.past && (r > 12 || (hot && r > 5) || this.risks[p.id])) seen.push({ p, q, v, c, r, rel, hot: hot + !!this.risks[p.id] });
     }
     return [seen.sort((a, b) => b.hot - a.hot), taken];
   }
-  drawTroops(g, seen, taken) {
+  drawTroops(g, t, seen, taken) {
     const { me } = this; g.textAlign = 'center'; g.textBaseline = 'middle';
     for (const { p, q, v, c, r, rel } of seen) {
-      const big = Math.min(1.15, Math.max(0.72, r / 20)), w = 12 + String(v.troops).length * 6.5, mine = c === me || rel === 'guerra', [x, y] = this.spot(q, w * big, 17 * big, taken);
-      taken.push([x, y, w * big, 17 * big]);
+      const risk = c === me && this.risks[p.id], big = risk ? 1 : Math.min(1.15, Math.max(0.72, r / 20)), w = 12 + String(v.troops).length * 6.5, mine = c === me || rel === 'guerra', tall = risk ? 38 : 17 * big, wide = risk ? 46 : w * big;
+      let [x, y] = this.spot(q, wide, tall, taken); taken.push([x, y, wide, tall]);
+      /* En peligro: debajo de las tropas, la probabilidad de conservarla */
+      if (risk) {
+        y -= 9; const a = this.calm ? 0.4 : (t / 1300) % 1; g.beginPath(); g.roundRect(x - 23 - a * 9, y - 9 - a * 9, 46 + a * 18, 37 + a * 18, 7 + a * 8); g.strokeStyle = `rgba(226,35,26,${1 - a})`; g.lineWidth = 3; g.stroke();
+        g.beginPath(); g.roundRect(x - 22, y + 10, 44, 17, 5); g.fillStyle = PAPER; g.fill(); g.lineWidth = 2; g.strokeStyle = WAR; g.stroke(); g.fillStyle = WAR; g.font = `800 12px ${FONT}`; g.fillText(risk, x, y + 19);
+      }
       g.save(); g.translate(x, y); g.scale(big, big); g.beginPath(); g.roundRect(-w / 2, -8.5, w, 17, 4);
       g.fillStyle = c === me ? INK : rel === 'guerra' ? WAR : PAPER; g.fill(); g.lineWidth = 1.3; g.strokeStyle = mine ? PAPER : INK; g.stroke();
       g.fillStyle = mine ? PAPER : INK; g.font = `800 12px ${FONT}`; g.fillText(v.troops, 0, 0.5); g.restore();
-      if (r > 40) { g.font = `600 ${Math.min(15, 9 + r * 0.05)}px ${FONT}`; const tw = g.measureText(p.name).width; if (p.id !== this.sel && this.overName(x, y + 20, tw, 12) > 2) continue; g.lineWidth = 3; g.strokeStyle = this.fill[p.id]; const dark = luma(this.fill[p.id]) > 0.42; g.strokeText(p.name, x, y + 20); g.fillStyle = dark ? INK : PAPER; g.fillText(p.name, x, y + 20); }
+      if (r > 40 && !risk) { g.font = `600 ${Math.min(15, 9 + r * 0.05)}px ${FONT}`; const tw = g.measureText(p.name).width; if (p.id !== this.sel && this.overName(x, y + 20, tw, 12) > 2) continue; g.lineWidth = 3; g.strokeStyle = this.fill[p.id]; const dark = luma(this.fill[p.id]) > 0.42; g.strokeText(p.name, x, y + 20); g.fillStyle = dark ? INK : PAPER; g.fillText(p.name, x, y + 20); }
     }
   }
   star(g, x, y, r, color) { g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.45 : r; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); g.lineWidth = 2.5; g.strokeStyle = PAPER; g.lineJoin = 'round'; g.stroke(); g.fillStyle = color; g.fill(); }

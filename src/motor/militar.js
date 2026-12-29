@@ -31,12 +31,12 @@ export function attackPower(s, c, target, parts) {
   return { power: sum * q * flank, troops, factors: { calidad: q, flanqueo: flank, desembarco: sea, aislado: cut } };
 }
 
-export function defensePower(s, target, { surprise = false, troops = null, against = null } = {}) {
+export function defensePower(s, target, { surprise = false, troops = null, against = null, stand = null } = {}) {
   const p = s.provinces[target], c = controller(s, target), info = PROVINCES[target];
   const n = troops ?? p.troops, mil = militia(s, target), q = quality(s, c);
   const terrain = B.terrain[info.terrain], fort = 1 + p.fort * B.fort.bonus;
   const inf = legalStatus(s, target) === 'nacional' ? 1 + s.countries[c].dev.inf * E.inf.defense : 1;
-  const ent = surprise ? 1 : 1 + p.entrench * B.entrench.bonus;
+  const ent = surprise ? 1 : 1 + p.entrench * B.entrench.bonus, hold = (stand ?? p.stand) ? 1 + B.stand : 1;
   let support = 0;
   const helpers = [];
   if (against) for (const a of allies(s, c)) {
@@ -44,8 +44,8 @@ export function defensePower(s, target, { surprise = false, troops = null, again
     const near = NEIGHBORS[target].filter(x => controller(s, x.id) === a).reduce((t, x) => t + s.provinces[x.id].troops, 0);
     if (near) { support += near * B.allySupport * quality(s, a); helpers.push(a); }
   }
-  return { power: (n + mil) * q * terrain * fort * inf * ent + support, troops: n, militia: mil, helpers,
-    factors: { calidad: q, terreno: terrain, fortificacion: fort, infraestructura: inf, atrincheramiento: ent, apoyo: round1(support) } };
+  return { power: (n + mil) * q * terrain * fort * inf * ent * hold + support, troops: n, militia: mil, helpers,
+    factors: { calidad: q, terreno: terrain, fortificacion: fort, infraestructura: inf, atrincheramiento: ent, resistencia: hold, apoyo: round1(support) } };
 }
 
 /* Resultado de enfrentar A contra D: ley cuadrática de Lanchester */
@@ -77,6 +77,7 @@ export function odds(s, c, target, parts) {
   const press = p => NEIGHBORS[p].reduce((t, x) => t + (controller(s, x.id) === c ? s.provinces[x.id].troops : 0), 0) - s.provinces[p].troops;
   const own = press(target), first = !controlled(s, foe).some(p => p !== target && NEIGHBORS[p].some(x => controller(s, x.id) === c) && press(p) > own);
   let need = 0, p;
+  const stands = f.win && f.attack.power <= defensePower(s, target, { surprise: f.surprise, against: c, stand: true }).power;
   if (f.win) {
     do need++; while (need <= max && !holds(n0 + need));
     p = need > max ? O.max : 1 - O[f.surprise ? 'peace' : 'war'][first ? 'first' : 'other'] * (1 - (need - 1) / max) ** O.curve;
@@ -84,7 +85,7 @@ export function odds(s, c, target, parts) {
     do need--; while (n0 + need >= 0 && holds(n0 + need));
     p = n0 + need < 0 ? 0 : O.luck * Math.exp(O.fade * (need + 1));
   }
-  return { ...f, foe, need, max, first, hopeless: n0 + need < 0, odds: Math.max(O.min, Math.min(O.max, p)) };
+  return { ...f, foe, need, max, first, stands, hopeless: n0 + need < 0, odds: Math.max(O.min, Math.min(O.max, p)) };
 }
 
 /* Reparte supervivientes entre las provincias de salida */
@@ -140,11 +141,12 @@ export function resolveBattles(s, attacks, surprises) {
     const d = defensePower(s, g.to, { surprise, against: g.c });
     const prov = s.provinces[g.to], capitalHit = Object.values(CAPITAL).includes(g.to);
     const report = { kind: 'batalla', prov: g.to, attacker: g.c, defender: foe, team: team.map(x => x.c), parts: team.flatMap(x => x.parts.map(p => ({ ...p, c: x.c }))),
-      A: round1(A), D: round1(d.power), surprise, sent: team.reduce((t, x) => t + x.troops, 0), held: d.troops, attack: g.factors, defense: d.factors, helpers: d.helpers };
+      A: round1(A), D: round1(d.power), surprise, sent: team.reduce((t, x) => t + x.troops, 0), held: d.troops, stand: !!prov.stand, attack: g.factors, defense: d.factors, helpers: d.helpers };
     const r = outcome(A, d.power, report.sent, d.troops);
     Object.assign(report, { win: r.win, attackersLeft: r.attackersLeft, defendersLeft: r.defendersLeft });
     if (r.win) {
-      const alt = refuge(s, foe, g.to);
+      report.lack = 1; while (report.lack < 99 && defensePower(s, g.to, { surprise, against: g.c, troops: d.troops + report.lack }).power < A) report.lack++;
+      const alt = prov.stand ? null : refuge(s, foe, g.to);      // quien resiste a toda costa no se repliega
       if (alt) s.provinces[alt].troops += r.defendersLeft; else report.defendersLeft = 0;
       report.retreat = alt;
       prov.troops = 0;

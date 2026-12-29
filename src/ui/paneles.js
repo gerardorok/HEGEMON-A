@@ -37,7 +37,7 @@ export function provinceView(u) {
     <p>${legal === 'nacional' ? `${N(c)}` : `Origen: ${N(p.origin)} · la controla ${N(c)}`}</p>
     <span class="tag ${st}">${STATUS[st].name}</span>${st === 'disputado' && legal !== 'nacional' ? `<span class="tag ${legal}">${STATUS[legal].name}</span>` : ''}</header>
   ${KEYS[sel] ? `<p class="key">${icon('llave')}<span><b>Llave del continente:</b> ${KEYS[sel]}</span></p>` : ''}
-  ${c === me ? ownActions(u) : foreignActions(u, c)}
+  ${c === me ? defenseBox(u) + ownActions(u) : foreignActions(u, c)}
   <section><h3>Datos del territorio</h3><div class="facts">
     ${row('Economía', `${nf(yieldNow, 1)} de ${p.eco} por turno`)}${row('Recursos', `${p.resKind}, ${nf(p.res * M.provinceYield(s, sel) * B.resYield, 1)} por turno`)}
     ${row('Industria', p.ind || 'Sin industria')}${row('Infraestructura', `Fortificación ${v.fort} de ${B.fort.max}`)}
@@ -59,6 +59,58 @@ function composer(u, kind) {
   return `<div class="src">${src.slice(0, cut).map(x => `<div><span>${PROVINCES[x.from].name}<small>${x.free} ${x.free === 1 ? 'libre' : 'libres'}${x.sea ? ' · desembarco' : ''}</small></span>${stepper(x.from, u.draft.parts[x.from] || 0, x.free)}</div>`).join('')}${src.length > cut ? `<button class="b" data-act="more"><span>Ver las ${src.length} provincias</span></button>` : ''}</div>`;
 }
 
+/* ───────── Defensa ───────── */
+export const holdText = h => (h >= 1 ? 'A salvo' : pc(h));
+const grip = h => (h >= B.loss.alert ? 'win' : h >= 0.5 ? 'even' : 'lose');
+const listOf = l => (l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' y ' + l.at(-1));
+/* La mejor paz que aceptaría el enemigo, o la que menos le falta */
+function bestPeace(u, foe) {
+  const { s, me } = u, l = [];
+  if (M.occupiedBetween(s, me, foe).length) l.push(me); l.push(null); if (M.occupiedBetween(s, foe, me).length) l.push(foe);
+  const all = l.map(winner => ({ winner, err: M.checkCommand(s, me, { t: 'proponer', to: foe, kind: 'paz', terms: { winner } }) })).map(x => ({ ...x, score: x.err ? -99 : u.opinion(foe, 'paz', { winner: x.winner }).score }));
+  return all.find(x => x.score >= 0) ?? all.sort((a, b) => b.score - a.score)[0];
+}
+function defenseBox(u) {
+  const { s, me, sel, orders } = u, m = M.menace(s, me, sel, orders); if (!m) return '';
+  const them = N(m.foe), safe = m.ratio <= 1, big = Math.max(m.power, m.defense), occ = s.provinces[sel].occupier === me, fresh = occ && s.provinces[sel].since >= s.turn - 1;
+  const acted = orders.some(o => (o.t === 'resistir' || o.t === 'movilizar') && o.prov === sel || o.t === 'mover' && o.to === sel);
+  const say = safe ? `${acted ? 'Con lo que ordenaste, a' : 'A'}unque ${them} ataque con todo lo que tiene al lado (${divs(m.troops)}), no le alcanza. Solo un país que hoy no está en guerra contigo podría sorprenderte.`
+    : `${them} tiene ${divs(m.troops)} al lado y puede atacar este mismo turno. Aquí ${m.own ? `habrá ${m.own}` : 'no queda ninguna'}: ${m.lack === 1 ? 'falta 1' : `faltan ${m.lack}`} para estar a salvo.${fresh ? ' Está recién tomada: no tiene milicia ni trincheras.' : ''}`;
+  const head = `<div class="fc ${grip(m.hold)}"><div class="pct"><b>${holdText(m.hold)}</b><span>${safe ? 'este turno' : 'de conservarla'}</span></div><p class="risk">${say}</p>
+    <div class="duel wide"><span>Ataque posible</span>${bar(100 * m.power / big, 'def')}<b>${nf(m.power, 1)}</b><span>Tu defensa</span>${bar(100 * m.defense / big, 'atk')}<b>${nf(m.defense, 1)}</b></div></div>`;
+  if (safe) return `<section class="def"><h3>Defensa</h3>${head}</section>`;
+  const opts = M.defenseOptions(s, me, sel, orders).filter(o => !(o.k === 'movilizar' && occ) && !(o.k === 'resistir' && m.stand) && !(o.k === 'replegar' && m.hold >= 0.5));
+  const best = opts.filter(o => !o.off && o.k !== 'replegar').sort((a, b) => b.hold - a.hold)[0];
+  const TXT = {
+    reforzar: o => [o.n ? `Traer ${divs(o.n)}` : 'Traer refuerzos', `Desde ${listOf(o.orders.map(x => `${PROVINCES[x.from].name} (${x.n})`))}`],
+    movilizar: o => [`Movilizar ${divs(o.n)} de reserva`, `${costText(M.orderCost(s, me, o.orders[0]))}`],
+    resistir: o => ['Resistir a toda costa', `+${B.stand * 100} % de defensa · ${costText(M.orderCost(s, me, o.orders[0]))}. Si cae, nadie se repliega`],
+    replegar: o => ['Replegarse', `Salvas ${divs(o.n)} en ${PROVINCES[o.to].name} y dejas la provincia`]
+  };
+  const peace = bestPeace(u, m.foe), md = peace.err ? null : mood(peace.score);
+  return `<section class="def"><h3>Defensa</h3>${head}<h4>Qué puedes hacer antes del combate</h4><div class="opts">
+    ${opts.map(o => { const [t, d] = TXT[o.k](o); return `<button class="b opt ${o === best ? 'main' : ''}" data-act="defend" data-k="${o.k}" ${o.off ? 'disabled' : ''}><span>${t}</span><small>${o.off || d}</small>${o.off || o.k === 'replegar' ? '' : `<em>${holdText(o.hold)}</em>`}</button>`; }).join('')}
+    <button class="b opt" data-act="propose" data-to="${m.foe}" data-kind="paz" data-w="${peace.winner || ''}" ${peace.err ? 'disabled' : ''}><span>Proponer la paz a ${them}</span><small>${peace.err || peaceTerms(peace, me, m.foe)}</small>${md ? `<em class="${md[1]}">${md[0]}</em>` : ''}</button></div></section>`;
+}
+/* Lista de provincias en peligro, en lo alto de los titulares */
+function dangerCard(u) {
+  const l = u.dangers; if (!l?.length || u.s.over) return '';
+  return `<article class="danger"><h4>${l.length === 1 ? 'Puedes perder una provincia' : `Puedes perder ${l.length} provincias`} este turno</h4><p>${l.length === 1 ? 'Toca' : 'Toca una'} para ver cómo conservarla.</p><div class="dl">${l.slice(0, 5).map(m => `<button data-act="sel" data-p="${m.pid}"><span>${PROVINCES[m.pid].name}<small>${N(m.foe)}: ${m.troops} al lado</small></span><b>${holdText(m.hold)}</b></button>`).join('')}</div>${l.length > 5 ? `<p>Y ${l.length - 5} más.</p>` : ''}</article>`;
+}
+/* Aviso junto al botón de terminar turno */
+export function dangerStrip(u, m) {
+  return `${icon('escudo')}<span><b>En peligro: ${PROVINCES[m.pid].name}</b><small>${holdText(m.hold)} de conservarla${u.dangers.length > 1 ? ` · y ${u.dangers.length - 1} más` : ''}</small></span><em>Defender</em>`;
+}
+/* La primera vez, el juego se detiene y lo explica */
+export function dangerAlert(u, pid) {
+  const { s, me } = u, m = M.menace(s, me, pid, u.orders), occ = s.provinces[pid].occupier === me, name = PROVINCES[pid].name;
+  const items = [['Traer refuerzos', 'Mueve divisiones de otras provincias. Llegan antes del combate, y tu rival no los ve venir.'], ['Resistir a toda costa', `Defiende un ${B.stand * 100} % más, pero esas tropas no se mueven y, si pierden, no vuelven.`],
+    ...(occ ? [] : [['Movilizar reservistas', `Hasta ${B.levy.max} divisiones al instante, al doble de precio. Los reclutas normales llegan después del combate.`]]), ['Negociar', 'Una paz a tiempo puede dejarte lo que ya ocupas.']];
+  return `<header style="--c:${COUNTRIES[m.foe].color}"><h2 id="alerta-t">${N(m.foe)} puede quitarte ${name}</h2><p>Tiene ${divs(m.troops)} al lado y tú ${m.own}. Si no haces nada, la conservas con un ${pc(m.hold)} de probabilidad.</p></header>
+  <div class="txt"><h3>Cuatro formas de defender una provincia</h3><ul class="how">${items.map(([t, d]) => `<li><b>${t}</b><small>${d}</small></li>`).join('')}</ul></div>
+  <footer>${btn('alertdef', `Defender ${name}`, { cls: 'main', data: { p: pid } })}${btn('alertok', 'Ahora no')}</footer>`.replace('Cuatro formas', occ ? 'Tres formas' : 'Cuatro formas');
+}
+
 function ownActions(u) {
   const { s, me, sel, orders } = u, v = s.provinces[sel], cap = M.budget(s, me, orders), occ = v.occupier === me;
   const try_ = o => M.checkOrder(s, me, o, orders);
@@ -68,7 +120,7 @@ function ownActions(u) {
   const annexWhy = occ ? try_({ t: 'anexionar', prov: sel }) : null;
   return `<section>${occ ? `<h3>Ocupación</h3>${row('Guarnición necesaria', `${M.garrisonNeed(sel)} (tienes ${v.troops})`, v.troops < M.garrisonNeed(sel) ? 'bad' : '')}
     <div class="acts">${btn('order', 'Anexionar', { cls: 'main', data: { o: enc({ t: 'anexionar', prov: sel }) }, off: annexWhy, sub: `${M.annexCost(sel)} dinero · baja tu reputación` })}</div>`
-    : `<div class="acts">${rec(1)}${rec(Math.max(2, Math.min(5, cap.cap)))}${btn('order', 'Fortificar', { data: { o: enc({ t: 'fortificar', prov: sel }) }, off: try_({ t: 'fortificar', prov: sel }), sub: costText(B.fort) })}</div>`}</section>
+    : `<div class="acts">${rec(1)}${rec(Math.max(2, Math.min(5, cap.cap)))}${btn('order', 'Fortificar', { data: { o: enc({ t: 'fortificar', prov: sel }) }, off: try_({ t: 'fortificar', prov: sel }), sub: costText(B.fort) })}</div>${M.menace(s, me, sel, orders) ? '<p class="note">Los reclutas y las obras quedan listos después de los combates de este turno.</p>' : ''}`}</section>
   <section><h3>Traer tropas aquí</h3>${composer(u, 'mover')}${sum ? `<div class="acts">${btn('commit', `Mover ${sum} ${sum === 1 ? 'división' : 'divisiones'}`, { cls: 'main', data: { kind: 'mover' } })}</div>` : ''}</section>
   ${targets.length ? `<section><h3>Provincias extranjeras vecinas</h3><div class="chips">${targets.map(n => `<button class="chip ${M.atWar(s, me, M.controller(s, n.id)) ? 'war' : ''}" data-act="sel" data-p="${n.id}">${flag(M.controller(s, n.id))}${PROVINCES[n.id].name} <b>${s.provinces[n.id].troops}</b></button>`).join('')}</div></section>` : ''}`;
 }
@@ -92,14 +144,14 @@ function foreignActions(u, foe) {
   if (n) {
     const f = M.odds(s, me, sel, joinParts(orders, sel, parts)), sent = f.attack.troops, extra = sent - n, big = Math.max(f.attack.power, f.defense.power), sup = M.attackSupply;
     const why = [f.attack.factors.flanqueo > 1 && `flanqueo ×${nf(f.attack.factors.flanqueo, 2)}`, f.attack.factors.desembarco && 'desembarco penalizado', f.attack.factors.aislado && 'tropas aisladas de la capital', f.surprise && 'sorpresa: sin trincheras', f.defense.helpers.length && `apoyo de ${f.defense.helpers.map(N).join(', ')}`].filter(Boolean);
-    const pct = pc(f.odds), them = N(foe);
+    const pct = pc(f.odds), them = N(foe), after = f.win ? M.aftermath(s, me, sel, joinParts(orders, sel, parts)) : null;
     const risk = f.win
-      ? f.need > f.max ? `${them} no tiene a su alcance tropas para impedirlo.` : `Falla si ${them} lleva ahí ${divs(f.need)} o más este turno. Tiene ${f.max} a su alcance${f.first ? ' y es la frontera que más le aprietas' : ', pero otra frontera le urge más'}.`
+      ? f.need > f.max ? f.stands ? `Solo falla si ${them} resiste a toda costa.` : `${them} no tiene a su alcance tropas para impedirlo.` : `Falla si ${them} ${f.stands ? 'resiste a toda costa o ' : ''}lleva ahí ${divs(f.need)} o más este turno. Tiene ${f.max} a su alcance${f.first ? ' y es la frontera que más le aprietas' : ', pero otra frontera le urge más'}.`
       : f.hopeless ? 'Ni vacía caería con esta fuerza.' : `Solo sale bien si ${them} retira de ahí ${divs(-f.need)} o más.`;
     fc = `<div class="fc ${tone(f.odds)}"><div class="pct"><b>${pct}</b><span>de éxito</span></div><p class="risk">${risk}</p>
       <div class="duel"><span>Ataque</span>${bar(100 * f.attack.power / big, 'atk')}<b>${nf(f.attack.power, 1)}</b><span>Defensa</span>${bar(100 * f.defense.power / big, 'def')}<b>${nf(f.defense.power, 1)}</b></div>
       <h4>${f.win ? `Si no mueve nada: victoria, quedan ${f.attackersLeft} de ${sent}` : `Si no mueve nada: derrota, vuelven ${f.attackersLeft} de ${sent}`}</h4>
-      <p>${why.length ? (why.join(', ') + '. ').replace(/^./, x => x.toUpperCase()) : ''}${extra ? `Cuenta también ${divs(extra)} que ya ordenaste. ` : ''}No hay dados: el porcentaje mide si el rival refuerza a tiempo.</p></div>
+      <p>${why.length ? (why.join(', ') + '. ').replace(/^./, x => x.toUpperCase()) : ''}${extra ? `Cuenta también ${divs(extra)} que ya ordenaste. ` : ''}No hay dados: el porcentaje mide si el rival refuerza a tiempo.</p>${after ? `<div class="after"><span>Conservarla el turno siguiente</span><b class="${grip(after.hold)}">${holdText(after.hold)}</b><p>${after.troops ? `Te quedarían ${divs(after.left)} ahí y ${N(after.foe)} tendría ${after.troops} al lado.` : 'No le quedarían tropas al lado para recuperarla.'}${after.hold < 1 && after.best > after.hold + 0.02 ? ` ${after.extra ? `Con ${after.extra} de refuerzo y resistiendo` : 'Resistiendo a toda costa'}: ${after.best >= 1 ? 'a salvo' : pc(after.best)}.` : ''}</p></div>` : ''}</div>
       <div class="acts">${btn('commit', war || declared ? 'Ordenar ataque' : treaty ? 'Traicionar y atacar' : 'Declarar la guerra y atacar', { cls: 'war', data: { kind: 'atacar' }, off: truce || null, sub: `${parts.reduce((a, p) => a + sup(p.n), 0)} recursos`, confirm: war || declared ? '' : treaty ? `¿Romper la ${TREATY[treaty]}? Confirmar, ${pct} de éxito` : `¿Guerra con ${them}? Confirmar, ${pct} de éxito` })}</div>`;
   }
   return `<section><h3>${war ? 'Atacar desde' : ally ? 'Es tu aliado. Atacar desde' : 'Atacar desde'}</h3>${composer(u, 'atacar')}${fc}</section>`;
@@ -203,9 +255,10 @@ export function claimAlert(u, c) {
 export const orderText = o => ({
   guerra: () => `Declarar la guerra a ${N(o.target)}`, romper: () => `Romper ${TREATY[o.kind]} con ${N(o.target)}`, invertir: () => `Invertir en ${AREA[o.area].name}`,
   reclutar: () => `Reclutar ${o.n} en ${PROVINCES[o.prov].name}`, fortificar: () => `Fortificar ${PROVINCES[o.prov].name}`, comprar: () => `Comprar ${o.n} recursos`, vender: () => `Vender ${o.n} recursos`,
-  mover: () => `Mover ${o.n} de ${PROVINCES[o.from].name} a ${PROVINCES[o.to].name}`, atacar: () => `Atacar ${PROVINCES[o.to].name} con ${o.n} desde ${PROVINCES[o.from].name}`, anexionar: () => `Anexionar ${PROVINCES[o.prov].name}`
+  mover: () => `Mover ${o.n} de ${PROVINCES[o.from].name} a ${PROVINCES[o.to].name}`, atacar: () => `Atacar ${PROVINCES[o.to].name} con ${o.n} desde ${PROVINCES[o.from].name}`, anexionar: () => `Anexionar ${PROVINCES[o.prov].name}`,
+  resistir: () => `Resistir a toda costa en ${PROVINCES[o.prov].name}`, movilizar: () => `Movilizar ${divs(o.n)} de reserva en ${PROVINCES[o.prov].name}`
 }[o.t]());
-const ORDER_ICON = { guerra: 'ataque', atacar: 'ataque', mover: 'mover', reclutar: 'tropas', fortificar: 'escudo', invertir: 'gobierno', comprar: 'comercio', vender: 'comercio', romper: 'tratado', anexionar: 'meta' };
+const ORDER_ICON = { guerra: 'ataque', atacar: 'ataque', mover: 'mover', reclutar: 'tropas', fortificar: 'escudo', invertir: 'gobierno', comprar: 'comercio', vender: 'comercio', romper: 'tratado', anexionar: 'meta', resistir: 'escudo', movilizar: 'tropas' };
 export function ordersView(u) {
   const { s, me, orders } = u;
   if (!orders.length) return `<div class="empty">${icon('ordenes')}<h2>Sin órdenes todavía</h2><p>Lo que decidas en este turno aparecerá aquí. Puedes cancelarlo hasta que termine.</p></div>`;
@@ -227,6 +280,7 @@ export function newsView(u) {
   const list = s.log.filter(e => (u.allNews ? !e.to || e.to.includes(me) : relevant(s, me, e))).slice(-140).reverse();
   let turn = null, out = '';
   const tip = u.tips && !s.over && TIPS[s.turn - 1];
+  out += dangerCard(u);
   if (tip) out += `<article class="tip"><h4>${tip.title}</h4><p>${tip.body}</p><div class="na"><button data-act="tab" data-tab="${tip.go}">Abrir</button><button data-act="notips">No más consejos</button></div></article>`;
   /* Lo que espera respuesta va siempre primero */
   const open = e => (e.kind === 'oferta' ? s.proposals.some(p => p.id === e.proposal) : e.kind === 'llamada' && s.calls.some(k => k.to === me && k.by === e.by && k.against === e.against) && !u.orders.some(o => o.t === 'guerra' && o.target === e.against));
@@ -245,7 +299,7 @@ function article(u, e, pending) {
   if (pending && e.kind === 'oferta') acts.push(`<button class="yes" data-act="answer" data-id="${e.proposal}" data-yes="1">Aceptar</button><button data-act="answer" data-id="${e.proposal}">Rechazar</button>`);
   if (pending && e.kind === 'llamada') acts.push(`<button class="yes" data-act="order" data-o="${enc({ t: 'guerra', target: e.against })}">Acudir: guerra a ${N(e.against)}</button>`);
   const who = [...new Set(e.who ?? [])], other = who.find(c => c !== me && s.countries[c].alive);
-  if (e.prov) see.push(`<button data-act="sel" data-p="${e.prov}">${e.kind === 'resistencia' && M.controller(s, e.prov) === me ? 'Reforzar' : 'Ver en el mapa'}</button>`);
+  if (e.prov) see.push(`<button data-act="sel" data-p="${e.prov}">${e.kind === 'resistencia' && M.controller(s, e.prov) === me ? 'Reforzar' : e.kind === 'batalla' && e.win && e.defender === me && M.atWar(s, me, M.controller(s, e.prov)) ? 'Contraatacar' : 'Ver en el mapa'}</button>`);
   else if (other) see.push(`<button data-act="country" data-c="${other}">Ver país</button>`);
   return `<article class="${e.cat}">${icon(e.cat)}<div><h4>${h.title}</h4><p>${h.body}</p><div class="na">${acts.join('')}</div><div class="nm">${who.slice(0, 3).map(flag).join('')}<span>Importancia ${IMP[e.imp].toLowerCase()}</span>${see.join('')}</div></div></article>`;
 }

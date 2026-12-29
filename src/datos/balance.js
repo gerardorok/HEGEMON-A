@@ -40,6 +40,9 @@ export const B = {
   terrain: { llano: 1, desierto: 1.1, selva: 1.25, montana: 1.3, urbano: 1.25 },
   entrench: { bonus: 0.1, max: 2 },
   flank: { bonus: 0.12, max: 3 },
+  /* Medidas de emergencia para conservar una provincia. Surten efecto antes del combate */
+  stand: 0.3,                                // resistir a toda costa: más defensa; las tropas no se mueven y, si cae, nadie se repliega
+  levy: { money: 6, res: 1, cap: 1, max: 3 },// reservistas: cuestan el doble que un recluta, pero llegan a tiempo
   sea: 0.7,                                  // eficacia de un desembarco
   isolated: 0.75,                            // atacar desde una provincia sin conexión con la capital
   noCapital: 0.88,                           // eficacia general sin capital
@@ -51,6 +54,9 @@ export const B = {
      Riesgo de que lleguen los refuerzos justos = first|other · (1 − (faltan − 1) / alcance)^curve, según se esté ya en guerra o no y según
      sea o no su frontera más presionada. Medido con «npm run calibrar» sobre miles de ataques en partidas de IA. */
   odds: { war: { first: 0.74, other: 0.37 }, peace: { first: 0.14, other: 0.05 }, curve: 4, luck: 0.07, fade: 0.18, min: 0.01, max: 0.98 },
+  /* Probabilidad de perder una provincia que el peor ataque posible sí tomaría: logística de base + edge·ln(ventaja enemiga), más si fue suya,
+     menos por cada una que le tiente más y menos aún contra la IA principiante. alert = por debajo de esto se avisa. Mismo método de medida. */
+  loss: { base: -2.35, edge: 2.4, home: 0.4, other: 0.65, calm: 1.5, min: 0.1, alert: 0.85 },
 
   /* ── Territorio ── */
   garrison: { base: 1, perEco: 0.34 },
@@ -109,8 +115,8 @@ export const PERSONALITY_ORDER = Object.keys(PERSONALITIES);
 
 /* ── Dificultad: cambia cómo razona la IA, nunca lo que recibe ── */
 export const DIFFICULTIES = {
-  principiante: { name: 'Principiante', offers: 2, projects: 1, ratio: 1.9, maxAttacks: 1, flank: false, mass: false, reserve: 1.3, spend: 0.4, score: 0.2, contain: false, coordinate: false, warDesire: 0.55, hint: 'Prudente y despistada: ataca poco, por un solo lado, y deja dinero sin gastar.' },
-  normal: { name: 'Normal', offers: 2, projects: 2, ratio: 1.4, maxAttacks: 2, flank: true, mass: false, reserve: 1, spend: 0.9, score: 0.6, contain: false, coordinate: false, warDesire: 1, hint: 'Juega con sentido común y cumple lo que firma, casi siempre.' },
-  experto: { name: 'Experto', offers: 3, projects: 5, ratio: 1.22, maxAttacks: 4, flank: true, mass: true, reserve: 0.85, spend: 1, score: 1, contain: true, coordinate: false, warDesire: 1.1, hint: 'Concentra tropas antes de atacar y frena a quien va ganando.' },
-  extremo: { name: 'Extremo', offers: 4, projects: 5, ratio: 1.12, maxAttacks: 8, flank: true, mass: true, reserve: 0.7, spend: 1, score: 1.3, contain: true, coordinate: true, warDesire: 1.2, hint: 'Coordina a sus aliados y huele la debilidad a tres fronteras.' }
+  principiante: { name: 'Principiante', offers: 2, projects: 1, ratio: 1.9, maxAttacks: 1, flank: false, mass: false, reserve: 1.3, spend: 0.4, score: 0.2, contain: false, coordinate: false, stand: 0, warDesire: 0.55, hint: 'Prudente y despistada: ataca poco, por un solo lado, y deja dinero sin gastar.' },
+  normal: { name: 'Normal', offers: 2, projects: 2, ratio: 1.4, maxAttacks: 2, flank: true, mass: false, reserve: 1, spend: 0.9, score: 0.6, contain: false, coordinate: false, stand: 1, warDesire: 1, hint: 'Juega con sentido común y cumple lo que firma, casi siempre.' },
+  experto: { name: 'Experto', offers: 3, projects: 5, ratio: 1.22, maxAttacks: 4, flank: true, mass: true, reserve: 0.85, spend: 1, score: 1, contain: true, coordinate: false, stand: 2, warDesire: 1.1, hint: 'Concentra tropas antes de atacar y frena a quien va ganando.' },
+  extremo: { name: 'Extremo', offers: 4, projects: 5, ratio: 1.12, maxAttacks: 8, flank: true, mass: true, reserve: 0.7, spend: 1, score: 1.3, contain: true, coordinate: true, stand: 3, warDesire: 1.2, hint: 'Coordina a sus aliados y huele la debilidad a tres fronteras.' }
 };

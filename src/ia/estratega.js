@@ -18,6 +18,7 @@ export function decide(s, me) {
   if (ctx.st.ai.active) warPlan(ctx);
   offensives(ctx);
   redeploy(ctx);
+  holdOut(ctx);
   spend(ctx);
   return { orders, memory: mem };
 }
@@ -142,6 +143,19 @@ function redeploy(ctx) {
     const step = M.reach(s, me, from, range);
     const to = Object.keys(step).filter(p => p !== from && toGoal[p] < toGoal[from]).sort((a, b) => toGoal[a] - toGoal[b] || threat[b] - threat[a] || (a < b ? -1 : 1))[0];
     if (to) send(from, to, extra);
+  }
+}
+
+/* Medidas de emergencia donde un asalto podría salirle bien al enemigo y con ellas ya no */
+function holdOut({ s, me, D, foes, orders, give }) {
+  if (!D.stand || !foes.length) return;
+  const worth = p => PROVINCES[p].eco + (p === M.CAPITAL[me] ? 8 : 0) + (KEYS[p] ? 3 : 0);
+  const list = M.menaces(s, me, orders).map(m => ({ p: m.pid, m })).filter(x => x.m.ratio > 1.1 && x.m.ratio < 2.2).sort((a, b) => worth(b.p) - worth(a.p) || (a.p < b.p ? -1 : 1));
+  let left = D.stand;
+  for (const { p, m } of list) {
+    if (!left) return;
+    if (m.own > 1 && m.ratio <= (1 + B.stand) * 1.15 && give({ t: 'resistir', prov: p })) { left--; continue; }
+    if (worth(p) >= 5 && m.lack <= B.levy.max * 2) for (let n = Math.min(B.levy.max, m.lack); n > 0; n--) if (give({ t: 'movilizar', prov: p, n })) { left--; break; }
   }
 }
 

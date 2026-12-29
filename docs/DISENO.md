@@ -8,7 +8,7 @@ Este documento responde a los diez puntos del prompt maestro (sección 24). Se e
 
 | # | Contradicción | Resolución |
 |---|---|---|
-| 1 | Partidas de 10–15 minutos, 24 países y hasta 12 humanos. Con turnos por orden, cada jugador esperaría más de lo que juega. | **Turnos simultáneos.** Todos planifican a la vez con el mismo reloj y el motor resuelve todo junto. Los turnos empezaron en 40 s; tras probarlo, el director pidió más tiempo y son de 90 s: media hora como máximo, menos si se pulsa «Terminar turno». |
+| 1 | Partidas de 10–15 minutos, 25 países y hasta 12 humanos. Con turnos por orden, cada jugador esperaría más de lo que juega. | **Turnos simultáneos.** Todos planifican a la vez con el mismo reloj y el motor resuelve todo junto. Los turnos empezaron en 40 s; tras probarlo, el director pidió más tiempo y son de 90 s: media hora como máximo, menos si se pulsa «Terminar turno». |
 | 2 | La guerra territorial está en la Fase 2, pero el anexo la declara «fundamental e irrenunciable». | **Se adelanta a la Fase 1**: provincias, guerra, ocupación, anexión y fronteras vivas. Aire, mar y espionaje siguen en la Fase 2. |
 | 3 | «Impredecible» y «completamente determinista». | La incertidumbre sale de las **órdenes ocultas y simultáneas** de los demás, nunca de un dado. El combate es exacto; el porcentaje de éxito mide si el rival refuerza a tiempo (sección 6). |
 | 4 | Un juego sin azar con IA determinista repite la partida si repites las decisiones. | La **variante de personalidades** se elige y se ve antes de empezar. Es configuración inicial, no azar (permitido en la sección 15). |
@@ -59,7 +59,7 @@ estado
 
 Lo fijo de cada provincia (nombre, geometría, país de origen, terreno, valores, puertos, minas) está en los datos y **no se copia** al estado. La situación de una provincia (nacional, ocupada, anexionada o disputada) **se calcula** a partir de propietario, ocupante y último combate; no se guarda aparte, así que no puede contradecirse.
 
-24 países y 134 provincias: agrupaciones de estados y departamentos reales (en Puerto Rico, de municipios). La geometría se guarda como arcos compartidos entre provincias vecinas. Una frontera nacional es, literalmente, un arco cuyos dos lados tienen distinto dueño: cuando cambia el dueño, cambia la frontera.
+25 países y 138 provincias: agrupaciones de estados y departamentos reales (en Puerto Rico y la Guayana Francesa, de municipios). La geometría se guarda como arcos compartidos entre provincias vecinas. Una frontera nacional es, literalmente, un arco cuyos dos lados tienen distinto dueño: cuando cambia el dueño, cambia la frontera.
 
 ## 4. Turnos
 
@@ -67,7 +67,7 @@ Durante el turno se planifican órdenes (se pueden cancelar) y se negocia (con e
 
 1. Rupturas de tratados y declaraciones de guerra.
 2. Mercado, inversiones, fortificaciones y pago de reclutas.
-3. Movimientos propios (los refuerzos llegan **antes** del combate).
+3. Movimientos propios, reservistas y órdenes de resistir (todo llega **antes** del combate).
 4. Combates, de mayor a menor fuerza atacante. Si dos ejércitos se atacan mutuamente, avanza solo el más fuerte.
 5. Anexiones, resistencia en zonas ocupadas y llegada de reclutas.
 6. Ingresos, mantenimiento y deserciones por impago.
@@ -104,12 +104,42 @@ La fórmula se ajustó con miles de ataques ensayados en partidas de IA y se com
 | En guerra | Anunciado | Real |
 |---|---|---|
 | Casi perdidos | 3 % | 2 % |
-| 60–69 % | 65 % | 65–69 % |
-| 70–79 % | 75 % | 77–82 % |
-| 80–89 % | 85 % | 85–87 % |
-| 95–98 % | 98 % | 99–100 % |
+| 60–69 % | 65 % | 61 % |
+| 70–79 % | 75 % | 72 % |
+| 80–89 % | 84 % | 83 % |
+| 90–94 % | 93 % | 86 % |
+| 95–99 % | 98 % | 96 % |
 
-Entre el 20 y el 59 % hay menos casos y la diferencia llega a unos 18 puntos en algún tramo. Está medido contra la IA; una persona puede reaccionar de otra forma.
+Entre el 20 y el 59 % hay menos casos y la diferencia llega a unos 10 puntos en algún tramo. Está medido contra la IA; una persona puede reaccionar de otra forma.
+
+### Defender una provincia
+
+Un ataque solo usa tropas que ya están en una provincia vecina. Por eso el peor ataque posible de un enemigo se conoce con exactitud, y de ahí sale todo lo demás (`src/motor/defensa.js`):
+
+- Si ni ese ataque basta, la provincia está **a salvo** este turno frente a los países con los que ya hay guerra. No es una estimación: en 2.215 casos ensayados no cayó ninguna. Un tercero que declare la guerra ese mismo turno sí puede sorprender (pasó en 6 de esos ensayos, contados aparte), y la interfaz lo advierte.
+- Si basta, se muestra la **probabilidad de conservarla**. Depende de la ventaja enemiga, de si la provincia fue suya y de cuántas otras le tientan más.
+- Antes de atacar se anuncia también si lo tomado se podrá **conservar el turno siguiente**, con refuerzos y sin ellos.
+
+| Medida | A favor | A cambio |
+|---|---|---|
+| Traer refuerzos | llegan antes del combate y el rival no los ve | salen de otra provincia (la propuesta automática no abre otro hueco) |
+| Movilizar reservistas | hasta 3 divisiones al instante | el doble de dinero que un recluta; no en territorio ocupado |
+| Resistir a toda costa | +30 % de defensa | esas tropas no se mueven y, si cae, nadie se repliega |
+| Replegarse | se salvan las tropas | se entrega la provincia |
+| Proponer la paz | puede dejar lo ocupado | hay que aceptar sus condiciones |
+
+La IA usa las mismas medidas, salvo en Principiante. Lo anunciado y lo ocurrido en 52 partidas de comprobación:
+
+| Conservar | Anunciado | Real | Casos |
+|---|---|---|---|
+| 10–39 % | 23 % | 39 % | 66 |
+| 40–59 % | 51 % | 54 % | 69 |
+| 60–79 % | 72 % | 67 % | 178 |
+| 80–89 % | 86 % | 81 % | 247 |
+| 90–99 % | 95 % | 98 % | 495 |
+| A salvo | 100 % | 100 % | 2.215 |
+
+Por debajo del 40 % el juego es pesimista: hay pocos casos y conviene más avisar de más que de menos.
 
 ## 7. Diplomacia
 
@@ -138,6 +168,8 @@ Mapa a pantalla completa. Arriba, recursos, turno y reloj. A un lado (abajo en e
 | Anexionada | color sólido del nuevo dueño; la frontera histórica queda punteada |
 | Disputada | cerco rojo por dentro de la provincia y frente activo en la frontera |
 
+**Peligro a la vista.** Una provincia que puede caer se señala en cuatro sitios: en el mapa, con su probabilidad bajo las tropas; en lo alto de los titulares; en una franja junto a «Terminar turno», y en el panel de la provincia, donde están las medidas con su efecto. La primera vez, además, el reloj se detiene y se explica. Si aun así se pierde, el titular dice cuántas divisiones faltaron.
+
 ## 10. Victoria
 
 **Puntos de Hegemonía (PH)**, recalculados cada turno a partir del estado: se ganan y también se pierden.
@@ -162,23 +194,24 @@ Gana quien alcance la meta de 70 PH **y la sostenga dos turnos más** (cada paí
 
 `npm run simular` juega partidas completas solo con IA y mide victorias, supervivencia y duración por país. `npm run dificultad` mide si cada nivel es más duro que el anterior para un jugador corriente.
 
-### Lo que miden las simulaciones con 24 países
+### Lo que miden las simulaciones con 25 países
 
 72 partidas (los nueve repartos de personalidades, con recursos normales y abundantes, en las cuatro dificultades):
 
-- **Duración**: 19,4 turnos de media, 29 minutos si se agota siempre el reloj de 90 s. Ninguna acabó antes del turno 13.
-- **Alertas**: 0,9 por partida; algo más de la mitad se frena. 20 partidas acabaron por hegemonía y 52 por puntos en el último turno.
-- **Países**: 18 de 24 ganan alguna vez; los máximos son Brasil y El Salvador con el 14 %. Costa Rica, Ecuador, Guatemala, Guyana, Haití y Honduras no ganaron ninguna, aunque Haití tiene el mejor puesto medio (7,1). **Guyana es la más débil** (17,5 de 24). Guatemala y Paraguay desaparecen en una de cada ocho.
-- **Guerra**: 18 guerras y 15 asaltos ganados por partida, 3 anexiones y 0,4 países que desaparecen.
-- **Dificultad** (puesto medio de un jugador que invierte sin plan y nunca ataca, de 24): Principiante 5,6 · Normal 10,4 · Experto 11,3 · Extremo 12,1. Con 20 países, a quien atacaba siempre no se le hacía más fácil Principiante que Normal; queda por ajustar.
+- **Duración**: 19 turnos de media, unos 28 minutos si se agota siempre el reloj de 90 s. Dos partidas acabaron antes del turno 12.
+- **Alertas**: una por partida; la mitad se frena. 20 partidas acabaron por hegemonía y 52 por puntos en el último turno.
+- **Países**: 21 de 25 ganan alguna vez; los máximos son Surinam y El Salvador con el 11 %. Ecuador, República Dominicana, Guatemala y la Guayana Francesa no ganaron ninguna. **La Guayana Francesa es la más débil** (puesto medio 18 de 25) y Paraguay desaparece en una de cada ocho.
+- **Colombia** empieza con el segundo ejército, solo por debajo de Brasil: 31 divisiones frente a 32, y más nivel militar. En manos de la IA queda en mitad de la tabla (12,9): el ejército no gana solo.
+- **Guerra**: 19 guerras, 17 asaltos ganados y 7 rechazados por partida, 3,6 anexiones y 0,4 países que desaparecen.
+- **Dificultad** (puesto medio de un jugador que invierte sin plan y nunca ataca, de 25): Principiante 6,1 · Normal 8,7 · Experto 10,5 · Extremo 12,8. Con 20 países, a quien atacaba siempre no se le hacía más fácil Principiante que Normal; queda por ajustar.
 
-Una corrección: las simulaciones anteriores decían que Venezuela era la más débil, y era un error de medida. En las partidas sin jugador, el último país de la lista se quedaba siempre «neutral», y era ella. Con la medición arreglada tiene uno de los mejores puestos medios (7,6).
+Una corrección: las simulaciones anteriores decían que Venezuela era la más débil, y era un error de medida. En las partidas sin jugador, el último país de la lista se quedaba siempre «neutral», y era ella. Con la medición arreglada tiene uno de los mejores puestos medios (8,1).
 
 Tres cambios nacieron de estas mediciones: Vanguardia e Influencia pasaron a medirse contra la media (con umbrales fijos todos hacían lo mismo), la meta se sostiene dos turnos y no uno (hay tiempo de frenar al líder), y Principiante dejó de invertir tan bien (era más difícil que Normal).
 
 ## Decisiones del director creativo
 
-1. **Qué es América Latina.** Decidido: entran los 20 Estados de lengua española, portuguesa y francesa y también Belice, Guyana, Surinam y Puerto Rico. La Guayana Francesa sigue como zona neutral; falta decidir si entra.
+1. **Qué es América Latina.** Decidido: entran los 20 Estados de lengua española, portuguesa y francesa y también Belice, Guyana, Surinam, Puerto Rico y la Guayana Francesa.
 2. **Territorios en disputa real** (Malvinas, Esequibo). Decidido: quedan fuera del juego. Guyana se juega sin el Esequibo, que se dibuja neutral.
 3. **Repositorio.** Decidido: el juego vive en este repositorio propio.
 4. **Servidor para la Fase 5.** Pendiente; no condiciona nada de lo anterior.

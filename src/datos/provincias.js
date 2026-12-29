@@ -123,6 +123,12 @@ export const PROVINCE_LIST = [
   P('sur-marowijne', 'Marowijne y Brokopondo', 'selva', 2, 1, ['minerales', 2], 0, 'mina', ['Moengo', -54.4, 5.62], 'Marowijne|Brokopondo'),
   P('sur-sipaliwini', 'Sipaliwini', 'selva', 1, 0, ['minerales', 2], 1, '', ['Apetina', -55.05, 3.5], 'Sipaliwini'),
 
+  // ───────── Guayana Francesa
+  P('guf-cayena', 'Cayena', 'urbano', 6, 1, ['alimentos', 1], 1, 'capital puerto', ['Cayena', -52.33, 4.93], 'Cayenne|Remire-Montjoly|Matoury|Macouria|Montsinéry-Tonnegrande|Roura'),
+  P('guf-kourou', 'Kourou', 'selva', 5, 2, ['energía', 2], 1, 'puerto industria', ['Kourou', -52.65, 5.16], 'Kourou|Sinnamary|Iracoubo|Saint-Élie'),
+  P('guf-maroni', 'Alto y Bajo Maroni', 'selva', 2, 0, ['minerales', 3], 0, 'mina', ['Saint-Laurent-du-Maroni', -54.03, 5.5], 'Saint-Laurent-du-Maroni|Mana|Awala-Yalimapo|Apatou|Grand-Santi|Papaichton|Maripasoula|Saül'),
+  P('guf-oyapock', 'Oyapock', 'selva', 1, 0, ['alimentos', 1], 1, '', ['Saint-Georges', -51.8, 3.89], 'Régina|Ouanary|Saint-Georges|Camopi'),
+
   // ───────── Ecuador
   P('ecu-quito', 'Quito y Sierra Norte', 'montana', 5, 2, ['alimentos', 1], 1, 'capital', ['Quito', -78.52, -0.22], 'Pichincha|Imbabura|Carchi|Cotopaxi|Tungurahua'),
   P('ecu-guayas', 'Guayaquil', 'llano', 5, 2, ['alimentos', 2], 0, 'puerto industria', ['Guayaquil', -79.9, -2.19], 'Guayas|Santa Elena|Los Rios|El Oro|Galápagos'),
