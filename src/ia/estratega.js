@@ -5,23 +5,29 @@ import { COUNTRIES } from '../datos/paises.js';
 import * as M from '../motor/index.js';
 import { analyze, resistanceOf } from './analisis.js';
 import { answersCall } from './diplomatico.js';
+import { usePower, research, trade, spy, equip, armsFor, strategicStrikes } from './consejo.js';
 
 /* Devuelve { orders, memory }. No modifica el estado. */
-export function decide(s, me) {
-  const ctx = analyze(s, me), mem = structuredClone(ctx.st.ai.memory), orders = [];
+export function decide(state, me) {
+  const s = state, ctx = analyze(s, me), mem = structuredClone(ctx.st.ai.memory), orders = [];
   const give = o => { if (M.checkOrder(s, me, o, orders)) return false; orders.push(o); return true; };
   const free = p => s.provinces[p].troops - orders.filter(o => o.from === p).reduce((a, o) => a + o.n, 0);
   Object.assign(ctx, { mem, orders, give, free });
 
   for (const k of s.calls) if (k.to === me && answersCall(ctx, k)) give({ t: 'guerra', target: k.against });
   annexations(ctx);
-  if (ctx.st.ai.active) warPlan(ctx);
+  if (ctx.st.ai.active) { warPlan(ctx); coldShoulder(ctx); }
+  usePower(ctx);
   offensives(ctx);
   redeploy(ctx);
   holdOut(ctx);
+  strategicStrikes(ctx);
   spend(ctx);
   return { orders, memory: mem };
 }
+
+/* Nadie engorda a quien está por ganar: los que no son sus aliados le cortan el comercio */
+function coldShoulder({ s, me, leader, heat, give }) { if (heat > 0.75 && M.rel(s, me, leader).trade && !M.rel(s, me, leader).treaty) give({ t: 'romper', target: leader, kind: 'comercio' }); }
 
 /* Convertir ocupaciones en territorio propio es prioritario */
 function annexations({ s, me, provs, give }) {
@@ -39,7 +45,9 @@ export function warDesire(ctx, x) {
   v += (52 - r.trust) / 90 + (COUNTRIES[me].rivals.includes(x) ? 0.07 : 0);
   v += D.score * 0.1 * P.agg * (tier < 3 ? 1 : 0);
   if ([...ctx.contact[x]].some(p => KEYS[p])) v += 0.1 * D.score * P.agg;
-  if (D.contain && x === ctx.leader && ctx.leaderDanger > 0.55) v += (ctx.leaderDanger - 0.4) * 0.9;
+  if (x === ctx.leader && ctx.heat) v += ctx.heat * (0.7 + Math.min(0.3, 0.1 * M.enemies(s, x).length));       // al líder se le caen encima, y más si otros ya empezaron
+  const aim = st.secret.done ? null : st.secret;
+  if (aim && D.score >= 0.6) { if (aim.id === 'siesta' || aim.id === 'cuartel') v -= 0.25; if (aim.t === x && aim.id === 'rival') v += 0.2; if (aim.id === 'llave' && ctx.contact[x].has(aim.p)) v += 0.4; }
   if (D.coordinate && ctx.friends.some(a => M.atWar(s, a, x))) v += 0.22;
   v += Math.min(0.15, Math.max(0, ctx.wealth - 1.5) * 0.06);                   // el dinero parado busca destino
   v -= r.treaty === 'alianza' ? 1.3 * P.loyalty : r.treaty === 'pacto' ? 0.62 * P.loyalty : 0;
@@ -52,7 +60,7 @@ export function warDesire(ctx, x) {
 function warPlan(ctx) {
   const { s, me, mem, D, contact, give } = ctx;
   if (mem.plan && (!s.countries[mem.plan.target].alive || M.warCheck(s, me, mem.plan.target) || !contact[mem.plan.target])) mem.plan = null;
-  if (s.turn < 3 || ctx.left < 2) { mem.plan = null; return; }
+  if (s.turn < 3) { mem.plan = null; return; }
   const list = Object.keys(contact).filter(x => !M.warCheck(s, me, x)).map(x => [x, warDesire(ctx, x)]).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
   const [x, v] = list[0] || [];
   if (!x || v < 0.22) { if (mem.plan && s.turn - mem.plan.since > 2) mem.plan = null; return; }
@@ -80,7 +88,7 @@ function bestAttacks(ctx, targets, hypothetical = false) {
       return { from: k.id, n: Math.floor(free(k.id) - keep) };
     }).filter(k => k.n > 0);
     if (!parts.length) continue;
-    const f0 = q => M.forecast(s, me, n.id, q, { surprise: hypothetical ? true : null });
+    const arms = armsFor(ctx, n.id), f0 = q => M.forecast(s, me, n.id, q, { surprise: hypothetical ? true : null, arms });
     if (!D.flank) parts = [parts.sort((a, b) => f0([b]).attack.power - f0([a]).attack.power || (a.from < b.from ? -1 : 1))[0]];
     /* Los niveles altos cuentan con que lleguen refuerzos */
     const wary = D.mass ? 0.22 * M.NEIGHBORS[n.id].filter(k => !k.sea && M.controller(s, k.id) === x).reduce((a, k) => a + s.provinces[k.id].troops, 0) : 0;
@@ -95,7 +103,7 @@ function bestAttacks(ctx, targets, hypothetical = false) {
     let value = info.eco + info.res * 0.4 + (info.origin === me ? 5 : 0) + (n.id === M.CAPITAL[x] ? 5 : 0) + (KEYS[n.id] ? 5 * D.score : 0) + (s.provinces[n.id].occupier === x && info.origin !== x ? 1 : 0);
     if (M.link(p, n.id).sea) value *= 0.7;
     const total = parts.reduce((a, k) => a + k.n, 0);
-    out.push({ to: n.id, parts, value: value * Math.min(1.6, test(parts)) / Math.pow(total + 2, 0.45) });
+    out.push({ to: n.id, parts, arms, value: value * Math.min(1.6, test(parts)) / Math.pow(total + 2, 0.45) });
   }
   return out.sort((a, b) => b.value - a.value || (a.to < b.to ? -1 : 1));
 }
@@ -112,6 +120,7 @@ function offensives(ctx) {
     if (have.res < want) { const n = Math.ceil(want - have.res); if (n > B.market.limit || !give({ t: 'comprar', n })) return; }
     const mark = orders.length;
     for (const k of a.parts) if (!give({ t: 'atacar', from: k.from, to: a.to, n: k.n })) { orders.length = mark; return; }
+    for (const arm of M.ARMS) if (a.arms[arm]) give({ t: 'apoyo', arm, to: a.to, n: a.arms[arm] });
   }
 }
 
@@ -147,13 +156,17 @@ function redeploy(ctx) {
 }
 
 /* Medidas de emergencia donde un asalto podría salirle bien al enemigo y con ellas ya no */
-function holdOut({ s, me, D, foes, orders, give }) {
+function holdOut(ctx) {
+  const { s, me, D, foes, orders, give } = ctx;
   if (!D.stand || !foes.length) return;
   const worth = p => PROVINCES[p].eco + (p === M.CAPITAL[me] ? 8 : 0) + (KEYS[p] ? 3 : 0);
   const list = M.menaces(s, me, orders).map(m => ({ p: m.pid, m })).filter(x => x.m.ratio > 1.1 && x.m.ratio < 2.2).sort((a, b) => worth(b.p) - worth(a.p) || (a.p < b.p ? -1 : 1));
   let left = D.stand;
-  for (const { p, m } of list) {
+  for (const { p, m: first } of list) {
     if (!left) return;
+    let m = first; const arms = armsFor(ctx, p);
+    for (const arm of M.ARMS) if (arms[arm] && worth(p) >= 4 && give({ t: 'apoyo', arm, to: p, n: arms[arm] })) m = M.menace(s, me, p, orders) || m;
+    if (m.ratio <= 1) continue;
     if (m.own > 1 && m.ratio <= (1 + B.stand) * 1.15 && give({ t: 'resistir', prov: p })) { left--; continue; }
     if (worth(p) >= 5 && m.lack <= B.levy.max * 2) for (let n = Math.min(B.levy.max, m.lack); n > 0; n--) if (give({ t: 'movilizar', prov: p, n })) { left--; break; }
   }
@@ -166,7 +179,7 @@ function spend(ctx) {
   const war = foes.length > 0 || orders.some(o => o.t === 'guerra');
 
   /* Reserva para anexionar en cuanto se cumpla el plazo */
-  const soon = provs.filter(p => s.provinces[p].occupier === me && s.turn - s.provinces[p].since >= B.annex.turns - 1 && !orders.some(o => o.prov === p)).reduce((a, p) => a + M.annexCost(p), 0);
+  const soon = provs.filter(p => s.provinces[p].occupier === me && s.turn - s.provinces[p].since >= B.annex.turns - 1 && !orders.some(o => o.prov === p)).reduce((a, p) => a + M.annexCost(s, me, p), 0);
   const purse = () => (bud().money - soon) - st.money * (1 - D.spend);
 
   /* Ejército deseado: el mayor entre su tradición y lo que exige la amenaza */
@@ -174,14 +187,14 @@ function spend(ctx) {
   const total = provs.reduce((a, p) => a + need[p], 0);
   let army = Math.max(M.HOME_ECO[me] * 0.8 * P.army, strongest * 0.95 * P.army / M.quality(s, me), total);
   if (war) army *= 1.45; else if (ctx.mem.plan) army *= 1.25;
-  if (left < 3 && !war) army *= 0.8;
-  else if (ctx.wealth > 1.6) army *= 1 + Math.min(0.9, (ctx.wealth - 1.6) * 0.3) * P.army;   // con la caja llena, el cuartel crece
+  if (ctx.leader === me && ctx.leaderDanger > 0.5) army *= 1.2;                                // quien va primero se cubre las espaldas
+  if (ctx.wealth > 1.6) army *= 1 + Math.min(0.9, (ctx.wealth - 1.6) * 0.3) * P.army;   // con la caja llena, el cuartel crece
   const danger = war && (provs.length < M.HOME[me].length || strongest > power(me));
   const recruit = max => {
     const b = bud(), short = Math.ceil(army - eco.troops - orders.filter(o => o.t === 'reclutar').reduce((a, o) => a + o.n, 0));
     const floor = eco.gross * (danger ? 0 : war ? 0.1 : 0.3) - Math.max(0, bud().money - eco.gross) / Math.max(3, left);
     const afford = Math.floor((eco.net - floor) / M.upkeepPerTroop(s, me)) + (war ? 3 : 0);
-    let n = Math.min(short, b.cap, Math.floor(b.res), Math.floor(purse() / B.recruit.money), afford, max);
+    let n = Math.min(short, b.cap, Math.floor(b.res), Math.floor(purse() / M.recruitCost(s, me)), afford, max);
     if (n <= 0) return;
     /* Los reclutas aparecen donde más falta hacen */
     const spots = provs.filter(p => !s.provinces[p].occupier).sort((a, b) => (need[b] - s.provinces[b].troops) - (need[a] - s.provinces[a].troops) || (a < b ? -1 : 1));
@@ -193,6 +206,15 @@ function spend(ctx) {
   const weak = provs.filter(p => !s.provinces[p].occupier && s.provinces[p].fort < B.fort.max && need[p] > s.provinces[p].troops).sort((a, b) => PROVINCES[b].eco - PROVINCES[a].eco || (a < b ? -1 : 1))[0];
   if (weak && (P.risk > 1.05 || danger) && purse() > B.fort.money * 1.5 && bud().res > 5) give({ t: 'fortificar', prov: weak });
 
+  /* Gabinete: negocio del turno, ciencia, espías y cuerpos de aire y mar */
+  const awake = (s.turn + M.keyed(me) % D.cabinet) % D.cabinet === 0 || (st.secret.id === 'negocios' && D.cabinet < 4);
+  if (awake) trade(ctx, purse);
+  const unlock = awake ? research(ctx, purse) : null;
+  if (D.score >= 0.6) spy(ctx, purse);
+  equip(ctx, purse, war);
+  const muralla = st.secret.id === 'muralla' && !st.secret.done && provs.filter(p => s.provinces[p].fort < B.fort.max).sort((a, b) => s.provinces[b].fort - s.provinces[a].fort || (a < b ? -1 : 1))[0];
+  if (muralla && purse() > B.fort.money && bud().res > 5) give({ t: 'fortificar', prov: muralla });
+
   /* Inversión: valor de cada nivel en lo que queda de partida, según el carácter */
   const phValue = 3.2 * size * D.score, produce = eco.produce / (1 + st.dev.eco * 0.12 + st.dev.tec * 0.05);
   const alive = M.aliveIds(s), pad = B.objectives.influencia.pad;
@@ -201,15 +223,17 @@ function spend(ctx) {
   const lead = M.METRICS.vanguardia(s, me);
   const value = {
     eco: 0.12 * produce * left * 0.85 + growthBonus(ctx) * phValue,
-    tec: 0.05 * produce * left + eco.troops * 0.25 + (progress('vanguardia', lead + 0.95) - progress('vanguardia', lead)) * phValue,
+    tec: 0.05 * produce * left + eco.troops * 0.25 + (progress('vanguardia', lead + 0.95) - progress('vanguardia', lead)) * phValue + size * 2,
     mil: eco.troops * (war ? 0.75 : 0.35) + 2 * size,
     inf: M.capacity(s, me) * 0.8 + eco.res * 0.3 + size * 2,
-    dip: (infPts(B.effects.dip.influence) - infPts(0)) * phValue + 4 * size
+    dip: (infPts(B.effects.dip.influence) - infPts(0)) * phValue + 4 * size,
+    int: size * (3.2 + 5 * ctx.heat + (ctx.leader === me ? 4 * ctx.leaderDanger : 0) + (st.secret.id === 'sombras' && !st.secret.done ? 7 : 0))
   };
-  const areas = () => B.areas.filter(a => M.investCost(s, me, a) && !orders.some(o => o.area === a)).map(a => ({ a, v: value[a] * P[a] / M.investCost(s, me, a).money, k: M.investCost(s, me, a) })).sort((x, y) => y.v - x.v || (x.a < y.a ? -1 : 1));
+  if (unlock) value[unlock] += size * 7;
+  const areas = () => B.areas.filter(a => M.investCost(s, me, a) && !orders.some(o => o.area === a)).map(a => ({ a, v: value[a] * (P[a] ?? 1) / M.investCost(s, me, a).money, k: M.investCost(s, me, a) })).sort((x, y) => y.v - x.v || (x.a < y.a ? -1 : 1));
   for (let i = 0; i < D.projects; i++) {
     const best = areas()[0];
-    if (!best || best.v < (ctx.wealth > 1.5 ? 0.15 : 0.4) || left < 1) break;
+    if (!best || best.v < (ctx.wealth > 1 ? 0.12 : 0.3) || left < 1) break;
     if (best.k.money > purse() || best.k.cap > bud().cap) {
       const alt = areas().slice(1).find(x => x.v > best.v * 0.7 && x.k.money <= purse() && x.k.cap <= bud().cap);
       if (!alt || !give({ t: 'invertir', area: alt.a })) break;
@@ -217,7 +241,7 @@ function spend(ctx) {
   }
   if (!war) recruit(Math.ceil(M.capacity(s, me) * 0.8));
   const extra = Math.floor(bud().res - 14 - eco.troops * 0.5);
-  if (extra >= 3) give({ t: 'vender', n: Math.min(B.market.limit, extra) });
+  if (extra >= 3 && (s.market.price >= B.market.price * 0.75 || extra > 20)) give({ t: 'vender', n: Math.min(B.market.limit, extra) });
 }
 /* Puntos de un objetivo interpolados entre niveles: mide cuánto acerca cada paso aunque no complete el siguiente */
 function progress(k, v) {

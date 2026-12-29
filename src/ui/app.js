@@ -2,27 +2,31 @@
 import { B, DIFFICULTIES } from '../datos/balance.js';
 import { COUNTRIES, COUNTRY_IDS } from '../datos/paises.js';
 import { PROVINCES } from '../datos/provincias.js';
-import { N, ENDING, TREATY, headline } from '../datos/textos.js';
+import { N, ENDING, REQUEST, TREATY, headline } from '../datos/textos.js';
 import * as M from '../motor/index.js';
 import { Host } from '../partida/anfitrion.js';
 import { evaluate } from '../ia/diplomatico.js';
+import { decide } from '../ia/estratega.js';
 import { MapView, mapAt, radius } from './mapa.js';
 import { icon } from './iconos.js';
 import * as V from './paneles.js';
 
 const $ = id => document.getElementById(id);
-const SAVE = 'hegemonia.partida.v1', PREFS = 'hegemonia.opciones.v2', LEARNT = 'hegemonia.defensa.v1';
+const SAVE = 'hegemonia.partida.v1', PREFS = 'hegemonia.opciones.v2', LEARNT = 'hegemonia.defensa.v1', PLAYED = 'hegemonia.partidas.v1';
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); } catch { /* sin almacenamiento: se juega igual */ } }, del(k) { try { localStorage.removeItem(k); } catch { /* nada */ } } };
 
-const u = { s: null, me: 'COL', host: null, sel: null, country: null, tab: 'provincia', draft: { kind: null, parts: {} }, allNews: false, tips: true, seen: 0, orders: [],
+const u = { s: null, me: 'COL', host: null, sel: null, country: null, tab: 'provincia', draft: { kind: null, parts: {}, arms: {} }, allNews: false, tips: true, seen: 0, orders: [],
+  seg: { gobierno: 'desarrollo', mundo: 'tabla', pais: 'trato' }, folds: new Set(), target: null,
   opinion: (c, kind, terms) => evaluate(u.s, c, { from: u.me, to: c, kind, terms }),
+  /* Lo que una IA haría este turno si nada cambia. Solo lo enseña un informe vigente */
+  plan: c => { if (!u.s.countries[c].ai) return []; const s = M.clone(u.s); return M.reading(s, () => decide(s, c).orders); },
   /* Provincias desde las que pueden salir tropas hacia la seleccionada */
   sources(kind) {
     const { s, me, sel } = u, used = M.budget(s, me, u.orders).used, free = p => s.provinces[p].troops - (used[p] || 0);
     const list = kind === 'atacar' ? M.NEIGHBORS[sel].filter(n => M.controller(s, n.id) === me).map(n => ({ from: n.id, sea: n.sea })) : Object.keys(M.reach(s, me, sel, M.moveRange(s, me))).filter(p => p !== sel).map(p => ({ from: p }));
     return list.map(x => ({ ...x, free: free(x.from) })).filter(x => x.free > 0).sort((a, b) => b.free - a.free || (a.from < b.from ? -1 : 1));
   } };
-const opt = { difficulty: 'normal', seconds: B.seconds, turns: B.turns, activeRivals: COUNTRY_IDS.length, start: 'normales', variant: 0, goal: B.goal, ...store.get(PREFS) };
+const opt = { difficulty: 'normal', seconds: B.seconds, activeRivals: COUNTRY_IDS.length, start: 'normales', variant: 0, goal: B.goal, ...store.get(PREFS) };
 if (opt.activeRivals > 10) opt.activeRivals = COUNTRY_IDS.length;      // «Todos», aunque se guardara con menos países
 let preview = M.newGame({ humans: ['COL'] }), screen = 'inicio', timer = { left: 0, last: 0, paused: false, hold: false };
 
@@ -33,10 +37,9 @@ window.HEGEMONIA = { u, map, M, radius, get timer() { return timer; } };   // pa
 const OPTIONS = [
   ['difficulty', 'Dificultad', Object.entries(DIFFICULTIES).map(([k, d]) => [k, d.name])],
   ['seconds', 'Tiempo por turno', [[60, '1 minuto'], [90, '1 min 30 s'], [120, '2 minutos'], [180, '3 minutos'], [0, 'Sin límite']]],
-  ['turns', 'Duración', [[12, '12 turnos'], [20, '20 turnos'], [28, '28 turnos']]],
   ['activeRivals', 'Rivales con ambición', [[5, '5 vecinos'], [10, '10'], [COUNTRY_IDS.length, 'Todos']]],
   ['start', 'Recursos iniciales', [['escasos', 'Escasos'], ['normales', 'Normales'], ['abundantes', 'Abundantes']]],
-  ['goal', 'Meta de hegemonía', [[55, '55 PH'], [70, '70 PH'], [85, '85 PH']]],
+  ['goal', 'Meta de hegemonía', [[55, '55 PH, corta'], [70, '70 PH'], [85, '85 PH, larga']]],
   ['variant', 'Personalidades de la IA', [[0, 'Clásicas'], ...Array.from({ length: 8 }, (_, i) => [i + 1, 'Reparto ' + (i + 1)])]]
 ];
 function choose(c) { u.me = c; $('ficha').innerHTML = V.pickCard(preview, c); $('jugar').firstChild.textContent = `Gobernar ${N(c)}`; map.outline = M.HOME[c]; map.dirty = true; $('pais').value = c; }
@@ -51,7 +54,7 @@ function showStart() {
 }
 function loadSaved() { const t = store.get(SAVE); if (!t) return null; try { return Host.load(JSON.stringify(t)); } catch { return null; } }
 function begin(host) {
-  u.host = host; u.s = host.state; u.me = host.state.config.humans[0]; u.orders = host.orders[u.me]; u.sel = M.CAPITAL[u.me]; u.country = null; u.tab = 'gobierno'; u.draft = { kind: null, parts: {} }; u.seen = 0;
+  u.host = host; u.s = host.state; u.me = host.state.config.humans[0]; u.orders = host.orders[u.me]; u.sel = M.CAPITAL[u.me]; u.country = null; u.tab = 'gobierno'; u.draft = { kind: null, parts: {}, arms: {} }; u.seen = 0; u.seg = { gobierno: 'desarrollo', mundo: 'tabla', pais: 'trato' }; u.folds = new Set(); u.target = null;
   screen = 'juego'; document.body.dataset.screen = 'juego'; $('inicio').hidden = true; $('final').hidden = true;
   map.outline = null; map.setMode('politico'); map.setState(u.s, u.me); sheet(innerWidth >= 900);
   timer = { left: u.s.config.seconds, last: performance.now(), paused: false, hold: false }; alerts = []; u.taught = false; showAlert();
@@ -64,7 +67,7 @@ function begin(host) {
 
 /* ───────── Selección y pintado ───────── */
 function resetDraft() {
-  u.more = false;  u.draft = { kind: null, parts: {} }; if (!u.sel) return;
+  u.more = false;  u.draft = { kind: null, parts: {}, arms: {} }; if (!u.sel) return;
   const mine = M.controller(u.s, u.sel) === u.me; u.draft.kind = mine ? 'mover' : 'atacar';
   if (!mine) { const src = u.sources('atacar'), landed = src.some(x => !x.sea); for (const x of src) u.draft.parts[x.from] = x.sea && landed ? 0 : Math.max(0, x.free - (x.from === M.CAPITAL[u.me] ? Math.ceil(x.free / 2) : 1)); }
 }
@@ -76,9 +79,9 @@ function select(pid, { tab = null, fly = false } = {}) {
 const VIEWS = { provincia: V.provinceView, pais: V.countryView, gobierno: V.governmentView, mundo: V.worldView, ordenes: V.ordersView };
 function render() {
   if (screen !== 'juego') return;
-  u.orders = u.host.orders[u.me] ?? []; const s = u.s, body = $('cuerpo'), key = u.tab + (u.tab === 'provincia' || u.tab === 'pais' ? (u.country ?? u.sel) : ''), top = body.dataset.key === key ? body.scrollTop : 0;
+  u.orders = u.host.orders[u.me] ?? []; const s = u.s, body = $('cuerpo'), key = u.tab + (u.seg[u.tab] ?? '') + (u.tab === 'provincia' || u.tab === 'pais' ? (u.country ?? u.sel) : ''), top = body.dataset.key === key ? body.scrollTop : 0;
   u.dangers = s.over ? [] : M.dangers(s, u.me, u.orders);
-  $('recursos').innerHTML = V.topBar(u);
+  $('recursos').innerHTML = V.topBar(u); $('podio').innerHTML = V.podium(u);
   body.innerHTML = VIEWS[u.tab](u); body.dataset.key = key; body.scrollTop = top;
   for (const b of $('pestanas').children) { b.classList.toggle('on', b.dataset.tab === u.tab); b.setAttribute('aria-selected', b.dataset.tab === u.tab); }
   $('n-ordenes').textContent = u.orders.length || '';
@@ -99,7 +102,7 @@ function sheet(open) { document.body.classList.toggle('abierto', open); pads(); 
 function pads() {
   const wide = innerWidth >= 900, r = id => $(id).getBoundingClientRect();
   if (screen === 'inicio') map.pad = wide ? { l: r('inicio').width + 10, r: 10, t: 10, b: 10 } : { l: 6, r: 6, t: r('portada').bottom + 4, b: Math.max(0, innerHeight - r('eleccion').top) + 4 };
-  else map.pad = wide ? { l: r('avisos').right + 10, r: innerWidth - r('panel').left + 10, t: Math.max(r('barra').bottom, r('aviso-meta').bottom) + 8, b: 14 } : { l: 8, r: 8, t: Math.max(r('ticker').bottom, r('aviso-meta').bottom) + 6, b: innerHeight - r('panel').top + 6 };
+  else map.pad = wide ? { l: r('avisos').right + 10, r: innerWidth - r('panel').left + 10, t: Math.max(r('barra').bottom, r('aviso-meta').bottom) + 8, b: 14 } : { l: 8, r: 8, t: Math.max(r('ticker').bottom, r('podio').bottom, r('aviso-meta').bottom) + 6, b: innerHeight - r('panel').top + 6 };
 }
 let toastId; function toast(t, bad = false) { const e = $('toast'); e.textContent = t; e.className = bad ? 'bad on' : 'on'; clearTimeout(toastId); toastId = setTimeout(() => (e.className = ''), 3200); }
 const save = () => (u.s.over ? store.del(SAVE) : store.set(SAVE, u.host.save()));
@@ -111,6 +114,12 @@ function commit(kind) {
   const parts = Object.entries(u.draft.parts).filter(([, n]) => n > 0), foe = M.controller(u.s, u.sel), before = [...u.orders];
   if (kind === 'atacar' && !M.atWar(u.s, u.me, foe) && !u.orders.some(o => o.t === 'guerra' && o.target === foe) && !order({ t: 'guerra', target: foe })) return;
   for (const [from, n] of parts) if (!order({ t: kind, from, to: u.sel, n })) { u.host.orders[u.me] = before; render(); return; }
+  /* Aviación y flota: si ya había una misión para esa provincia, se suma */
+  if (kind === 'atacar') for (const arm of M.ARMS) {
+    const list = u.host.orders[u.me], old = list.find(o => o.t === 'apoyo' && o.arm === arm && o.to === u.sel), n = u.draft.arms[arm] || 0; if (!n) continue;
+    if (old) list.splice(list.indexOf(old), 1);
+    if (!order({ t: 'apoyo', arm, to: u.sel, n: n + (old?.n || 0) })) { u.host.orders[u.me] = before; render(); return; }
+  }
   toast(kind === 'atacar' ? 'Ataque ordenado. Se resuelve al terminar el turno.' : 'Movimiento ordenado.'); resetDraft(); u.draft.parts = {}; render();
 }
 
@@ -180,7 +189,9 @@ const ACT = {
   home() { const l = M.controlled(u.s, u.me); if (l.length) { pads(); map.focus(l, 1.3); } },
   order(d) { if (order(JSON.parse(decodeURIComponent(d.o)))) { resetDraft(); render(); } },
   cancel(d) { const bad = u.host.removeOrder(u.me, +d.i); if (bad.length) toast('También se cancelaron órdenes que dependían de esa.'); save(); resetDraft(); render(); },
-  step(d) { const x = u.sources(u.draft.kind).find(k => k.from === d.from), n = u.draft.parts; n[d.from] = Math.max(0, Math.min(x.free, (n[d.from] || 0) + +d.d)); render(); },
+  step(d) {
+    if (M.ARMS.includes(d.from)) { const a = u.draft.arms, free = V.reachArms(u.s, u.me, u.sel, u.orders).find(x => x.arm === d.from)?.free || 0; a[d.from] = Math.max(0, Math.min(free, (a[d.from] || 0) + +d.d)); return render(); }
+    const x = u.sources(u.draft.kind).find(k => k.from === d.from), n = u.draft.parts; n[d.from] = Math.max(0, Math.min(x.free, (n[d.from] || 0) + +d.d)); render(); },
   commit(d) { commit(d.kind); },
   defend(d) {
     const o = M.defenseOptions(u.s, u.me, u.sel, u.orders).find(x => x.k === d.k), before = [...u.orders]; if (!o) return;
@@ -189,19 +200,24 @@ const ACT = {
     const m = M.menace(u.s, u.me, u.sel, u.orders); toast(d.k === 'replegar' ? 'Repliegue ordenado.' : `${PROVINCES[u.sel].name}: ${!m || m.hold >= 1 ? 'a salvo este turno' : `${V.pc(m.hold)} de conservarla`}.`);
   }, more() { u.more = true; render(); },
   propose(d) {
-    const r = u.host.command(u.me, { t: 'proponer', to: d.to, kind: d.kind, terms: d.kind === 'paz' ? { winner: d.w || null } : {} });
+    const r = u.host.command(u.me, { t: 'proponer', to: d.to, kind: d.kind, terms: d.kind === 'paz' ? { winner: d.w || null } : d.kind === 'guerra' ? { against: d.a } : d.p ? { prov: d.p } : {} });
     if (!r.ok) return toast(r.error, true);
     const why = r.verdict && [...r.verdict.factors].sort((a, b) => a[1] - b[1])[0];
-    toast(r.accepted ? `${N(d.to)} acepta: ${TREATY[d.kind]}.` : `${N(d.to)} no acepta.${why && why[1] < 0 ? ` Lo que más pesó: ${why[0].toLowerCase()}.` : ''}`, !r.accepted); refresh();
+    const got = REQUEST[d.kind] && r.accepted && [...u.host.state.log].reverse().find(e => (e.kind === 'favor' || e.kind === 'promesa') && e.who[0] === d.to);
+    toast(got ? headline(got, u.me).title + (got.kind === 'favor' ? `: ${String(got.n).replace('.', ',')}. Le debes un favor.` : '.') : r.accepted ? `${N(d.to)} acepta: ${TREATY[d.kind]}.` : `${N(d.to)} no acepta.${why && why[1] < 0 ? ` Lo que más pesó: ${why[0].toLowerCase()}.` : ''}`, !r.accepted); refresh();
   },
-  answer(d) { const r = u.host.command(u.me, { t: 'responder', id: +d.id, accept: !!d.yes }); if (!r.ok) toast(r.error, true); else toast(d.yes ? 'Acuerdo firmado.' : 'Oferta rechazada.'); refresh(); },
+  answer(d) { const r = u.host.command(u.me, { t: 'responder', id: +d.id, accept: !!d.yes }); if (!r.ok) toast(r.error, true); else toast(d.yes ? 'Aceptado.' : 'Rechazado.'); refresh(); },
   aid(d) { const r = u.host.command(u.me, { t: 'ayuda', to: d.to }); toast(r.ok ? `Ayuda enviada a ${N(d.to)}.` : r.error, !r.ok); refresh(); },
+  seg(d) { u.seg[d.view] = d.k; render(); }, fold(d) { u.folds.has(d.k) ? u.folds.delete(d.k) : u.folds.add(d.k); render(); },
+  /* Abre una pestaña por la sección indicada */
+  open(d) { document.body.classList.remove('leyendo'); if (d.k) u.seg[d.view] = d.k; u.tab = d.view; sheet(true); render(); },
+  talk(d) { u.seg.pais = 'trato'; ACT.country(d); },
   end: endTurn, pause: () => pause(), zoomin: () => map.zoom(1.5), zoomout: () => map.zoom(1 / 1.5),
   layer() { const m = map.mode === 'politico' ? 'relaciones' : 'politico'; map.setMode(m); $('leyenda').hidden = m === 'politico'; $('capas').classList.toggle('on', m !== 'politico'); },
   news() { document.body.classList.toggle('leyendo'); }, allnews() { u.allNews = !u.allNews; render(); }, notips() { u.tips = false; render(); },
   alert(d) { alerts = [d.c]; showAlert(); }, alertok() { alerts.shift(); showAlert(); }, alertgo(d) { alerts.shift(); showAlert(); if (!alerts.length) ACT.country(d); },
   alertdef(d) { alerts.shift(); showAlert(); select(d.p, { fly: true }); },
-  play() { store.set(PREFS, opt); begin(Host.create({ humans: [u.me], ...opt })); save(); },
+  play() { store.set(PREFS, opt); const seed = store.get(PLAYED) || 0; store.set(PLAYED, seed + 1); begin(Host.create({ humans: [u.me], ...opt, seed })); save(); },   // cada partida reparte otros secretos y negocios
   resume() { const h = loadSaved(); if (h) begin(h); }, again() { clearInterval(replay); showStart(); }, replay: playHistory,
   menu() { $('menu').hidden = !$('menu').hidden; }, quit() { $('menu').hidden = true; showStart(); }
 };
@@ -213,6 +229,7 @@ document.addEventListener('click', e => {
   armed = null; ACT[b.dataset.act]?.(b.dataset);
 });
 $('opciones').addEventListener('change', e => { const k = e.target.id.slice(3), v = e.target.value; opt[k] = isNaN(v) ? v : +v; store.set(PREFS, opt); $('op-nota').textContent = DIFFICULTIES[opt.difficulty].hint; });
+$('cuerpo').addEventListener('change', e => { if (e.target.id === 'blanco') { u.target = e.target.value; render(); } });
 $('pais').addEventListener('change', e => choose(e.target.value));
 $('linea').addEventListener('input', e => { clearInterval(replay); historyAt(+e.target.value); });
 addEventListener('resize', () => { pads(); if (screen === 'inicio') map.focus(Object.keys(PROVINCES), 1.04, true); });

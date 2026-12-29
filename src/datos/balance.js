@@ -1,21 +1,21 @@
 /* Todas las cifras de equilibrio del juego. Ninguna regla lleva números escondidos en otro sitio. */
 export const B = {
-  turns: 20,                 // turnos por partida
   seconds: 90,               // segundos por turno
   startFactor: { escasos: 0.6, normales: 1, abundantes: 1.6 },
 
   /* ── Inversión ── coste = (base + step·nivel) · escala del país · factor del área */
-  areas: ['eco', 'mil', 'tec', 'inf', 'dip'],
+  areas: ['eco', 'mil', 'tec', 'inf', 'dip', 'int'],
   maxLevel: 5,
-  invest: { base: 10, step: 12, factor: { eco: 1, mil: 0.95, tec: 1.15, inf: 0.9, dip: 0.85 }, sizeRef: 20, sizeMin: 0.55 },
-  buildCap: { eco: 0.35, inf: 0.35, mil: 0, tec: 0, dip: 0 },   // parte de la capacidad industrial inicial que ocupa la obra
+  invest: { base: 11, step: 15, factor: { eco: 1, mil: 0.95, tec: 1.15, inf: 0.9, dip: 0.85, int: 0.6 }, sizeRef: 20, sizeMin: 0.55 },
+  buildCap: { eco: 0.35, inf: 0.35, mil: 0, tec: 0, dip: 0, int: 0 },   // parte de la capacidad industrial inicial que ocupa la obra
 
   effects: {
     eco: { income: 0.12 },
     tec: { income: 0.05, production: 0.06, combat: 0.05 },
     mil: { combat: 0.07, upkeep: -0.05 },
     inf: { capacity: 0.12, defense: 0.04, logistics: 0.03, range: 1, production: 0.05 },
-    dip: { influence: 0.7, trust: 0.6, tradeSlots: 1, penalty: -0.08 }
+    dip: { influence: 0.7, trust: 0.6, tradeSlots: 1, penalty: -0.08 },
+    int: { spy: 1, counter: 1 }
   },
 
   /* ── Economía ── */
@@ -27,8 +27,17 @@ export const B = {
   overextend: 0.03,          // mantenimiento extra por provincia extranjera
   upkeep: 0.5,               // dinero por división y turno
   desertion: 2,              // dinero impagado que hace desertar a una división
-  trade: { flat: 1.5, share: 0.03, slots: 2 },
-  market: { buy: 3, sell: 1, limit: 10 },
+  trade: { flat: 0.5, pair: 0.13, slots: 2 },   // por tratado: flat + pair·√(economía propia · economía del socio)
+  /* Mercado de recursos: el precio lo mueven las compras y ventas de todos y sube con las guerras */
+  market: { price: 1.5, buy: 2, sell: 0.7, limit: 10, min: 0.8, max: 4, flow: 0.012, swing: 0.3, pull: 0.25, war: 0.03 },
+  loot: 1.2,                 // dinero por punto económico que se lleva quien ocupa una provincia, de la caja del que la pierde
+  /* Negocios: cifras en unidades u = parte de los ingresos brutos. invest = lo que se pone · pay = lo que se cobra · turns = plazo */
+  deals: {
+    unit: 0.42, min: 3.5, offers: 3, active: 3,
+    mina: { invest: 1, pay: 1.65, turns: 3 }, turismo: { invest: 0.8, pay: 1.25, turns: 2 }, contrato: { res: 5, pay: 0.95, turns: 2 },
+    obra: { invest: 1, pay: 1.5, turns: 3, trust: 6, level: 3 }, armas: { res: 4, now: 0.75, trust: -12 }, contrabando: { now: 0.75, reputation: 7 },
+    bonos: { now: 1.5, pay: -2, turns: 4, reputation: 10 }, feria: { influence: 5, now: 0.8 }, cosecha: { invest: 0.45, resNow: 7 }, privatizar: { now: 1.1, turns: 5, stability: -10 }
+  },
   stability: { capital: 25, province: 6, provinceMax: 30, warFree: 3, warTurn: 2, warMax: 20, floor: 0.5 },
 
   /* ── Tropas ── */
@@ -44,19 +53,24 @@ export const B = {
   stand: 0.3,                                // resistir a toda costa: más defensa; las tropas no se mueven y, si cae, nadie se repliega
   levy: { money: 6, res: 1, cap: 1, max: 3 },// reservistas: cuestan el doble que un recluta, pero llegan a tiempo
   sea: 0.7,                                  // eficacia de un desembarco
+  /* Aviación y flota: cuerpos nacionales que cada turno se asignan a una misión. Lo que no se asigna cubre el territorio a medias */
+  arms: {
+    air: { money: 11, res: 3, cap: 2, upkeep: 0.8, power: 2.4, range: 2 },
+    navy: { money: 10, res: 3, cap: 2, upkeep: 0.7, power: 2 },
+    cover: 0.5, loss: 0.4, bomb: 0.8, block: { trade: -1, resources: -0.25, income: -0.08 }
+  },
   isolated: 0.75,                            // atacar desde una provincia sin conexión con la capital
   noCapital: 0.88,                           // eficacia general sin capital
-  allySupport: 0.25,                         // parte de las tropas aliadas vecinas que apoya la defensa
   attackerRetreat: [0.25, 0.35],             // supervivientes de un ataque fallido: a + b·(ataque/defensa)
   defenderLoss: 0.5,                         // bajas del defensor que resiste: a·(ataque/defensa)²
   defenderRetreat: 0.45,                     // parte de los vencidos que logra replegarse
   /* Porcentaje de éxito de un ataque. No interviene en el combate, que no tiene azar: mide cuántas veces reacciona a tiempo el rival.
      Riesgo de que lleguen los refuerzos justos = first|other · (1 − (faltan − 1) / alcance)^curve, según se esté ya en guerra o no y según
      sea o no su frontera más presionada. Medido con «npm run calibrar» sobre miles de ataques en partidas de IA. */
-  odds: { war: { first: 0.74, other: 0.37 }, peace: { first: 0.14, other: 0.05 }, curve: 4, luck: 0.07, fade: 0.18, min: 0.01, max: 0.98 },
+  odds: { war: { first: 0.74, other: 0.37 }, peace: { first: 0.14, other: 0.05 }, curve: 4, luck: 0.07, fade: 0.18, away: 0.42, min: 0.01, max: 0.98 },
   /* Probabilidad de perder una provincia que el peor ataque posible sí tomaría: logística de base + edge·ln(ventaja enemiga), más si fue suya,
      menos por cada una que le tiente más y menos aún contra la IA principiante. alert = por debajo de esto se avisa. Mismo método de medida. */
-  loss: { base: -2.35, edge: 2.4, home: 0.4, other: 0.65, calm: 1.5, min: 0.1, alert: 0.85 },
+  loss: { base: -2.35, edge: 2.4, home: 0.4, other: 0.65, calm: 1.5, min: 0.4, alert: 0.85 },
 
   /* ── Territorio ── */
   garrison: { base: 1, perEco: 0.34 },
@@ -65,12 +79,23 @@ export const B = {
   annex: { turns: 2, base: 6, perEco: 4, reputation: 7, trust: 6 },
 
   /* ── Diplomacia ── */
-  trust: { start: 50, rival: -16, friend: 12, neighbor: 0 },
+  trust: { start: 50, rival: -16, friend: 12 },
+  /* Niveles de confianza: enemistad, recelo, trato cordial, confianza y hermandad. De ellos depende lo que rinde cada acuerdo */
+  bond: {
+    levels: [20, 40, 60, 80],
+    trade: [0.5, 0.8, 1, 1.25, 1.5],         // multiplica lo que deja un tratado comercial
+    support: [0, 0.1, 0.2, 0.3, 0.45],       // parte de las tropas aliadas vecinas que apoya la defensa
+    years: { alianza: 1.5, pacto: 0.8, max: 20 }   // cumplir lo firmado sube la meta de confianza cada turno
+  },
+  /* Favores: lo que se puede pedir a un socio, lo que se le queda debiendo y lo que cuesta negarse a devolverlo */
+  favor: { wait: 3, debt: 2, trust: 4, refuse: 8, money: 1.5, res: 6, troops: 0.14, level: { dinero: 2, recursos: 2, tropas: 3 } },
   reputation: { start: 60, recover: 1 },
   slots: { alianza: 3, pacto: 3 },
   truce: 5,
   callTurns: 2,
   drift: 2,
+  /* Quien va primero carga con las sospechas de todos los que no son sus aliados */
+  pressure: { from: 30, trust: 20 },
   aid: { amount: 10, trust: 9, max: 3 },     // ayuda económica: dinero por envío (a escala), confianza ganada, envíos por turno
   penalties: {
     war: { reputation: 6, trust: 45 },
@@ -84,17 +109,30 @@ export const B = {
   grudge: { war: 12, betrayal: 22, help: 8 },  // huella permanente en la confianza de base
   influence: { base: 1, alianza: 1, comercio: 0.4, pacto: 0.2 },
 
+  /* ── Inteligencia ── nivel propio + avances contra nivel ajeno + contraespionaje + alerta. margen ≥ clean: sin huellas; ≥ 0: sale, pero se sabe */
+  ops: {
+    clean: 1, alert: 2, trust: 18, reputation: 4, knows: 1,
+    informe: { cost: 3, hard: -1, turns: 4 }, discordia: { cost: 5, hard: 0, trust: 20 }, sabotaje: { cost: 6, hard: 1, turns: 2, study: 2, mods: { capacity: -0.5, income: -0.12 } }, robo: { cost: 4, hard: 1, share: 0.3, max: 12 }
+  },
+
+  /* ── Carácter nacional ── la pasiva buena crece y la mala se corrige con los avances tecnológicos. Sin capital, el país pierde su sello */
+  pride: { need: [0, 0, 3, 6], good: [0, 1, 1.4, 1.8], bad: [1.3, 1, 0.75, 0.5] },
+  study: { fast: 3 },        // desde este nivel de tecnología cada investigación tarda un turno menos
+
   /* ── Victoria ── */
   goal: 70,                  // PH necesarios
+  /* No hay límite de turnos. A partir de cierto turno la meta baja poco a poco: siempre acaba ganando alguien */
+  fall: { from: 30, step: 1, min: 10 },
+  secret: 15,                // PH del objetivo secreto cumplido
   hold: 2,                   // turnos que hay que sostenerlos
   domination: 0.4,           // parte del valor económico del mapa
   objectives: {
-    crecimiento: { tiers: [1.4, 1.9, 2.5], pts: [10, 20, 30] },
-    vanguardia: { tiers: [0.6, 1.2, 2], pts: [10, 20, 30] },            // niveles por encima de la media continental
-    expansion: { tiers: [0.1, 0.25, 0.45], pts: [12, 25, 40], occupied: 0.5 },
+    crecimiento: { tiers: [1.6, 2.5, 3.5], pts: [10, 20, 30] },
+    vanguardia: { tiers: [0.8, 1.7, 2.7], pts: [10, 20, 30], tech: 0.4 },   // niveles por encima de la media; cada avance suma tech
+    expansion: { tiers: [0.12, 0.32, 0.6], pts: [12, 25, 40], occupied: 0.5 },
     llaves: { tiers: [1, 2, 3], pts: [10, 20, 30] },                        // solo cuentan las que no eran tuyas
     influencia: { tiers: [1.2, 1.5, 1.9], pts: [8, 16, 25], pad: 10 },   // veces la media continental
-    coalicion: { tiers: [1, 2, 3], pts: [4, 8, 12], minTurns: 3 }
+    coalicion: { tiers: [1, 2, 3], pts: [3, 6, 10], minTurns: 4, level: 3 }   // solo cuentan los aliados con confianza alta
   },
   leaders: { ingresos: 10, ejercito: 10, tecnologia: 10, influencia: 10 },
   lost: { province: 5, capital: 10 }
@@ -113,10 +151,11 @@ export const PERSONALITIES = {
 };
 export const PERSONALITY_ORDER = Object.keys(PERSONALITIES);
 
-/* ── Dificultad: cambia cómo razona la IA, nunca lo que recibe ── */
+/* ── Dificultad: cambia cómo razona la IA, nunca lo que recibe ──
+   cabinet = cada cuántos turnos se acuerda de firmar negocios, usar su habilidad y elegir investigación */
 export const DIFFICULTIES = {
-  principiante: { name: 'Principiante', offers: 2, projects: 1, ratio: 1.9, maxAttacks: 1, flank: false, mass: false, reserve: 1.3, spend: 0.4, score: 0.2, contain: false, coordinate: false, stand: 0, warDesire: 0.55, hint: 'Prudente y despistada: ataca poco, por un solo lado, y deja dinero sin gastar.' },
-  normal: { name: 'Normal', offers: 2, projects: 2, ratio: 1.4, maxAttacks: 2, flank: true, mass: false, reserve: 1, spend: 0.9, score: 0.6, contain: false, coordinate: false, stand: 1, warDesire: 1, hint: 'Juega con sentido común y cumple lo que firma, casi siempre.' },
-  experto: { name: 'Experto', offers: 3, projects: 5, ratio: 1.22, maxAttacks: 4, flank: true, mass: true, reserve: 0.85, spend: 1, score: 1, contain: true, coordinate: false, stand: 2, warDesire: 1.1, hint: 'Concentra tropas antes de atacar y frena a quien va ganando.' },
-  extremo: { name: 'Extremo', offers: 4, projects: 5, ratio: 1.12, maxAttacks: 8, flank: true, mass: true, reserve: 0.7, spend: 1, score: 1.3, contain: true, coordinate: true, stand: 3, warDesire: 1.2, hint: 'Coordina a sus aliados y huele la debilidad a tres fronteras.' }
+  principiante: { name: 'Principiante', offers: 2, projects: 1, cabinet: 4, ratio: 1.9, maxAttacks: 1, flank: false, mass: false, reserve: 1.3, spend: 0.4, score: 0.2, contain: 0.4, coordinate: false, stand: 0, warDesire: 0.55, hint: 'Prudente y despistada: ataca poco, por un solo lado, y deja dinero sin gastar.' },
+  normal: { name: 'Normal', offers: 2, projects: 2, cabinet: 4, ratio: 1.4, maxAttacks: 2, flank: true, mass: false, reserve: 1, spend: 0.55, score: 0.6, contain: 0.8, coordinate: false, stand: 1, warDesire: 1, hint: 'Juega con sentido común y cumple lo que firma, casi siempre.' },
+  experto: { name: 'Experto', offers: 3, projects: 5, cabinet: 1, ratio: 1.22, maxAttacks: 4, flank: true, mass: true, reserve: 0.85, spend: 1, score: 1, contain: 1, coordinate: false, stand: 2, warDesire: 1.1, hint: 'Concentra tropas antes de atacar y frena a quien va ganando.' },
+  extremo: { name: 'Extremo', offers: 4, projects: 5, cabinet: 1, ratio: 1.12, maxAttacks: 8, flank: true, mass: true, reserve: 0.7, spend: 1, score: 1.3, contain: 1.3, coordinate: true, stand: 3, warDesire: 1.2, hint: 'Coordina a sus aliados y huele la debilidad a tres fronteras.' }
 };

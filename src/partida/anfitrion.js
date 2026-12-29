@@ -24,7 +24,7 @@ export class Host {
     for (let i = 0; i < ids.length; i++) {
       const c = ids[(i + s.turn) % ids.length], st = s.countries[c];
       if (!st.ai) continue;
-      for (const cmd of initiatives(s, c)) {
+      for (const cmd of M.reading(s, () => initiatives(s, c))) {
         if (cmd.t === 'ayuda') { this.command(c, cmd); continue; }
         const human = s.countries[cmd.to].human;
         if (human && cmd.kind !== 'paz' && (offers[cmd.to] = (offers[cmd.to] || 0) + 1) > MAX_HUMAN_OFFERS) continue;
@@ -41,7 +41,7 @@ export class Host {
     const r = M.applyCommand(s, c, cmd);
     if (r.ok && cmd.t === 'proponer') {
       if (s.countries[cmd.to].ai) {
-        const v = evaluate(s, cmd.to, r.proposal);
+        const v = M.reading(s, () => evaluate(s, cmd.to, r.proposal));
         const worst = [...v.factors].sort((a, b) => a[1] - b[1])[0];
         const reply = M.applyCommand(s, cmd.to, { t: 'responder', id: r.proposal.id, accept: v.score >= 0, reason: worst?.[1] < 0 ? worst[0] : null });
         r.accepted = reply.accepted; r.verdict = v;
@@ -71,7 +71,7 @@ export class Host {
 
   resolve() {
     const s = this.state, plan = { ...this.orders };
-    for (const c of M.aliveIds(s)) if (s.countries[c].ai) { const d = decide(s, c); plan[c] = d.orders; s.countries[c].ai.memory = d.memory; }
+    M.reading(s, () => { for (const c of M.aliveIds(s)) if (s.countries[c].ai) { const d = decide(s, c); plan[c] = d.orders; s.countries[c].ai.memory = d.memory; } });
     const r = M.resolveTurn(s, plan);
     this.state = r.state;
     this.lastPlan = plan;

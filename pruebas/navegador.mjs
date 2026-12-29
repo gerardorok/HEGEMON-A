@@ -51,7 +51,7 @@ async function gate() {
   const after = await grab();                                                                        // 8. consecuencias
   assert.ok(after.occ > 0 && after.foeInc < before.foeInc, 'economía'); assert.ok(after.foeArmy !== before.foeArmy || after.army !== before.army, 'ejércitos');
   assert.ok(after.war && !before.war && after.trust < before.trust, 'diplomacia'); assert.ok(after.lost > before.lost && after.occupied > 0, 'territorio');
-  await p.click('[data-tab=gobierno]'); assert.match(await p.innerText('#cuerpo'), /Ocupaciones/); await shot(p, 'g8-economia');
+  await p.click('[data-tab=gobierno]'); await p.click('.seg [data-k=dinero]'); assert.match(await p.innerText('#cuerpo'), /Ocupaciones/); await shot(p, 'g8-economia');
   await p.click('#capas'); await p.waitForTimeout(100); await shot(p, 'g8-relaciones'); await p.click('#capas');
   await p.click('[data-tab=mundo]'); await shot(p, 'g8-mundo');
   /* Y después: un tratado propuesto a mano y la anexión de lo ocupado */
@@ -74,25 +74,34 @@ async function gate() {
 
 /* Juega solo con botones: invierte, acepta ofertas, ataca cuando el pronóstico es de victoria */
 async function match(name, w, h, mobile, country, o) {
-  const p = await open(w, h, mobile); await start(p, country, { turns: 12, ...o }); let clicks = 0;
-  const tap = async (sel, i = 0) => { const l = p.locator(sel).nth(i); if (await l.count() && await l.isVisible() && await l.isEnabled()) { await l.click({ timeout: 3000 }); clicks++; return true; } return false; };
+  const p = await open(w, h, mobile); await start(p, country, { goal: 55, ...o }); let clicks = 0;
+  const tap = async (sel, i = 0) => { const l = p.locator(sel).nth(i); if (await l.count() && await l.isVisible() && await l.isEnabled()) { await l.click({ timeout: 12000 }); clicks++; return true; } return false; };
   while (!(await state(p, H => !!H.u.s.over))) {
     if (await state(p, H => H.timer.hold)) { await p.waitForSelector('#alerta:not([hidden])'); await shot(p, name + '-alerta'); while (await tap('[data-act=alertok]')); assert.equal(await state(p, H => H.timer.hold), false); }
     const turn = await state(p, H => H.u.s.turn);
     if (mobile) { if (await p.innerText('#n-avisos')) { await tap('#ticker'); await shot(p, name + '-avisos'); await tap('#avisos .yes'); if (await p.evaluate(() => document.body.classList.contains('leyendo'))) await tap('.ah .x'); } } else await tap('#avisos .yes');
     if (!(await p.evaluate(() => document.body.classList.contains('abierto') && document.querySelector('[data-tab=gobierno]').classList.contains('on')))) await tap('#pestanas [data-tab=gobierno]');
     if (turn === 1) await shot(p, name + '-gobierno');
+    /* Gabinete: investiga, firma un negocio, encarga aviones y usa la habilidad, siempre con sus botones */
+    if (turn < 4 || turn % 3 === 0) {
+      await tap('.seg [data-k=desarrollo]'); await tap('button.tech:not(:disabled)');
+      await tap('.seg [data-k=dinero]'); await tap('.deal .main:not(:disabled)'); if (turn === 2) await shot(p, name + '-dinero');
+      await tap('.seg [data-k=fuerzas]'); if (turn % 3 === 0) await tap('.unit .b:not(:disabled)'); if (turn === 2) await shot(p, name + '-fuerzas');
+      await tap('.seg [data-k=nacion]'); await tap('.power .main:not(:disabled)'); if (turn === 2) await shot(p, name + '-nacion'); await tap('.seg [data-k=desarrollo]');
+    }
     await tap('.inv .main:not(:disabled)');
     const goal = await state(p, H => { const { M, u } = H; for (const c of M.enemies(u.s, u.me).concat(u.s.turn > 3 && !M.enemies(u.s, u.me).length ? M.TOUCH[u.me] : [])) for (const id of M.controlled(u.s, c)) { if (!M.atWar(u.s, u.me, c) && (M.warCheck(u.s, u.me, c) || M.rel(u.s, u.me, c).treaty)) continue; const parts = M.NEIGHBORS[id].filter(n => !n.sea && M.controller(u.s, n.id) === u.me).map(n => ({ from: n.id, n: u.s.provinces[n.id].troops - 1 })).filter(x => x.n > 0); if (parts.length && M.forecast(u.s, u.me, id, parts).ratio > 1.25) return id; } return null; });
     if (goal) { await tapProvince(p, goal); if (turn > 3) await shot(p, name + '-ataque'); const b = '[data-act=commit][data-kind=atacar]'; await tap(b); await tap(b + '.armed'); }
     if (await tap('#peligro')) { if (turn > 2) await shot(p, name + '-peligro'); await tap('.opt.main'); }
     const cap = await state(p, H => H.M.holdsCapital(H.u.s, H.u.me) ? H.M.CAPITAL[H.u.me] : null); if (cap) { await tapProvince(p, cap); await tap('[data-act=order]:not(:disabled)'); }
-    if (turn === 6) { await tap('#pestanas [data-tab=ordenes]'); await shot(p, name + '-ordenes'); await tap('#pestanas [data-tab=mundo]'); await shot(p, name + '-mundo'); }
+    if (turn === 6) { await tap('#pestanas [data-tab=ordenes]'); await shot(p, name + '-ordenes'); await tap('#pestanas [data-tab=mundo]'); await shot(p, name + '-mundo'); await tap('.seg [data-k=objetivos]'); assert.match(await p.innerText('#cuerpo'), /Objetivo secreto/); }
+    /* La clasificación está siempre a la vista, y es la del motor */
+    const lead = await state(p, H => { const r = H.M.ranking(H.u.s)[0]; return [r.c === H.u.me, String(r.ph)]; }); assert.ok(await p.isVisible('#podio')); assert.ok((await p.locator('#podio > div > button').first().innerText()).includes(lead[1]));
     await tap('#terminar'); if (await state(p, H => H.u.s.turn) === turn && !(await state(p, H => !!H.u.s.over))) throw new Error(`${name}: el turno ${turn} no avanzó`);
     const wide = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert.ok(wide <= 0, 'no hay desbordamiento horizontal');
   }
   await p.waitForSelector('#final:not([hidden])', { timeout: 6000 }); await p.waitForTimeout(1500); await shot(p, name + '-final');
-  await p.locator('#linea').fill('5'); assert.equal(await p.innerText('#linea-n'), 'Turno 5');
+  await p.locator('#linea').fill('5'); assert.equal(await p.innerText('#linea-n'), 'Turno 5'); assert.equal(await p.getAttribute('#linea', 'max'), String(await state(p, H => H.u.s.over.turn)));
   const over = await state(p, H => ({ ...H.u.s.over, puesto: H.M.ranking(H.u.s).findIndex(r => r.c === H.u.me) + 1 })); await p.click('[data-act=again]'); assert.ok(await p.isVisible('#jugar'));
   assert.deepEqual(p.errs, []); console.log(`✔ partida ${name}: ${JSON.stringify(over)} · ${clicks} toques`);
 }
@@ -108,7 +117,8 @@ async function clock() {
 async function alarm(name, w, h, mobile) {
   const p = await open(w, h, mobile); await start(p, 'COL', { seconds: 60 });
   const rig = c => state(p, (H, c) => { const s = H.u.s; for (const k of H.M.others(c)) s.countries[k].dev.tec = 0; Object.assign(s.countries[c], { influence: 900, reputation: 60 }); s.countries[c].dev.tec = 5; s.countries[c].dev.eco = 5; s.countries[c].baseIncome = 1; }, c);
-  const next = async () => { await p.click('#terminar'); if (await state(p, H => H.timer.hold)) await p.waitForSelector('#alerta:not([hidden])'); };
+  const next = async () => { if (await p.isVisible('#alerta')) throw new Error('queda abierta: ' + await p.innerText('#alerta-t')); await p.click('#terminar'); if (await state(p, H => H.timer.hold)) await p.waitForSelector('#alerta:not([hidden])'); };
+  const calm = async () => { while (await p.isVisible('#alerta')) await p.click('[data-act=alertok]'); };      // detrás puede venir el aviso de una provincia en peligro
   const read = () => p.innerText('#alerta-caja');
   await rig('CHL'); await next();
   assert.match(await read(), /Chile llegó a \d+ puntos/); assert.match(await read(), /este turno y el siguiente con 70 o más, gana/); assert.match(await read(), /Vanguardia tecnológica/);
@@ -122,8 +132,8 @@ async function alarm(name, w, h, mobile) {
   await rig('CHL'); await next(); assert.match(await read(), /Último turno para frenar a Chile/); await p.click('[data-act=alertok]'); assert.match(await p.innerText('#aviso-meta'), /al terminar este turno/); await shot(p, name + '-3');
   await state(p, H => { const c = H.u.s.countries.CHL; c.influence = 0; c.dev.tec = 0; c.baseIncome = 999; }); await next();   // lo frenan
   assert.equal(await state(p, H => !!H.u.s.over), false); assert.ok(await p.isHidden('#aviso-meta')); assert.match(await p.innerText('#toast'), /Chile baja de la meta/);
-  await rig('COL'); await next(); assert.match(await read(), /Llegaste a \d+ puntos/); [listed, total] = await sums(); assert.equal(listed, total, 'también cuando hay puntos en contra'); assert.ok(await p.isHidden('[data-act=alertgo]')); await shot(p, name + '-4'); await p.click('[data-act=alertok]'); assert.match(await p.innerText('#aviso-meta'), /Ganas en 2 turnos si aguantas/);
-  await rig('COL'); await next(); assert.match(await read(), /Aguanta este turno y ganas/); await p.click('[data-act=alertok]');
+  await rig('COL'); await next(); assert.match(await read(), /Llegaste a \d+ puntos/); [listed, total] = await sums(); assert.equal(listed, total, 'también cuando hay puntos en contra'); assert.ok(await p.isHidden('[data-act=alertgo]')); await shot(p, name + '-4'); await calm(); assert.match(await p.innerText('#aviso-meta'), /Ganas en 2 turnos si aguantas/);
+  await rig('COL'); await next(); assert.match(await read(), /Aguanta este turno y ganas/); await calm();
   await rig('COL'); await p.click('#terminar'); await p.waitForSelector('#final:not([hidden])', { timeout: 6000 }); assert.match(await p.innerText('#final-texto'), /Colombia alcanza la hegemonía/);
   assert.deepEqual(p.errs, []); console.log(`✔ alerta de hegemonía (${name})`);
 }
@@ -142,7 +152,10 @@ async function siege(name, w, h, mobile) {
   if (mobile) await p.click('#ticker'); assert.match(await p.innerText('#avisos .danger'), /Puedes perder/); await shot(p, name + '-3-titulares'); if (mobile) await p.click('.ah .x');
   await p.waitForTimeout(700); await shot(p, name + '-4-defensa');
   const promised = await p.innerText('.opt[data-k=reforzar] em'); await p.click('.opt[data-k=reforzar]');
-  assert.equal(await p.innerText('.def .pct b'), promised, 'la acción deja lo que prometía'); assert.equal(promised, 'A salvo'); assert.ok(await state(p, H => !('ven-zulia' in H.map.risks))); await shot(p, name + '-5-salvo');
+  assert.equal(await p.innerText('.def .pct b'), promised, 'la acción deja lo que prometía'); assert.ok(promised === 'A salvo' || parseInt(promised) > 100 * after.hold);
+  /* Si no basta, la opción recomendada se encadena con la siguiente hasta quedar a salvo */
+  for (let i = 0; i < 4 && (await p.innerText('.def .pct b')) !== 'A salvo'; i++) { const say = await p.innerText('.opt.main em'); await p.click('.opt.main'); assert.equal(await p.innerText('.def .pct b'), say); }
+  assert.equal(await p.innerText('.def .pct b'), 'A salvo'); assert.ok(await state(p, H => !('ven-zulia' in H.map.risks))); await shot(p, name + '-5-salvo');
   /* La franja lleva a la siguiente provincia en peligro */
   if (await p.isVisible('#peligro')) { const next = await p.getAttribute('#peligro', 'data-p'); await p.click('#peligro'); assert.equal(await state(p, H => H.u.sel), next); await p.click('.opt[data-k=resistir]'); assert.ok(await state(p, (H, id) => H.u.orders.some(o => o.t === 'resistir' && o.prov === id), next)); await p.click('#pestanas [data-tab=ordenes]'); assert.match(await p.innerText('#cuerpo'), /Resistir a toda costa en/); }
   await p.click('#terminar'); await p.waitForTimeout(1200); assert.ok(await p.isHidden('#alerta'), 'la explicación sale una sola vez'); assert.equal(await state(p, H => H.M.controller(H.u.s, 'ven-zulia')), 'COL', 'Zulia sigue siendo tuya');
@@ -152,6 +165,28 @@ async function siege(name, w, h, mobile) {
   assert.equal(await state(p, H => H.M.controller(H.u.s, 'col-santander')), 'VEN'); const why = await state(p, () => document.querySelector('#avisos-lista').textContent); assert.match(why, /Perdiste Los Santanderes/); assert.match(why, /defendías con [\d,]+: falt(ó|aron) \d+ divisi/); assert.match(why, /Contraatacar/);
   assert.deepEqual(p.errs, []); console.log(`✔ defensa (${name})`);
 }
-const jobs = { defensa: () => siege('defensa-pc', 1360, 820, false), defensamovil: () => siege('defensa-movil', 390, 800, true), alerta: () => alarm('alerta-pc', 1360, 820, false), alertamovil: () => alarm('alerta-movil', 390, 800, true), pasos: gate, reloj: clock, escritorio: () => match('pc', 1360, 820, false, 'ARG', {}), movil: () => match('movil', 390, 800, true, 'PER', { difficulty: 'principiante' }), pequeno: () => match('pequeno', 1000, 700, false, 'CRI', { difficulty: 'extremo' }) };
+/* Aliados y servicios: pedir tropas, dinero y apoyo en la guerra, ver la confianza, espiar sabiendo el resultado, y volar en apoyo de un ataque */
+async function allies(name, w, h, mobile) {
+  const p = await open(w, h, mobile); await start(p, 'COL', { seconds: 0 });
+  await state(p, H => { const { M, u: { s } } = H; s.turn = 5; s.proposals = []; for (const x of ['PER', 'BRA']) { M.sign(s, 'COL', x, 'alianza'); Object.assign(M.rel(s, 'COL', x), { trust: 90, since: 1, asked: {} }); } M.declareWar(s, 'COL', 'VEN'); s.calls = []; Object.assign(s.countries.COL, { money: 300, res: 60, ready: 0 }); s.countries.COL.dev.int = 4; s.countries.PER.money = 80; H.u.country = 'PER'; });
+  const go = async (c, k) => { await state(p, (H, c) => { H.u.country = c; }, c); if (!(await p.evaluate(() => document.querySelector('[data-tab=pais]').classList.contains('on') && document.body.classList.contains('abierto')))) await p.click('#pestanas [data-tab=pais]'); await p.click(`.seg [data-k=${k}]`); };
+  await go('PER', 'trato'); assert.match(await p.innerText('#cuerpo'), /Hermandad/); await p.click('[data-k=porque]'); assert.match(await p.innerText('.fold'), /Turnos cumpliendo lo firmado/); await shot(p, name + '-1-confianza');
+  const before = await state(p, H => H.u.s.countries.COL.money), n = await state(p, H => H.M.favorAmount(H.u.s, 'PER', 'dinero'));
+  await p.click('[data-act=propose][data-kind=dinero]'); assert.match(await p.innerText('#toast'), /Le debes un favor/); assert.equal(await state(p, H => H.u.s.countries.COL.money), before + n); assert.match(await p.innerText('#cuerpo'), /Le debes 1 favor/); await shot(p, name + '-2-favor');
+  await go('BRA', 'trato'); const join = p.locator('[data-act=propose][data-kind=guerra][data-a=VEN]'); assert.match(await join.innerText(), /Que entre en la guerra contra Venezuela/); const mood = await p.locator('.ask', { has: join }).locator('em').innerText(); await join.click();
+  const calls = await state(p, H => H.u.s.calls.filter(k => k.to === 'BRA' && k.pledged).length); assert.equal(calls, mood === 'Aceptaría' ? 1 : 0, 'lo que dice el botón es lo que pasa'); if (calls) assert.match(await p.innerText('#cuerpo'), /Prometió entrar en la guerra/);
+  /* Tropas pedidas desde la propia defensa */
+  await state(p, H => { H.u.s.provinces['ven-zulia'].troops = 14; H.M.rel(H.u.s, 'COL', 'PER').asked = {}; H.M.rel(H.u.s, 'COL', 'BRA').asked = {}; H.map.setState(H.u.s, 'COL'); }); await tapProvince(p, 'col-guajira'); const had = await state(p, H => H.u.s.provinces['col-guajira'].troops); const plea = p.locator('.opt[data-kind=tropas]'); assert.match(await plea.innerText(), /Pedir \d+ divisi/); await shot(p, name + '-3-tropas');
+  if (/Aceptaría/.test(await plea.innerText())) { await plea.click(); assert.ok(await state(p, H => H.u.s.provinces['col-guajira'].troops) > had, 'las tropas llegan ahí'); }
+  /* Espionaje: el resultado anunciado es el que ocurre */
+  await go('VEN', 'espionaje'); const op = p.locator('.op', { hasText: 'Informe secreto' }); assert.match(await op.innerText(), /Saldrá bien y sin huellas/); await op.locator('.b').click(); await shot(p, name + '-4-espia'); assert.ok(await state(p, H => H.u.orders.some(o => o.t === 'espiar')));
+  /* Ataque con aviación */
+  await state(p, H => { H.u.s.provinces['ven-zulia'].troops = 5; H.map.setState(H.u.s, 'COL'); }); await tapProvince(p, 'ven-zulia'); const pct = () => p.innerText('.fc .duel b'), alone = parseFloat((await pct()).replace(',', '.')); await p.click('.stp .all[data-from=air]'); assert.ok(parseFloat((await pct()).replace(',', '.')) > alone, 'la aviación suma'); await shot(p, name + '-5-aire');
+  await p.click('[data-act=commit][data-kind=atacar]'); assert.ok(await state(p, H => H.u.orders.some(o => o.t === 'apoyo' && o.arm === 'air'))); await p.click('#pestanas [data-tab=ordenes]'); assert.match(await p.innerText('#cuerpo'), /en apoyo a Zulia/); assert.match(await p.innerText('#cuerpo'), /Informe secreto en Venezuela/); await shot(p, name + '-6-ordenes');
+  await p.click('#terminar'); await p.waitForTimeout(1300); while (await state(p, H => H.timer.hold)) await p.click('[data-act=alertok]'); if (calls) assert.ok(await state(p, H => H.M.atWar(H.u.s, 'BRA', 'VEN')), 'Brasil cumple su promesa');
+  await go('VEN', 'espionaje'); assert.match(await p.innerText('#cuerpo'), /Lo que sabes/); assert.match(await p.innerText('#cuerpo'), /Objetivo secreto/); await shot(p, name + '-7-informe');
+  assert.deepEqual(p.errs, []); console.log(`✔ aliados, espías y aviación (${name})${calls ? ', con promesa cumplida' : ''}`);
+}
+const jobs = { aliados: () => allies('aliados-pc', 1360, 820, false), aliadosmovil: () => allies('aliados-movil', 390, 800, true), defensa: () => siege('defensa-pc', 1360, 820, false), defensamovil: () => siege('defensa-movil', 390, 800, true), alerta: () => alarm('alerta-pc', 1360, 820, false), alertamovil: () => alarm('alerta-movil', 390, 800, true), pasos: gate, reloj: clock, escritorio: () => match('pc', 1360, 820, false, 'ARG', {}), movil: () => match('movil', 390, 800, true, 'PER', { difficulty: 'principiante' }), pequeno: () => match('pequeno', 1000, 700, false, 'ECU', { difficulty: 'extremo' }) };
 const res = await Promise.allSettled(Object.entries(jobs).filter(([k]) => !only || only.split(',').includes(k)).map(([k, f]) => f().catch(e => { console.log(`✖ ${k}: ${e.stack}`); throw e; })));
 await browser.close(); process.exit(res.some(r => r.status === 'rejected') ? 1 : 0);

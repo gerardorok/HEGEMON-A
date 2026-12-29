@@ -2,16 +2,22 @@
 import { B } from '../datos/balance.js';
 import { COUNTRY_IDS, } from '../datos/paises.js';
 import { clone, createGame, controller, emit, aliveIds, round1 } from './estado.js';
-import { economyReport, collect } from './economia.js';
+import { economyReport, collect, marketTick } from './economia.js';
 import { sanitize, orderCost } from './ordenes.js';
 import { declareWar, breakTreaty, diplomacyTick } from './diplomacia.js';
-import { resolveBattles } from './militar.js';
+import { resolveBattles, bombard, blockade, assigned, ARMS } from './militar.js';
+import { applyPower } from './habilidades.js';
+import { startStudy, studyTick } from './investigacion.js';
+import { runOp } from './inteligencia.js';
+import { dealOffers, signDeal, dealsTick } from './negocios.js';
+import { dealSecrets, secretsTick } from './secretos.js';
 import { annex, annexCheck, resistance, census, evacuate } from './territorio.js';
 import { checkVictory } from './objetivos.js';
 import { rel, atWar } from './estado.js';
 
 export function newGame(cfg) {
   const s = createGame(cfg);
+  dealSecrets(s);
   for (const c of COUNTRY_IDS) s.countries[c].baseIncome = economyReport(s, c).gross;
   emit(s, 'inicio', 'informativa', 2, { who: [...s.config.humans] });
   return s;
@@ -35,11 +41,18 @@ export function resolveTurn(prev, ordersBy) {
     if (surprise) surprises.add(c + '>' + o.target);
   });
 
-  /* 2 · Pagos: mercado, inversión, obras, reclutas y suministros */
+  /* 2 · Pagos: mercado, inversión, obras, reclutas y suministros. Los negocios se firman con las condiciones que se vieron */
+  const signed = {}; let flow = 0;
+  each('negocio', (c, o) => { signed[c] = dealOffers(s, c).find(d => d.id === o.id); });
+  each('comprar', (c, o) => { flow += o.n; }); each('vender', (c, o) => { flow -= o.n; });
   for (const c of ids) for (const o of plan[c]) {
     const k = orderCost(s, c, o), st = s.countries[c];
     if (k) { st.money = round1(st.money - k.money); st.res = round1(st.res - k.res); }
   }
+
+  for (const c in signed) if (signed[c]) signDeal(s, c, signed[c]);
+  each('habilidad', (c, o) => { applyPower(s, c, o.target || null); });       // sus efectos ya cuentan en los combates de este turno
+  each('investigar', (c, o) => { startStudy(s, c, o.id); });
 
   /* 3 · Movimientos y medidas de emergencia: todo llega antes del combate */
   each('mover', (c, o) => { s.provinces[o.from].troops -= o.n; });
@@ -50,7 +63,11 @@ export function resolveTurn(prev, ordersBy) {
   /* 4 · Combates */
   const attacks = [];
   each('atacar', (c, o) => { if (atWar(s, c, controller(s, o.to))) attacks.push({ c, from: o.from, to: o.to, n: o.n }); });
-  resolveBattles(s, attacks, surprises);
+  const aid = {}, idle = Object.fromEntries(ids.map(c => [c, Object.fromEntries(ARMS.map(a => [a, s.countries[c][a] - assigned(plan[c], a)]))]));
+  each('apoyo', (c, o) => { ((aid[o.to] ??= {})[c] ??= { air: 0, navy: 0 })[o.arm] += o.n; });
+  resolveBattles(s, attacks, surprises, aid, idle);
+  each('bombardeo', (c, o) => { const foe = controller(s, o.to); if (atWar(s, c, foe)) bombard(s, c, o.to, Math.min(o.n, s.countries[c].air), { air: Math.min(idle[foe].air, s.countries[foe].air) }); });
+  each('bloqueo', (c, o) => { if (atWar(s, c, o.target)) blockade(s, c, o.target, Math.min(o.n, s.countries[c].navy), { navy: Math.min(idle[o.target].navy, s.countries[o.target].navy) }); });
   for (const pid in s.provinces) delete s.provinces[pid].stand;
 
   /* 5 · Territorio: anexiones, resistencia, obras y reclutas */
@@ -61,15 +78,19 @@ export function resolveTurn(prev, ordersBy) {
     if (controller(s, o.prov) === c) s.provinces[o.prov].troops += o.n;
     else { const p = s.provinces[o.prov], keep = p.troops; p.troops = o.n; evacuate(s, o.prov, c); p.troops = keep; }   // cayó en combate: se incorporan en la provincia más cercana
   });
+  each('equipar', (c, o) => { s.countries[c][o.arm] += o.n; });
+  each('espiar', (c, o) => { if (s.countries[c].alive) runOp(s, c, o.op, o.target); });
   each('invertir', (c, o) => { s.countries[c].dev[o.area]++; emit(s, 'inversion', 'economica', 1, { who: [c], area: o.area, level: s.countries[c].dev[o.area] }, [c]); });
   for (const pid in s.provinces) { const p = s.provinces[pid]; if (p.battleTurn !== s.turn && p.since !== s.turn) p.entrench = Math.min(B.entrench.max, p.entrench + 1); }
   census(s);
 
   /* 6 · Economía */
-  for (const c of aliveIds(s)) collect(s, c);
+  for (const c of aliveIds(s)) { dealsTick(s, c); studyTick(s, c); collect(s, c); }
+  marketTick(s, flow);
 
   /* 7 · Diplomacia, objetivos y final */
   diplomacyTick(s);
+  secretsTick(s);
   checkVictory(s);
   const events = s.log.filter(e => e.id >= first);
   if (!s.over) s.turn++;

@@ -7,6 +7,7 @@ import { evaluate } from '../src/ia/diplomatico.js';
 import { B, DIFFICULTIES } from '../src/datos/balance.js';
 import { PROVINCE_LIST } from '../src/datos/provincias.js';
 import { COUNTRY_IDS } from '../src/datos/paises.js';
+import { TECHS } from '../src/datos/tecnologias.js';
 import { play as rehearse } from '../herramientas/calibrar.mjs';
 
 /* Comprobaciones que deben cumplirse en cualquier estado de cualquier partida */
@@ -17,7 +18,10 @@ function invariants(s) {
     assert.ok(Number.isFinite(k.influence) && k.reputation >= 0 && k.reputation <= 100);
     for (const a of B.areas) assert.ok(k.dev[a] >= 0 && k.dev[a] <= B.maxLevel);
     assert.equal(k.alive, M.controlled(s, c).length > 0);
-    assert.ok(M.allies(s, c).length <= B.slots.alianza);
+    assert.ok(M.allies(s, c).length <= M.allianceSlots(s, c));
+    assert.ok(Number.isInteger(k.air) && k.air >= 0 && Number.isInteger(k.navy) && k.navy >= 0, `${c}: aire ${k.air}, mar ${k.navy}`);
+    assert.ok(k.deals.length <= B.deals.active && k.curses.every(x => x.until >= s.turn));
+    for (const t of k.techs) { const x = TECHS[t]; assert.ok(x && (t === x.base || (k.techs.includes(x.base) && !k.techs.includes(M.rivalTech(t)))), `${c}: ${t} sin requisitos`); }
   }
   for (const p of PROVINCE_LIST) {
     const v = s.provinces[p.id];
@@ -35,9 +39,9 @@ for (const difficulty of Object.keys(DIFFICULTIES)) test(`partida completa de IA
     const r = h.resolve();
     assert.deepEqual(r.rejected, {}, 'la IA dio órdenes no válidas');
     invariants(h.state);
-    assert.ok(h.state.turn <= B.turns);
+    assert.ok(h.state.turn <= 45, 'la partida no se eterniza');
   }
-  assert.ok(h.state.over.winner);
+  assert.ok(h.state.over.winner); assert.notEqual(h.state.over.how, 'tiempo');
 });
 test('dos anfitriones con las mismas decisiones terminan en el mismo estado', () => {
   const play = () => { const h = Host.create({ humans: ['PER'], difficulty: 'experto' }); while (!h.state.over) { h.addOrder('PER', { t: 'invertir', area: 'eco' }); h.resolve(); } return M.stateHash(h.state); };

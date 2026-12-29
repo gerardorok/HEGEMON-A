@@ -11,7 +11,7 @@
 <canvas id="mapa" aria-label="Mapa de América Latina. Toca una provincia para seleccionarla."></canvas>
 
 <main id="inicio">
-  <div id="portada"><h1>Hegemonía</h1><p>Veinticinco países, un solo mapa y ningún dado. Gana quien mejor entiende el tablero.</p></div>
+  <div id="portada"><h1>Hegemonía</h1><p>Veinticinco países, un solo mapa y ningún dado. Sin límite de turnos: la partida acaba cuando alguien gana.</p></div>
   <div id="eleccion">
     <label class="sel"><span>Elige país aquí o en el mapa</span><select id="pais"></select></label>
     <div id="ficha"></div>
@@ -24,7 +24,8 @@
 <header id="barra"><div id="recursos"></div><div id="reloj" title="Tiempo del turno"><span data-i="reloj"></span><b>1:30</b></div><button id="pausa" data-act="pause" aria-label="Pausar el reloj" data-i="pausa"></button><button data-act="menu" aria-label="Menú" data-i="menu"></button><i id="gasto"></i></header>
 <div id="menu" hidden><button data-act="quit">Salir al inicio</button><p>La partida se guarda sola en este navegador al dar órdenes y al terminar cada turno.</p></div>
 <button id="ticker" data-act="news"><span data-i="avisos"></span><b id="ultimo"></b><em id="n-avisos"></em></button>
-<aside id="avisos" aria-label="Acontecimientos"><div class="ah"><h2>Titulares</h2><button id="todo" data-act="allnews"></button><button class="x" data-act="news" aria-label="Cerrar titulares" data-i="cerrar"></button></div><div id="avisos-lista"></div></aside>
+<div id="izquierda"><section id="podio" aria-label="Quién va ganando"></section>
+<aside id="avisos" aria-label="Acontecimientos"><div class="ah"><h2>Titulares</h2><button id="todo" data-act="allnews"></button><button class="x" data-act="news" aria-label="Cerrar titulares" data-i="cerrar"></button></div><div id="avisos-lista"></div></aside></div>
 <div id="camara"><button id="capas" data-act="layer" aria-label="Alternar entre mapa político y mapa de relaciones" data-i="capas"></button><button data-act="zoomin" aria-label="Acercar" data-i="mas"></button><button data-act="zoomout" aria-label="Alejar" data-i="menos"></button><button data-act="home" aria-label="Centrar en mi país" data-i="casa"></button></div>
 <div id="leyenda" hidden><span><i style="background:#ffcf24"></i>Tú</span><span><i style="background:#1f9d6b"></i>Aliado</span><span><i style="background:#8ed6b8"></i>Pacto</span><span><i style="background:#e8e6da"></i>Neutral</span><span><i style="background:#f2b09b"></i>Tensión</span><span><i style="background:#e2231a"></i>Guerra</span></div>
 <section id="panel" aria-label="Panel de acciones">

@@ -1,13 +1,38 @@
 /* Sistema diplomático: tratados, guerra, paz, confianza y reputación. */
 import { B } from '../datos/balance.js';
 import { PROVINCES } from '../datos/provincias.js';
-import { rel, relKey, others, atWar, allied, allies, aliveIds, clamp, emit } from './estado.js';
-import { tradePartners, tradeSlots, foreignHeld, aidAmount } from './economia.js';
-import { settle } from './territorio.js';
+import { rel, relKey, others, atWar, allied, allies, aliveIds, clamp, emit, inContact, armyOf, controlled, controller, CAPITAL, NEIGHBORS, round1, sizeOf } from './estado.js';
+import { tradePartners, tradeSlots, foreignHeld, aidAmount, bond, pressure, front } from './economia.js';
+import { mod, factor } from './modificadores.js';
+import { census, settle } from './territorio.js';
 
 const T = B.effects.dip;
-const soften = (s, c) => 1 + T.penalty * s.countries[c].dev.dip;
-export const addTrust = (s, a, b, v) => { const r = rel(s, a, b); r.trust = Math.round(clamp(r.trust + v, 0, 100) * 10) / 10; };
+const soften = (s, c) => (1 + T.penalty * s.countries[c].dev.dip) * factor(s, c, 'shame');
+/* Ganarse la confianza cuesta más o menos según el carácter de los dos; perderla es igual para todos */
+export const addTrust = (s, a, b, v) => { const r = rel(s, a, b); r.trust = Math.round(clamp(r.trust + (v > 0 ? v * Math.max(0.3, 1 + mod(s, a, 'trust') + mod(s, b, 'trust')) : v), 0, 100) * 10) / 10; };
+export const changeReputation = (s, c, v) => { const st = s.countries[c]; st.reputation = round1(clamp(st.reputation + v, 0, 100)); };
+
+/* ───────── Favores ───────── owes(s, a, b) = favores que a le debe a b */
+export const REQUESTS = ['dinero', 'recursos', 'tropas', 'guerra'];
+export const owes = (s, a, b) => Math.max(0, rel(s, a, b).favor * (a < b ? 1 : -1));
+const favorDone = (s, giver, taker) => { const r = rel(s, giver, taker); r.favor = clamp(r.favor + (taker < giver ? 1 : -1), -3, 3); s.countries[giver].stats.aid++; };
+export const allianceSlots = (s, c) => B.slots.alianza + Math.round(mod(s, c, 'alliance'));
+/* Lo que x puede dar si se le pide */
+export function favorAmount(s, x, kind) {
+  const st = s.countries[x], F = B.favor;
+  if (kind === 'dinero') return Math.min(Math.floor(st.money), Math.round(aidAmount(x) * F.money));
+  if (kind === 'recursos') return Math.min(Math.floor(st.res), Math.max(3, Math.round(F.res * sizeOf(x))));
+  if (kind === 'tropas') return Math.max(1, Math.floor(armyOf(s, x) * F.troops));
+  return 0;
+}
+/* De dónde salen: primero lo que está más lejos de cualquier frontera ajena y mejor guarnecido */
+function sendTroops(s, from, to, n, prov) {
+  const spare = p => s.provinces[p].troops - (NEIGHBORS[p].some(k => controller(s, k.id) !== from) ? 2 : 0);
+  let left = n;
+  while (left > 0) { const p = controlled(s, from).filter(p => s.provinces[p].troops > 1).sort((a, b) => spare(b) - spare(a) || (a < b ? -1 : 1))[0]; if (!p) break; s.provinces[p].troops--; left--; }
+  s.provinces[prov].troops += n - left; return n - left;
+}
+const landing = (s, c, prov) => (prov && s.provinces[prov] && controller(s, prov) === c ? prov : controller(s, CAPITAL[c]) === c ? CAPITAL[c] : controlled(s, c)[0]);
 
 /* Pérdida de reputación: el mundo toma nota y cada testigo confía menos */
 function shame(s, c, points, against) {
@@ -31,6 +56,15 @@ export function treatyCheck(s, a, b, kind, terms = {}) {
     return null;
   }
   if (r.war) return 'Primero hay que firmar la paz.';
+  if (REQUESTS.includes(kind)) {                     // a pide, b da
+    const F = B.favor, ally = r.treaty === 'alianza';
+    if (kind === 'guerra' || kind === 'tropas' ? !ally : !r.treaty) return kind === 'guerra' || kind === 'tropas' ? 'Solo se le pide a un aliado.' : 'Hace falta una alianza o un pacto.';
+    if (kind !== 'guerra' && bond(s, a, b) < F.level[kind]) return 'Todavía no hay confianza suficiente.';
+    if (owes(s, a, b) >= F.debt) return `Ya le deben ${F.debt} favores.`;
+    if (s.turn < (r.asked[a] || 0)) return `Se le puede volver a pedir en ${r.asked[a] - s.turn} ${r.asked[a] - s.turn === 1 ? 'turno' : 'turnos'}.`;
+    if (kind === 'guerra') return !atWar(s, a, terms.against) ? 'No hay guerra contra ese país.' : s.calls.some(k => k.by === a && k.to === b && k.against === terms.against) ? 'Ya tiene una petición en curso.' : terms.against === b ? 'Condiciones no válidas.' : warCheck(s, b, terms.against);
+    return favorAmount(s, b, kind) < 1 ? 'No tiene nada que dar.' : null;
+  }
   if (kind === 'comercio') {
     if (r.trade) return 'Ya hay un tratado comercial.';
     for (const x of [a, b]) if (tradePartners(s, x).length >= tradeSlots(s, x)) return 'Uno de los dos no admite más tratados comerciales.';
@@ -42,7 +76,7 @@ export function treatyCheck(s, a, b, kind, terms = {}) {
   }
   if (kind === 'alianza') {
     if (r.treaty === 'alianza') return 'Ya son aliados.';
-    for (const x of [a, b]) if (allies(s, x).length >= B.slots.alianza) return 'Uno de los dos ya tiene el máximo de alianzas.';
+    for (const x of [a, b]) if (allies(s, x).length >= allianceSlots(s, x)) return 'Uno de los dos ya tiene el máximo de alianzas.';
     const clash = others(a).find(x => (atWar(s, a, x) && allied(s, b, x)) || (atWar(s, b, x) && allied(s, a, x)));
     return clash ? 'Uno está en guerra con un aliado del otro.' : null;
   }
@@ -59,7 +93,18 @@ export function sign(s, a, b, kind, terms = {}) {
     s.calls = s.calls.filter(k => !((k.by === a && k.against === b) || (k.by === b && k.against === a)));
     if (loser) for (const o of others(terms.winner)) if (o !== loser && s.countries[o].alive) addTrust(s, terms.winner, o, -2 * moved.length);
     emit(s, 'paz', 'critica', 3, { who: [a, b], winner: terms.winner || null, moved });
+    census(s);                                       // quien solo tenía territorio ajeno se queda sin nada
     return;
+  }
+  if (REQUESTS.includes(kind)) {
+    const n = favorAmount(s, b, kind); r.asked[a] = s.turn + B.favor.wait;
+    if (kind === 'guerra') { s.calls.push({ by: a, to: b, against: terms.against, until: s.turn + B.callTurns, pledged: true }); emit(s, 'promesa', 'diplomatica', 2, { who: [b, a, terms.against], until: s.turn + B.callTurns }); return; }
+    const A = s.countries[a], Z = s.countries[b]; let got = n, prov = null;
+    if (kind === 'dinero') { A.money = round1(A.money + n); Z.money = round1(Z.money - n); }
+    else if (kind === 'recursos') { A.res = round1(A.res + n); Z.res = round1(Z.res - n); }
+    else { prov = landing(s, a, terms.prov); got = sendTroops(s, b, a, n, prov); }
+    favorDone(s, b, a); addTrust(s, a, b, B.favor.trust);
+    emit(s, 'favor', 'diplomatica', 2, { who: [b, a], what: kind, n: got, prov }); return;
   }
   if (kind === 'comercio') { r.trade = true; addTrust(s, a, b, 6); }
   else { r.treaty = kind; r.since = s.turn; addTrust(s, a, b, kind === 'alianza' ? 12 : 6); }
@@ -78,22 +123,22 @@ export function breakTreaty(s, c, x, kind, quiet = false) {
 /* Declaración de guerra. Si había tratado, es una traición; si se ataca el mismo turno, un ataque sorpresa. */
 export function declareWar(s, c, x, { surprise = false } = {}) {
   const r = rel(s, c, x), helping = s.calls.some(k => k.to === c && k.against === x);
-  const betrayed = r.treaty;
+  const betrayed = r.treaty, excuse = 1 - pressure(s, x);      // frenar al líder se perdona
   if (r.treaty) breakTreaty(s, c, x, r.treaty, true);
   if (r.trade) r.trade = false;
   r.war = { since: s.turn, by: c };
   r.base = clamp(r.base - (betrayed ? B.grudge.betrayal : B.grudge.war), 0, 100);   // la memoria histórica no se borra
   addTrust(s, c, x, -B.penalties.war.trust);
-  if (!helping) shame(s, c, B.penalties.war.reputation + (surprise ? B.penalties.surprise.reputation : 0), x);
+  if (!helping) shame(s, c, (B.penalties.war.reputation + (surprise ? B.penalties.surprise.reputation : 0)) * excuse, x);
   s.proposals = s.proposals.filter(p => relKey(p.from, p.to) !== relKey(c, x));
   emit(s, betrayed ? 'traicion' : 'guerra', betrayed ? 'critica' : 'militar', 3, { who: [c, x], treaty: betrayed, surprise, helping, prov: null });
   if (helping) {
-    for (const k of s.calls) if (k.to === c && k.against === x) { addTrust(s, c, k.by, 15); rel(s, c, k.by).base = clamp(rel(s, c, k.by).base + B.grudge.help, 0, 100); emit(s, 'auxilio', 'diplomatica', 2, { who: [c, k.by, x] }); }
+    for (const k of s.calls) if (k.to === c && k.against === x) { addTrust(s, c, k.by, 15); rel(s, c, k.by).base = clamp(rel(s, c, k.by).base + B.grudge.help, 0, 100); favorDone(s, c, k.by); emit(s, 'auxilio', 'diplomatica', 2, { who: [c, k.by, x] }); }
     s.calls = s.calls.filter(k => !(k.to === c && k.against === x));
     s.countries[c].reputation = clamp(s.countries[c].reputation + 3, 0, 100);
   } else {
-    /* Los aliados del agredido reciben una petición de auxilio con plazo */
-    for (const a of allies(s, x)) if (a !== c && !atWar(s, a, c)) {
+    /* Los aliados del agredido que pueden llegar hasta el agresor reciben una petición de auxilio con plazo */
+    for (const a of allies(s, x)) if (a !== c && !atWar(s, a, c) && inContact(s, a, c)) {
       s.calls.push({ by: x, to: a, against: c, until: s.turn + B.callTurns });
       emit(s, 'llamada', 'critica', 3, { who: [x, c], against: c, by: x, until: s.turn + B.callTurns }, [a]);
     }
@@ -120,13 +165,12 @@ export function diplomacyTick(s) {
   s.proposals = s.proposals.filter(p => s.turn < p.until && !treatyCheck(s, p.from, p.to, p.kind, p.terms));
 
   const ids = aliveIds(s);
-  const threat = Object.fromEntries(ids.map(c => [c, foreignHeld(s, c).length]));
+  const threat = Object.fromEntries(ids.map(c => [c, foreignHeld(s, c).length])), lead = front(s);
   for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
     const a = ids[i], b = ids[j], r = rel(s, a, b), ca = s.countries[a], cb = s.countries[b];
     if (r.war) { r.trust = Math.max(0, r.trust - 1); continue; }
-    const target = clamp(r.base + (r.treaty === 'alianza' ? 22 : r.treaty === 'pacto' ? 10 : 0) + (r.trade ? 10 : 0)
-      + (ca.reputation + cb.reputation - 120) * 0.25 - (threat[a] + threat[b]) * 1.5 + (ca.dev.dip + cb.dev.dip) * 2.5, 0, 100);
-    const up = B.drift + (ca.dev.dip + cb.dev.dip) * T.trust;
+    const target = trustGoal(s, a, b, threat, lead).goal;
+    const up = (B.drift + (ca.dev.dip + cb.dev.dip) * T.trust) * Math.max(0.3, 1 + mod(s, a, 'trust') + mod(s, b, 'trust'));
     r.trust = Math.round((r.trust < target ? Math.min(target, r.trust + up) : Math.max(target, r.trust - B.drift)) * 10) / 10;
   }
   for (const c of ids) {
@@ -134,12 +178,22 @@ export function diplomacyTick(s) {
     st.reputation = Math.min(Math.max(st.reputation, B.reputation.start), st.reputation + B.reputation.recover);
     st.influence = Math.round((st.influence + influenceGain(s, c)) * 10) / 10;
     st.warTurns = others(c).some(x => atWar(s, c, x)) ? st.warTurns + 1 : Math.max(0, st.warTurns - 2);
-    st.aidSent = 0;
+    st.aidSent = 0; st.alert = Math.max(0, st.alert - 1); st.curses = st.curses.filter(k => s.turn < k.until);
   }
+}
+/* Hacia dónde tiende la confianza entre dos países, con las razones que la explican */
+export function trustGoal(s, a, b, threat = null, lead = front(s)) {
+  const r = rel(s, a, b), ca = s.countries[a], cb = s.countries[b], th = x => (threat ? threat[x] : foreignHeld(s, x).length), parts = [], add = (why, v) => { if (v) parts.push([why, v]); };
+  add('Historia común', r.base);
+  if (r.treaty) { add(r.treaty === 'alianza' ? 'Alianza' : 'Pacto', r.treaty === 'alianza' ? 22 : 10); add('Turnos cumpliendo lo firmado', Math.min(B.bond.years.max, (s.turn - r.since) * B.bond.years[r.treaty])); }
+  if (r.trade) add('Comercio', 10);
+  add('Reputación', (ca.reputation + cb.reputation - 120) * 0.25); add('Territorio ajeno', -(th(a) + th(b)) * 1.5); add('Diplomacia', (ca.dev.dip + cb.dev.dip) * 2.5);
+  if (lead?.heat && (lead.c === a || lead.c === b) && r.treaty !== 'alianza') add('Recelo hacia quien va primero', -lead.heat * B.pressure.trust);
+  return { goal: clamp(parts.reduce((t, p) => t + p[1], 0), 0, 100), parts };
 }
 export function influenceGain(s, c) {
   const st = s.countries[c], I = B.influence;
-  return Math.round((I.base + st.dev.dip * T.influence + allies(s, c).length * I.alianza + tradePartners(s, c).length * I.comercio + pacts(s, c).length * I.pacto) * (st.reputation / 60) * 10) / 10;
+  return Math.round((I.base + st.dev.dip * T.influence + allies(s, c).length * I.alianza + tradePartners(s, c).length * I.comercio + pacts(s, c).length * I.pacto) * (st.reputation / 60) * factor(s, c, 'influence') * 10) / 10;
 }
 
 /* ───────── Mandos inmediatos: se aplican durante la planificación ───────── */
@@ -177,7 +231,11 @@ export function applyCommand(s, c, cmd) {
     const p = s.proposals.find(x => x.id === cmd.id);
     s.proposals = s.proposals.filter(x => x !== p && !(relKey(x.from, x.to) === relKey(p.from, p.to) && x.kind === p.kind));
     if (cmd.accept) sign(s, p.from, p.to, p.kind, p.terms);
-    else emit(s, 'rechazo', 'diplomatica', 1, { who: [p.to, p.from], treaty: p.kind, reason: cmd.reason || null }, [p.from, p.to]);
+    else if (REQUESTS.includes(p.kind)) {
+      const debt = owes(s, c, p.from); rel(s, c, p.from).asked[p.from] = s.turn + B.favor.wait;
+      if (debt) { rel(s, c, p.from).favor += c < p.from ? -1 : 1; addTrust(s, c, p.from, -B.favor.refuse); }     // se niega a devolver un favor
+      emit(s, 'negativa', 'diplomatica', 1, { who: [c, p.from], what: p.kind, against: p.terms.against || null, debt: !!debt, reason: cmd.reason || null }, [p.from, p.to]);
+    } else emit(s, 'rechazo', 'diplomatica', 1, { who: [p.to, p.from], treaty: p.kind, reason: cmd.reason || null }, [p.from, p.to]);
     return { ok: true, accepted: !!cmd.accept };
   }
   const n = aidAmount(c);
@@ -186,7 +244,7 @@ export function applyCommand(s, c, cmd) {
   s.countries[c].aidSent++;
   /* La gratitud depende de lo que la ayuda representa para quien la recibe */
   addTrust(s, c, cmd.to, Math.min(B.aid.trust * 1.5, B.aid.trust * n / aidAmount(cmd.to)));
-  s.countries[c].influence += 1;
+  s.countries[c].influence += 1; favorDone(s, c, cmd.to);
   emit(s, 'ayuda', 'economica', 1, { who: [c, cmd.to], n });
   return { ok: true };
 }

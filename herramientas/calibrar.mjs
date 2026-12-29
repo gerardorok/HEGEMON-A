@@ -21,10 +21,12 @@ export function trials(s, plan, tick, every = { war: 2, peace: 24 }) {
     let parts = M.NEIGHBORS[to].filter(n => M.controller(s, n.id) === c).map(n => ({ from: n.id, sea: n.sea, n: Math.floor((s.provinces[n.id].troops - 1) * share) })).filter(x => x.n > 0);
     if (parts.some(x => !x.sea)) parts = parts.filter(x => !x.sea);
     if (!parts.length) continue;
-    const o = M.odds(s, c, to, parts), rich = M.clone(s); rich.countries[c].res += 99;
-    const mine = [...(war ? [] : [{ t: 'guerra', target: foe }]), ...parts.map(x => ({ t: 'atacar', from: x.from, to, n: x.n }))];
+    /* Uno de cada tres va con toda la aviación y la flota que lleguen */
+    const arms = Object.fromEntries(M.ARMS.map(a => [a, tick.n % 3 === 0 && M.armReach(s, c, a, to) ? s.countries[c][a] : 0]));
+    const o = M.odds(s, c, to, parts, arms), rich = M.clone(s); rich.countries[c].res += 99;
+    const mine = [...(war ? [] : [{ t: 'guerra', target: foe }]), ...parts.map(x => ({ t: 'atacar', from: x.from, to, n: x.n })), ...M.ARMS.filter(a => arms[a]).map(arm => ({ t: 'apoyo', arm, to, n: arms[arm] }))];
     const fight = M.resolveTurn(rich, { ...plan, [c]: mine }).events.find(e => e.kind === 'batalla' && e.prov === to && e.team.includes(c));
-    if (fight) rows.push({ war, odds: o.odds, win: +fight.win, close: o.win && o.need <= o.max });
+    if (fight) rows.push({ war, arms: !!(arms.air + arms.navy), away: o.away, odds: o.odds, win: +fight.win, close: o.win && o.need <= o.max });
   }
   return rows;
 }
@@ -57,6 +59,8 @@ else if (process.argv[1] === fileURLToPath(import.meta.url)) {
   console.log(`${A.length} ataques y ${D.length + sneak.length} defensas ensayados en ${jobs.length} partidas`);
   console.log('En guerra'); console.table(table(A.filter(r => r.war)));
   console.log('Por sorpresa'); console.table(table(A.filter(r => !r.war)));
+  const lone = A.filter(r => r.away); if (lone.length) console.log(`Ataques que dependen de que su aviación salga a otra misión: ${lone.length}, salen bien ${Math.round(100 * lone.reduce((a, r) => a + r.win, 0) / lone.length)} %`);
+  console.log('Con aviación o flota'); console.table(table(A.filter(r => r.arms)));
   console.log('Conservar una provincia'); console.table(table(D));
   console.log(`Aparte, ${sneak.length} cayeron ante un país que declaró la guerra ese mismo turno (${sneak.filter(r => r.odds >= 1).length} estaban a salvo de sus enemigos)`);
 }

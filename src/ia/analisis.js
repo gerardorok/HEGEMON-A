@@ -6,10 +6,13 @@ import * as M from '../motor/index.js';
 export function analyze(s, me) {
   const st = s.countries[me], P = PERSONALITIES[st.ai.personality], D = DIFFICULTIES[st.ai.difficulty];
   const provs = M.controlled(s, me), memo = {};
-  const power = c => (memo[c] ??= M.armyOf(s, c) * M.quality(s, c));
+  const arms = c => M.ARMS.reduce((a, k) => a + s.countries[c][k] * B.arms[k].power * M.armQuality(s, c, k), 0);
+  const power = c => (memo[c] ??= M.armyOf(s, c) * M.quality(s, c) + arms(c) * 0.6);
   const foes = M.enemies(s, me), friends = M.allies(s, me);
   const scores = M.allScores(s), order = Object.keys(scores).sort((a, b) => scores[b] - scores[a] || (a < b ? -1 : 1));
-  const leader = order[0], leaderDanger = scores[leader] / s.config.goal;
+  const leader = order[0], leaderDanger = scores[leader] / M.goalOf(s);
+  /* Quien va primero inquieta a todos menos a sus aliados: 0 = tranquilidad, 1 = está a punto de ganar */
+  const heat = leader === me || M.allied(s, me, leader) ? 0 : Math.max(0, Math.min(1, (scores[leader] - B.pressure.from) / Math.max(1, M.goalOf(s) - B.pressure.from))) * D.contain;
 
   const hostility = c => {
     if (c === me || M.allied(s, me, c)) return 0;
@@ -34,6 +37,8 @@ export function analyze(s, me) {
       const doors = M.NEIGHBORS[n.id].filter(x => M.controller(s, x.id) === me).length;
       t += s.provinces[n.id].troops * M.quality(s, c) * h * (n.sea ? B.sea * 0.7 : 1) / Math.sqrt(doors);
     }
+    /* Su aviación y su flota pueden caer en cualquiera de las provincias de contacto */
+    for (const c of new Set(M.NEIGHBORS[p].map(n => M.controller(s, n.id)))) if (c !== me && (M.atWar(s, me, c))) t += Math.max(0, arms(c) - arms(me) * B.arms.cover) * 0.4;
     threat[p] = t;
   }
   /* Tropas que hacen falta en cada provincia para que atacarla salga caro */
@@ -41,7 +46,7 @@ export function analyze(s, me) {
   const q = M.quality(s, me);
   for (const p of provs) {
     const info = PROVINCES[p], pr = s.provinces[p];
-    const mult = q * B.terrain[info.terrain] * (1 + pr.fort * B.fort.bonus) * 1.1;
+    const mult = q * B.terrain[info.terrain] * (1 + pr.fort * B.fort.bonus) * 1.1 * M.factor(s, me, 'defense', 'def_' + info.terrain);
     const capital = p === M.CAPITAL[me] ? 1.25 : 1;
     let n = Math.max(0, threat[p] / mult - M.militia(s, p)) * D.reserve * capital * (0.75 + 0.25 * P.army);
     if (p === M.CAPITAL[me]) n = Math.max(n, 1 + M.armyOf(s, me) * 0.14);        // la capital nunca se queda vacía
@@ -52,7 +57,7 @@ export function analyze(s, me) {
   /* Riqueza ociosa: turnos de ingresos guardados. Potencial: tropas que se podrían levantar en dos turnos */
   const wealth = st.money / Math.max(8, eco.gross);
   const potential = Math.min(M.capacity(s, me) * 2, st.money / (B.recruit.money + 1), st.res) * q;
-  return { wealth, potential, s, me, st, P, D, provs, power, foes, friends, scores, order, leader, leaderDanger, hostility, contact, threat, need, eco, left: s.config.turns - s.turn };
+  return { wealth, potential, s, me, st, P, D, provs, power, foes, friends, scores, order, leader, leaderDanger, heat, arms, hostility, contact, threat, need, eco, left: Math.max(9, Math.min(19, 24 - s.turn)) };   // sin límite de turnos, siempre se planea a medio plazo
 }
 
 /* Fuerza que opondría un país si se le atacara: la suya, su milicia fronteriza y parte de sus aliados */

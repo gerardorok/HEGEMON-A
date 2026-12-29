@@ -2,9 +2,10 @@
    Un ataque solo usa tropas que ya están en una provincia vecina, así que lo peor que puede hacer el enemigo se conoce con exactitud. */
 import { B } from '../datos/balance.js';
 import { PROVINCES, KEYS } from '../datos/provincias.js';
-import { NEIGHBORS, CAPITAL, controller, controlled, enemies, allied, reach, rel, relKey } from './estado.js';
-import { attackPower, defensePower, forecast, refuge } from './militar.js';
-import { moveRange, checkOrder, budget } from './ordenes.js';
+import { NEIGHBORS, CAPITAL, coastal, controller, controlled, enemies, allied, reach, rel, relKey } from './estado.js';
+import { ARMS, armReach, assigned, attackPower, defensePower, forecast, refuge, skies } from './militar.js';
+import { couldStrike, preview, withPower } from './habilidades.js';
+import { moveRange, checkOrder, budget, idleArms } from './ordenes.js';
 import { garrisonNeed } from './territorio.js';
 
 /* Tropas que habrá en una provincia cuando empiecen los combates, según las órdenes ya dadas. Los reclutas normales llegan después. */
@@ -19,23 +20,26 @@ export function troopsAtBattle(s, pid, orders = []) {
 }
 
 /* El mayor ataque posible este turno contra una provincia de c: todo lo que un enemigo, y sus aliados que también lo sean tuyos en guerra,
-   tiene pegado a ella. Devuelve null si ningún enemigo la alcanza. */
+   tiene pegado a ella, con toda su aviación y su flota encima y su habilidad en marcha si puede usarla ya. Devuelve null si nadie la alcanza. */
 function worst(s, c, pid, orders, foes) {
   const hits = {};
   for (const e of foes) {
     const parts = NEIGHBORS[pid].filter(x => controller(s, x.id) === e && s.provinces[x.id].troops > 0).map(x => ({ from: x.id, n: s.provinces[x.id].troops }));
-    if (parts.length) hits[e] = attackPower(s, e, pid, parts);
+    if (parts.length) hits[e] = attackPower(couldStrike(s, e) ? withPower(s, e) : s, e, pid, parts);
   }
+  const arms = e => ({ air: armReach(s, e, 'air', pid) ? s.countries[e].air : 0, navy: armReach(s, e, 'navy', pid) ? s.countries[e].navy : 0 });
+  const mine = { [c]: Object.fromEntries(ARMS.map(a => [a, assigned(orders, a, pid)])) }, idle = Object.fromEntries(ARMS.map(a => [a, s.countries[c][a] - assigned(orders, a)]));
   let top = null;
   for (const e in hits) {
-    const team = [e, ...Object.keys(hits).filter(x => x !== e && allied(s, x, e))], power = team.reduce((a, x) => a + hits[x].power, 0);
-    if (!top || power > top.power) top = { foe: e, team, power, troops: team.reduce((a, x) => a + hits[x].troops, 0) };
+    const team = [e, ...Object.keys(hits).filter(x => x !== e && allied(s, x, e))], boosted = team.reduce((st, x) => (couldStrike(s, x) ? withPower(st, x) : st), s);
+    const crew = [...team, ...foes.filter(x => !team.includes(x) && allied(s, x, e))], sky = skies(boosted, pid, Object.fromEntries(crew.map(x => [x, arms(x)])), mine, idle), power = team.reduce((a, x) => a + hits[x].power, 0) + sky.atk;
+    if (!top || power - sky.def > top.power - top.sky.def) top = { foe: e, team, power, sky, landing: team.every(x => hits[x].landing), troops: team.reduce((a, x) => a + hits[x].troops, 0) };
   }
   if (!top) return null;
   const own = troopsAtBattle(s, pid, orders), stand = orders.some(o => o.t === 'resistir' && o.prov === pid);
-  const guard = n => defensePower(s, pid, { troops: Math.max(0, n), against: top.foe, stand }), d = guard(own);
+  const guard = n => { const g = defensePower(s, pid, { troops: Math.max(0, n), against: top.foe, stand, landing: top.landing }); return { ...g, power: g.power + top.sky.def }; }, d = guard(own);
   let lack = 0; while (guard(own + lack).power < top.power && lack < 99) lack++;
-  const now = defensePower(s, pid, { against: top.foe, stand: false }).power;
+  const now = defensePower(s, pid, { against: top.foe, stand: false, landing: top.landing }).power;
   return { ...top, pid, own, stand, lack, defense: d.power, factors: d.factors, militia: d.militia, ratio: top.power / Math.max(0.1, d.power), seen: top.power / Math.max(0.1, now) };
 }
 /* Lo que el enemigo gana con ella: con pocas ofensivas por turno, empieza por la más jugosa */
@@ -44,7 +48,8 @@ const prize = (m, c) => { const i = PROVINCES[m.pid]; return (i.eco + i.res * 0.
 /* Todas las provincias de c al alcance de un enemigo, de la más a la menos comprometida.
    hold = probabilidad de conservarla. Es segura si ni el peor ataque basta; si no, depende de la ventaja enemiga, de si la siente suya
    y de cuántas le tientan más. Medido con «npm run calibrar» sobre partidas de IA. */
-export function menaces(s, c, orders = []) {
+export function menaces(s0, c, orders = []) {
+  const s = preview(s0, c, orders);
   const L = B.loss, foes = enemies(s, c), list = foes.length ? controlled(s, c).map(p => worst(s, c, p, orders, foes)).filter(Boolean) : [];
   for (const m of list) {
     const other = list.filter(x => x !== m && x.foe === m.foe && x.seen > 1 && prize(x, c) > prize(m, c)).length;
@@ -65,7 +70,7 @@ export function reinforcements(s, c, pid, orders = []) {
     if (orders.some(o => o.t === 'resistir' && o.prov === p)) return 0;
     const free = s.provinces[p].troops - (used[p] || 0), m = all.find(x => x.pid === p);
     let keep = s.provinces[p].occupier ? garrisonNeed(p) : p === CAPITAL[c] ? 2 : NEIGHBORS[p].some(n => ![c].includes(controller(s, n.id)) && !allied(s, c, controller(s, n.id))) ? 1 : 0;
-    if (m) { if (m.ratio > 1) return 0; let out = 0; while (out < free && defensePower(s, p, { troops: Math.max(0, m.own - out - 1), against: m.foe, stand: false }).power >= m.power) out++; keep = Math.max(keep, free - out); }
+    if (m) { if (m.ratio > 1) return 0; let out = 0; while (out < free && defensePower(s, p, { troops: Math.max(0, m.own - out - 1), against: m.foe, stand: false, landing: m.landing }).power + m.sky.def >= m.power) out++; keep = Math.max(keep, free - out); }
     return Math.max(0, free - keep);
   };
   const moves = [];
@@ -85,6 +90,8 @@ export function defenseOptions(s, c, pid, orders = []) {
   let n = Math.min(B.levy.max, Math.max(1, m.lack)); while (n > 1 && checkOrder(s, c, { t: 'movilizar', prov: pid, n }, orders)) n--;
   add('movilizar', [{ t: 'movilizar', prov: pid, n }]);
   add('resistir', [{ t: 'resistir', prov: pid }]);
+  /* Aviación y flota sin misión: apoyan desde el aire o desde la costa */
+  for (const arm of ARMS) if ((arm === 'air' || coastal(pid)) && s.countries[c][arm]) { const have = idleArms(s, c, arm, orders); add(arm, have > 0 ? [{ t: 'apoyo', arm, to: pid, n: have }] : [], have > 0 ? {} : { off: 'Ya tienen otra misión.' }); }
   const back = refuge(s, c, pid), free = s.provinces[pid].troops - (budget(s, c, orders).used[pid] || 0);
   if (back && free > 0 && !m.stand) out.push({ k: 'replegar', orders: [{ t: 'mover', from: pid, to: back, n: free }], n: free, to: back, off: null, hold: menace(s, c, pid, [...orders, { t: 'mover', from: pid, to: back, n: free }])?.hold ?? 1 });
   return out;
@@ -92,8 +99,8 @@ export function defenseOptions(s, c, pid, orders = []) {
 
 /* Si un ataque sale bien, ¿se podrá conservar lo tomado? Supone que el enemigo no mueve nada más.
    hold = sin hacer nada el turno siguiente; best = trayendo los refuerzos que habría a su alcance y resistiendo */
-export function aftermath(s, c, target, parts) {
-  const foe = controller(s, target), f = forecast(s, c, target, parts), pr = s.provinces[target], origin = PROVINCES[target].origin;
+export function aftermath(s, c, target, parts, arms = null) {
+  const foe = controller(s, target), f = forecast(s, c, target, parts, { arms }), pr = s.provinces[target], origin = PROVINCES[target].origin;
   if (!f.win || (pr.owner !== foe && pr.owner !== c && s.countries[pr.owner].alive && !rel(s, c, pr.owner).war)) return null;      // se devolvería a su dueño
   const provinces = { ...s.provinces }, set = (p, v) => { provinces[p] = { ...provinces[p], ...v }; };
   for (const { from, n } of parts) set(from, { troops: provinces[from].troops - n });

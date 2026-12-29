@@ -219,13 +219,13 @@ test('diplomacia: traicionar a un aliado cuesta más que declarar una guerra', (
   assert.ok(b.log.some(e => e.kind === 'traicion'));
 });
 test('diplomacia: el aliado agredido pide auxilio y no acudir rompe la alianza', () => {
-  let s = game({ humans: ['ECU'] }); M.sign(s, 'COL', 'ECU', 'alianza');
+  let s = game({ humans: ['BRA'] }); M.sign(s, 'COL', 'BRA', 'alianza'); M.sign(s, 'COL', 'ECU', 'alianza');
   M.declareWar(s, 'VEN', 'COL');
-  assert.equal(s.calls.length, 1);
-  const helped = turn(s, { ECU: [{ t: 'guerra', target: 'VEN' }] });
-  assert.ok(M.allied(helped, 'COL', 'ECU')); assert.ok(helped.countries.ECU.reputation >= 60);
+  assert.deepEqual(s.calls.map(k => k.to), ['BRA'], 'solo se llama a quien puede llegar hasta el agresor');
+  const helped = turn(s, { BRA: [{ t: 'guerra', target: 'VEN' }] });
+  assert.ok(M.allied(helped, 'COL', 'BRA')); assert.ok(helped.countries.BRA.reputation >= 60); assert.equal(M.owes(helped, 'COL', 'BRA'), 1, 'queda un favor pendiente');
   for (let i = 0; i < 3; i++) s = turn(s);
-  assert.ok(!M.allied(s, 'COL', 'ECU')); assert.ok(s.log.some(e => e.kind === 'abandono'));
+  assert.ok(!M.allied(s, 'COL', 'BRA')); assert.ok(M.allied(s, 'COL', 'ECU')); assert.ok(s.log.some(e => e.kind === 'abandono'));
 });
 test('diplomacia: no se admiten acuerdos contradictorios', () => {
   const s = game(); M.sign(s, 'COL', 'ECU', 'alianza'); M.declareWar(s, 'VEN', 'ECU');
@@ -241,7 +241,7 @@ test('diplomacia: los aliados vecinos apoyan la defensa', () => {
 });
 
 /* Colombia ocupa el Zulia con pocas tropas y Venezuela tiene al lado con qué recuperarlo */
-const beachhead = () => { const s = atWar(); Object.assign(s.provinces['ven-zulia'], { occupier: 'COL', troops: 3, entrench: 0, since: s.turn }); M.invalidateHoldings(s); troops(s, 'ven-andes', 6); troops(s, 'ven-occidente', 5); troops(s, 'col-bogota', 9); s.countries.COL.res = 60; s.countries.COL.money = 200; return s; };
+const beachhead = () => { const s = atWar(); Object.assign(s.provinces['ven-zulia'], { occupier: 'COL', troops: 3, entrench: 0, since: s.turn }); M.invalidateHoldings(s); troops(s, 'ven-andes', 6); troops(s, 'ven-occidente', 5); troops(s, 'col-bogota', 9); s.countries.COL.res = 60; s.countries.COL.money = 200; for (const c of ['COL', 'VEN']) s.countries[c].air = s.countries[c].navy = 0; return s; };
 const strike = [{ t: 'atacar', from: 'ven-andes', to: 'ven-zulia', n: 6 }, { t: 'atacar', from: 'ven-occidente', to: 'ven-zulia', n: 5 }];
 test('defensa: el peor ataque posible se conoce, y estar a salvo es exacto', () => {
   const s = beachhead(), m = M.menace(s, 'COL', 'ven-zulia');
@@ -280,13 +280,15 @@ test('países: Colombia empieza con el segundo ejército, solo por debajo de Bra
   assert.deepEqual(rank(c => M.armyOf(s, c)), ['BRA', 'COL']); assert.deepEqual(rank(c => M.armyOf(s, c) * M.quality(s, c)), ['BRA', 'COL']);
 });
 
-test('victoria: la meta hay que sostenerla y el límite de turnos siempre cierra la partida', () => {
+test('victoria: la meta hay que sostenerla, no hay límite de turnos y siempre acaba ganando alguien', () => {
   let s = game({ goal: 1 }); s.countries.COL.dev.tec = 5;
   s = turn(s); assert.equal(M.claimants(s).find(k => k.c === 'COL').left, B.hold); assert.ok(!s.over);
   for (let i = 1; i < B.hold; i++) { s = turn(s); assert.ok(!s.over, 'aún hay tiempo de frenarlo'); assert.equal(M.claimants(s).find(k => k.c === 'COL').left, B.hold - i); }
   s = turn(s); assert.equal(s.over.how, 'hegemonia');
-  let t = game({ goal: 999, turns: 3 }); for (let i = 0; i < 5; i++) t = turn(t);
-  assert.equal(t.over.how, 'tiempo'); assert.equal(t.over.turn, 3);
+  /* Nadie da una sola orden: la partida pasa de largo los 20 turnos, la meta empieza a bajar y alguien termina ganando */
+  let t = game({ goal: 70 }); while (!t.over && t.turn < 200) t = turn(t);
+  assert.equal(t.over.how, 'hegemonia'); assert.ok(t.over.turn > B.fall.from); assert.ok(t.over.winner);
+  assert.equal(M.goalOf({ ...t, turn: B.fall.from }), 70); assert.ok(M.goalOf(t) < 70); assert.ok(t.log.some(e => e.kind === 'meta_baja'));
   assert.equal(M.resolveTurn(t, {}).state, t, 'una partida terminada no avanza');
 });
 test('victoria: que otro país te adelante no reinicia tu cuenta, y bajar de la meta la borra', () => {

@@ -1,26 +1,38 @@
 /* Órdenes planificadas: validación y presupuesto. Se comprueban al darlas y otra vez al resolver el turno. */
 import { B } from '../datos/balance.js';
 import { PROVINCES } from '../datos/provincias.js';
-import { controller, atWar, link, reach, rel, round1 } from './estado.js';
-import { capacity, investCost, annexCost } from './economia.js';
+import { controller, atWar, allied, link, reach, rel, round1, coastal, controlled } from './estado.js';
+import { capacity, investCost, annexCost, buyPrice, sellPrice, recruitCost, armCost } from './economia.js';
+import { mod } from './modificadores.js';
+import { ARMS, armReach, assigned } from './militar.js';
+import { powerCheck, powerCost, powerOf } from './habilidades.js';
+import { studyCheck, studyCost } from './investigacion.js';
+import { opCheck, opCost } from './inteligencia.js';
+import { dealOffers, dealCheck } from './negocios.js';
 import { annexCheck } from './territorio.js';
 import { warCheck } from './diplomacia.js';
 
 export const attackSupply = n => Math.ceil(n / B.attackSupply);
-export const moveRange = (s, c) => B.range + s.countries[c].dev.inf * B.effects.inf.range;
+export const moveRange = (s, c) => Math.max(1, B.range + s.countries[c].dev.inf * B.effects.inf.range + Math.round(mod(s, c, 'range')));
 
 /* Coste de una orden (negativo = ingresa) */
 export function orderCost(s, c, o) {
   switch (o.t) {
     case 'invertir': { const k = investCost(s, c, o.area); return k ? { money: k.money, res: 0, cap: k.cap } : null; }
-    case 'reclutar': return { money: o.n * B.recruit.money, res: o.n * B.recruit.res, cap: o.n * B.recruit.cap };
+    case 'reclutar': return { money: round1(o.n * recruitCost(s, c)), res: o.n * B.recruit.res, cap: o.n * B.recruit.cap };
     case 'movilizar': return { money: o.n * B.levy.money, res: o.n * B.levy.res, cap: o.n * B.levy.cap };
     case 'resistir': return { money: 0, res: attackSupply(s.provinces[o.prov]?.troops || 0), cap: 0 };
     case 'fortificar': return { money: B.fort.money, res: B.fort.res, cap: B.fort.cap };
-    case 'comprar': return { money: round1(o.n * B.market.buy), res: -o.n, cap: 0 };
-    case 'vender': return { money: -round1(o.n * B.market.sell), res: o.n, cap: 0 };
+    case 'comprar': return { money: round1(o.n * buyPrice(s)), res: -o.n, cap: 0 };
+    case 'vender': return { money: -round1(o.n * sellPrice(s, c)), res: o.n, cap: 0 };
     case 'atacar': return { money: 0, res: attackSupply(o.n), cap: 0 };
-    case 'anexionar': return { money: annexCost(o.prov), res: 0, cap: 0 };
+    case 'anexionar': return { money: annexCost(s, c, o.prov), res: 0, cap: 0 };
+    case 'equipar': { const k = armCost(s, c, o.arm); return { money: round1(o.n * k.money), res: o.n * k.res, cap: o.n * k.cap }; }
+    case 'bombardeo': case 'bloqueo': return { money: 0, res: attackSupply(o.n), cap: 0 };
+    case 'habilidad': return { ...powerCost(c), cap: 0 };
+    case 'investigar': return { money: studyCost(s, c, o.id), res: 0, cap: 0 };
+    case 'espiar': return { money: opCost(s, c, o.op), res: 0, cap: 0 };
+    case 'negocio': { const d = dealOffers(s, c).find(x => x.id === o.id); return d ? { money: d.money, res: d.res, cap: 0 } : null; }
     default: return { money: 0, res: 0, cap: 0 };
   }
 }
@@ -36,6 +48,8 @@ export function budget(s, c, orders) {
   return b;
 }
 
+/* Aviones o barcos que aún no tienen misión este turno */
+export const idleArms = (s, c, arm, orders = []) => s.countries[c][arm] - assigned(orders, arm);
 const int = n => Number.isInteger(n) && n > 0;
 
 /* Devuelve null si la orden es válida, o el motivo por el que no lo es */
@@ -109,6 +123,50 @@ export function checkOrder(s, c, o, orders = []) {
       if (orders.some(q => q.t === 'anexionar' && q.prov === o.prov)) return 'Ya está en tus órdenes.';
       const e = annexCheck(s, c, o.prov);
       if (e) return e;
+      break;
+    }
+    case 'equipar':
+      if (!ARMS.includes(o.arm) || !int(o.n)) return 'Cantidad no válida.';
+      if (o.arm === 'navy' && !controlled(s, c).some(p => coastal(p) && !s.provinces[p].occupier)) return 'Sin costa propia no hay astilleros.';
+      break;
+    case 'apoyo': case 'bombardeo': {
+      const arm = o.t === 'bombardeo' ? 'air' : o.arm, foe = s.provinces[o.to] && controller(s, o.to);
+      if (!foe || !ARMS.includes(arm) || o.arm !== arm || !int(o.n)) return 'Misión no válida.';
+      const friendly = foe === c || allied(s, c, foe);
+      if (o.t === 'bombardeo' ? friendly : false) return 'No se bombardea a los propios.';
+      if (!friendly && !atWar(s, c, foe) && !declared(foe)) return 'Hay que declarar la guerra primero.';
+      if (!armReach(s, c, arm, o.to)) return arm === 'air' ? 'Está fuera del alcance de tus aviones.' : 'Tu flota no puede llegar ahí.';
+      if (o.n > idleArms(s, c, arm, orders)) return 'No quedan libres para esa misión.';
+      if (orders.some(q => q.t === o.t && q.arm === arm && q.to === o.to)) return 'Ya tienen esa misión.';
+      break;
+    }
+    case 'bloqueo':
+      if (o.arm !== 'navy' || !int(o.n) || !s.countries[o.target]?.alive || o.target === c) return 'Misión no válida.';
+      if (!atWar(s, c, o.target) && !declared(o.target)) return 'Hay que declarar la guerra primero.';
+      if (!controlled(s, o.target).some(coastal)) return 'No tiene puertos que bloquear.';
+      if (!controlled(s, c).some(coastal)) return 'Sin costa propia la flota no sale.';
+      if (o.n > idleArms(s, c, 'navy', orders)) return 'No quedan barcos libres.';
+      if (orders.some(q => q.t === 'bloqueo' && q.target === o.target)) return 'Ya está en tus órdenes.';
+      break;
+    case 'habilidad': {
+      if (orders.some(q => q.t === 'habilidad')) return 'Ya está en tus órdenes.';
+      if (powerOf(c).target && !o.target) return 'Elige sobre qué país.';
+      const e = powerCheck(s, c, powerOf(c).target ? o.target : null); if (e) return e;
+      break;
+    }
+    case 'investigar': {
+      if (orders.some(q => q.t === 'investigar')) return 'Solo un proyecto a la vez.';
+      const e = studyCheck(s, c, o.id); if (e) return e;
+      break;
+    }
+    case 'espiar': {
+      if (orders.some(q => q.t === 'espiar')) return 'Solo una operación por turno.';
+      const e = opCheck(s, c, o.op, o.target); if (e) return e;
+      break;
+    }
+    case 'negocio': {
+      if (orders.some(q => q.t === 'negocio')) return 'Solo un negocio por turno.';
+      const e = dealCheck(s, c, o.id); if (e) return e;
       break;
     }
     default: return 'Orden desconocida.';

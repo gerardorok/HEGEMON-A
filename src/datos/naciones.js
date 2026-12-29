@@ -1,0 +1,61 @@
+/* Carácter nacional: especialidad, pasiva buena, pasiva mala y habilidad propia de cada país.
+   Aquí solo hay datos. Los efectos son modificadores con nombre (ver MODS en textos.js) que lee motor/modificadores.js,
+   así que la descripción que ve el jugador se escribe sola a partir de estas cifras y no puede contradecirlas.
+
+   Habilidad: cost (el dinero se escala al tamaño del país) · turns = duración de mods · wait = turnos hasta poder repetirla · need = condición
+   now = efecto inmediato: income (veces el ingreso bruto), money, res, influence, partner (dinero por socio comercial), wars (dinero por guerra ajena)
+   trust = confianza con: all, partners, neighbors, target · calm = borra el cansancio de guerra · curse = modificadores al país elegido · reveal = lo ve todo */
+const C = (spec, [air, navy, int], good, bad, power) => ({ spec, air, navy, int, good: { name: good[0], mods: good[1], joke: good[2] }, bad: { name: bad[0], mods: bad[1], joke: bad[2] }, power: { cost: {}, turns: 0, wait: 7, need: null, mods: null, ...power } });
+
+export const NATIONS = {
+  MEX: C('Potencia manufacturera', [3, 3, 1], ['Maquila de exportación', { capacity: 0.25, trade: 0.15 }, 'Si existe, se ensambla aquí.'], ['Ahorita', { research: 0.25 }, 'La ciencia avanza en cuanto acabe la sobremesa.'],
+    { name: 'Fábricas al lado', joke: 'Todos quieren producir cerca, y cerca es aquí.', cost: { money: 6 }, turns: 3, need: ['comercio', 2], mods: { income: 0.2, capacity: 0.2 } }),
+  GTM: C('Fortaleza volcánica', [1, 0, 1], ['Tierra de volcanes', { def_montana: 0.25, militia: 0.4, income: 0.1 }, 'Treinta y siete, y todos opinan.'], ['Curvas y más curvas', { range: -1 }, 'En el mapa son dos dedos. En la carretera, un día.'],
+    { name: 'Cosecha de altura', joke: 'Café que despierta hasta a los ministros.', cost: { res: 4 }, wait: 6, need: ['paz'], now: { income: 1 }, trust: { partners: 6 } }),
+  BLZ: C('Refugio tras el arrecife', [0, 1, 0], ['El arrecife vigila', { coast: 0.5, trade: 0.25 }, 'Lleva siglos sin cobrar un sueldo.'], ['Ejército de bolsillo', { recruit: 0.3 }, 'Caben todos en la misma foto.'],
+    { name: 'Temporada alta', joke: 'Los socios vienen a negociar y traen bañador.', cost: { money: 4 }, wait: 6, need: ['comercio', 1], now: { partner: 3.5 } }),
+  SLV: C('Fortín compacto', [1, 0, 0], ['Todo queda cerca', { defense: 0.12, upkeep: -0.15 }, 'El refuerzo llega antes que la noticia.'], ['Sin patio trasero', { resources: -0.25 }, 'No sobra ni un metro para guardar cosas.'],
+    { name: 'Ola perfecta', joke: 'El mundo entero cancela reuniones para ir a surfear.', cost: { money: 4 }, need: ['paz'], now: { income: 0.6, influence: 6 } }),
+  HND: C('Cruce de dos mares', [1, 1, 0], ['Puerto a cada lado', { slots: 1, landing: 0.15, trade: 0.15 }, 'Se entra por un océano y se sale por el otro.'], ['Deuda con intereses', { invest: 0.1 }, 'Los intereses también quieren intereses.'],
+    { name: 'Río revuelto', joke: 'Cuando otros pelean, alguien les vende el almuerzo.', wait: 6, need: ['guerras', 2], now: { wars: 2.5 } }),
+  NIC: C('Tierra de lagos y volcanes', [1, 1, 0], ['Lagos de sobra', { resources: 0.2, defense: 0.1 }, 'Hasta los tiburones tuvieron que adaptarse.'], ['El teléfono descolgado', { trust: -0.3 }, 'Deje su mensaje después del tono.'],
+    { name: 'El canal del cajón', joke: 'Esta vez el plano lleva fecha.', cost: { money: 14, res: 4 }, turns: 4, wait: 9, mods: { toll: 0.2, trade: 0.3 } }),
+  CRI: C('Potencia moral', [0, 0, 1], ['Pura vida', { stability: 12, influence: 0.3, income: 0.06 }, 'Se saluda, se despide y se gobierna igual.'], ['Poca infantería', { recruit: 0.4 }, 'Hay más guardaparques que sargentos.'],
+    { name: 'Escudo moral', joke: 'Atacarla queda fatal en las fotos.', cost: { money: 6 }, turns: 2, wait: 8, need: ['limpio'], mods: { defense: 0.35 }, trust: { all: 4 } }),
+  PAN: C('Dueño del Canal', [0, 2, 1], ['Peaje', { toll: 0.15 }, 'Cada barco del continente paga la entrada.'], ['Todos quieren esta esquina', { defense: -0.1 }, 'La mejor ubicación del mercado trae visitas.'],
+    { name: 'Cerrar las esclusas', joke: 'Mantenimiento programado, exactamente para usted.', cost: { money: 6 }, turns: 2, target: 'pais', curse: { trade: -1, resources: -0.25 } }),
+  CUB: C('Diplomacia de bata blanca', [2, 2, 2], ['Médicos sin escala', { influence: 0.15, trust: 0.2, coast: 0.25 }, 'Llegan antes que la fiebre.'], ['Repuestos imposibles', { hardware: 0.25, income: -0.06 }, 'Ese motor lleva piezas de tres décadas y una lavadora.'],
+    { name: 'Brigada médica', joke: 'Nadie declara la guerra con el termómetro puesto.', cost: { money: 6 }, now: { influence: 5 }, trust: { all: 6 } }),
+  HTI: C('Primera república libre', [0, 0, 0], ['Primeros en ser libres', { defense: 0.15, militia: 0.5 }, 'Preguntarle a Napoleón.'], ['La deuda de 1825', { income: -0.08 }, 'Le cobraron la independencia. Con recargo.'],
+    { name: 'Espíritu de Vertières', joke: 'La última vez que lo invocaron cayó un imperio.', cost: { res: 3 }, turns: 2, need: ['guerra'], mods: { defense: 0.35, attack: 0.15 } }),
+  DOM: C('Capital del turismo', [1, 1, 0], ['Todo incluido', { incomePeace: 0.15 }, 'La paz viene con buffet.'], ['Las bombas espantan turistas', { incomeWar: -0.1 }, 'Las reseñas bajan en cuanto suena la sirena.'],
+    { name: 'Temporada de béisbol', joke: 'Se suspende la política hasta la novena entrada.', cost: { money: 4 }, wait: 6, need: ['paz'], now: { income: 0.7, influence: 4 } }),
+  PRI: C('Exportadora de ritmo', [1, 1, 1], ['El ritmo viaja solo', { influence: 0.25, invest: -0.08 }, 'No necesita visa.'], ['Cuartel modesto', { capacity: -0.15 }, 'La sección de percusión ocupa medio hangar.'],
+    { name: 'Gira mundial', joke: 'Entradas agotadas en doce capitales.', cost: { money: 8 }, turns: 3, mods: { influence: 0.8, trade: 0.25 }, trust: { all: 3 } }),
+  COL: C('Ejército de montaña', [4, 3, 1], ['Siempre cuesta arriba', { attack: 0.08, def_montana: 0.15, def_selva: 0.15 }, 'Aquí se entrena sin que nadie lo note: subiendo al trabajo.'], ['Ninguna carretera recta', { capacity: -0.1 }, 'El camión sale hoy y llega con canas.'],
+    { name: 'Operación Relámpago', joke: 'Cuando el enemigo encontró el mapa, ya estaban desayunando ahí.', cost: { money: 6, res: 4 }, turns: 2, mods: { attack: 0.2, range: 1 } }),
+  VEN: C('Gigante petrolero', [4, 2, 1], ['Sobra petróleo', { resources: 0.35, sell: 0.2 }, 'Sale hasta cuando buscan agua.'], ['Presupuesto en suspenso', { upkeep: 0.1, invest: 0.06 }, 'La partida está aprobada. Falta la partida.'],
+    { name: 'Llenar el tanque', joke: 'Barra libre de gasolina para los amigos.', cost: { res: 10 }, wait: 6, now: { income: 0.7 }, trust: { partners: 8 } }),
+  GUY: C('Nuevo rico del barrio', [0, 1, 0], ['Fiebre del crudo', { income: 0.2, resources: 0.2, militia: 0.4 }, 'El chofer también compró acciones.'], ['Va ganando la selva', { range: -1 }, 'La carretera nueva ya tiene raíces.'],
+    { name: 'Subasta de bloques', joke: 'Se vende mar por metros, con vista a la plataforma.', cost: { money: 8 }, turns: 4, wait: 8, need: ['paz'], mods: { income: 0.2 } }),
+  SUR: C('Políglota profesional', [0, 1, 1], ['Tres intérpretes', { trust: 0.4, slots: 1 }, 'Nadie sale de la mesa sin entender el postre.'], ['Reunión de tres horas', { capacity: -0.2, income: -0.05 }, 'Y falta traducir las conclusiones.'],
+    { name: 'Traducción simultánea', joke: 'Resulta que los dos querían decir lo mismo.', cost: { money: 6 }, target: 'pais', now: { influence: 4 }, trust: { target: 18 } }),
+  GUF: C('Puerto espacial', [2, 1, 2], ['Cuenta atrás permanente', { research: -0.25, income: 0.1 }, 'Tres, dos, uno y a la nómina.'], ['El pan se paga en euros', { recruit: 0.15, upkeep: 0.1 }, 'Una división desayuna cruasanes.'],
+    { name: 'Lanzamiento', joke: 'Desde arriba no hay secretos ni techos.', cost: { money: 8 }, turns: 3, wait: 8, mods: { air: 0.5 }, now: { influence: 8 }, reveal: 3 }),
+  ECU: C('Cuatro mundos en uno', [2, 1, 1], ['La ropa equivocada', { defense: 0.12, resources: 0.15 }, 'El invasor llega con sandalias al páramo.'], ['Tres climas, una brigada', { upkeep: 0.1 }, 'Hay que comprar abrigo, impermeable y sombrero.'],
+    { name: 'Petróleo por adelantado', joke: 'Se cobra hoy. Lo de mañana lo verá otro gabinete.', turns: 3, mods: { resources: -0.4 }, now: { income: 1.2 } }),
+  PER: C('Imperio logístico', [3, 3, 1], ['Quinientos años de caminos', { range: 1, upkeep: -0.1 }, 'Los tramos viejos son los que mejor aguantan.'], ['Gabinete giratorio', { stability: -10 }, 'El ministro saluda, jura y se despide.'],
+    { name: 'Chasquis en camino', joke: 'El mensaje llega antes de que lo escriban.', cost: { money: 5, res: 3 }, turns: 2, mods: { attack: 0.12, flank: 0.08, range: 1 } }),
+  BOL: C('Corazón del litio', [1, 0, 0], ['Litio y gas', { resources: 0.3, sell: 0.3 }, 'Medio planeta depende de este salar.'], ['Falta el mar', { trade: -0.2 }, 'Queda pendiente. Desde 1879.'],
+    { name: 'Movilizar el salar', joke: 'Las baterías del mundo piden turno.', now: { res: 12, income: 0.4 }, turns: 3, mods: { recruit: -0.3 }, trust: { partners: -5 } }),
+  BRA: C('Gigante continental', [5, 4, 1], ['O maior do mundo', { capacity: 0.15, annex: -0.25 }, 'Lo dice él, y nadie ha terminado de medirlo.'], ['Diez vecinos nerviosos', { trust: -0.15, shame: 0.15 }, 'Cada vez que se estira, alguien revisa la cerca.'],
+    { name: 'Carnaval', joke: 'Se suspende todo, incluso la guerra. Sobre todo la guerra.', cost: { money: 5 }, turns: 2, wait: 8, mods: { stability: 20, influence: 0.6 }, calm: true, trust: { all: 3 } }),
+  PRY: C('Motor eléctrico', [1, 0, 0], ['Itaipú a toda máquina', { income: 0.1, resources: 0.2 }, 'Aquí se apaga la luz por cortesía.'], ['Rodeado de vecinos', { trade: -0.15 }, 'Para ver una ola hay que pedir permiso.'],
+    { name: 'Vender el kilovatio', joke: 'El recibo llega puntual y en tres monedas.', cost: { res: 5 }, wait: 6, now: { income: 0.8 }, trust: { neighbors: 5 } }),
+  URY: C('País del termo', [1, 1, 1], ['Nadie se apura', { stability: 12, trust: 0.25, income: 0.05 }, 'El mate todavía está caliente.'], ['Tres millones', { recruit: 0.3 }, 'Y la mitad está jugando al fútbol.'],
+    { name: 'Mediador de oficio', joke: 'Sienta a todos a la mesa y ceba él.', cost: { money: 5 }, need: ['paz'], now: { influence: 7 }, trust: { all: 5 } }),
+  ARG: C('Imán de talento', [3, 3, 1], ['Cada inversor llega enamorado', { influence: 0.2, trade: 0.2, income: 0.04 }, 'La primera cita siempre sale perfecta.'], ['Y se va con una anécdota', { invest: 0.12 }, 'La cuenta la trajeron en otra moneda.'],
+    { name: 'Campaña de influencia', joke: 'Un tango, un asado y una charla sobre el país que pudo ser.', cost: { money: 5 }, wait: 6, target: 'pais', now: { influence: 7 }, trust: { target: 20 } }),
+  CHL: C('Cobre y orden', [3, 4, 1], ['Al día con los papeles', { stability: 8, sell: 0.3, income: 0.05 }, 'Con copia, timbre y número de folio.'], ['Largo y angosto', { defense: -0.08 }, 'Para defender el sur hay que hacer las maletas.'],
+    { name: 'Royalty del cobre', joke: 'El mundo se electrifica y alguien pone los cables.', cost: { money: 4 }, turns: 3, mods: { sell: 1, income: 0.12 } })
+};

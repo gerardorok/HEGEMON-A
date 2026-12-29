@@ -22,5 +22,10 @@ const D = {
   llave: '<path d="M12 3.500 20.500 12 12 20.500 3.500 12z" fill="#ffcf24"/>', estrella: '<path d="m12 3.500 2.600 5.500 6 .8-4.400 4.200 1.100 6L12 17.100 6.700 20l1.100-6-4.400-4.200 6-.8z" fill="currentColor"/>',
   eco: '<path d="M4 19.500h16M6.500 16v-4M11 16V8M15.500 16v-6M20 16V4.500"/>', tec: '<rect x="7" y="7" width="10" height="10" rx="1.500"/><path d="M10 3.500V7M14 3.500V7M10 17v3.500M14 17v3.500M3.500 10H7M3.500 14H7M17 10h3.500M17 14h3.500"/>', inf: '<path d="M8.500 3.500 4 20.500M15.500 3.500 20 20.500M12 4v3M12 10.500v3M12 17v3"/>'
 };
+D.aire = '<path d="M12 3c1 0 1.500 1.200 1.500 2.800V9.500l7 4v2l-7-2v4l2.500 1.800V21l-4-1-4 1v-1.700l2.500-1.800v-4l-7 2v-2l7-4V5.800C10.500 4.200 11 3 12 3z"/>';
+D.mar = '<path d="M4 13h16l-2.200 5H6.200zM7 13V9h10v4M12 9V4.500M12 5h4M3 20.800c1.500 0 1.500-1 3-1s1.500 1 3 1 1.500-1 3-1 1.500 1 3 1 1.500-1 3-1 1.500 1 3 1"/>';
+D.int = '<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/>';
+D.ciencia = '<path d="M9.500 3.500h5M10.500 3.500v6L5 18.500c-.8 1.300 0 2 1 2h12c1 0 1.800-.7 1-2l-5.500-9v-6M7.500 15h9"/>';
+D.negocio = '<path d="M3.500 8h17v11.500h-17zM8.500 8V5h7v3M3.500 13h17M12 12v2.500"/>';
 D.mil = D.tropas; D.dip = D.tratado; D.informativa = D.avisos; D.diplomatica = D.tratado; D.economica = D.dinero; D.militar = D.ataque;
 export const icon = (k, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${D[k]}</svg>`;

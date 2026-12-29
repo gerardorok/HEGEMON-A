@@ -1,9 +1,10 @@
-/* Sistema económico: ingresos, producción, capacidad industrial, estabilidad y costes. */
+/* Sistema económico: ingresos, producción, capacidad industrial, estabilidad, mercado y costes. */
 import { B } from '../datos/balance.js';
 import { PROVINCES } from '../datos/provincias.js';
 import {
-  HOME, HOME_CAP, controlled, controller, holdsCapital, legalStatus, isDisputed, others, rel, sizeOf, armyOf, clamp, round1, emit, CAPITAL
+  HOME, HOME_CAP, controlled, controller, holdsCapital, legalStatus, isDisputed, others, rel, sizeOf, armyOf, clamp, round1, emit, CAPITAL, aliveIds, atWar, once
 } from './estado.js';
+import { mod, factor } from './modificadores.js';
 
 const E = B.effects;
 export const provinceYield = (s, pid) => B.yields[legalStatus(s, pid)] * (isDisputed(s, pid) ? B.disputed : 1);
@@ -18,49 +19,72 @@ export function stability(s, c) {
   if (lostN) parts.push([`Provincias perdidas (${lostN})`, -Math.min(k.provinceMax, lostN * k.province)]);
   const w = s.countries[c].warTurns - k.warFree;
   if (w > 0) parts.push(['Cansancio de guerra', -Math.min(k.warMax, w * k.warTurn)]);
-  return { value: clamp(100 + parts.reduce((a, p) => a + p[1], 0), 0, 100), parts };
+  const own = Math.round(mod(s, c, 'stability')); if (own) parts.push(['Carácter nacional y decisiones', own]);
+  return { value: clamp(100 + parts.reduce((a, p) => a + p[1], 0), 0, 120), parts };
 }
 const stabFactor = v => B.stability.floor + (1 - B.stability.floor) * v / 100;
 
+/* Nivel de confianza entre dos países, de 0 (enemistad) a 4 (hermandad) */
+export const bondLevel = trust => B.bond.levels.filter(x => trust >= x).length;
+export const bond = (s, a, b) => bondLevel(rel(s, a, b).trust);
+
 export const tradePartners = (s, c) => others(c).filter(x => rel(s, c, x).trade && s.countries[x].alive);
-export const tradeSlots = (s, c) => B.trade.slots + s.countries[c].dev.dip * E.dip.tradeSlots;
-const tradeValue = (s, x) => B.trade.flat + B.trade.share * controlled(s, x).reduce((a, p) => a + PROVINCES[p].eco, 0);
+export const tradeSlots = (s, c) => B.trade.slots + s.countries[c].dev.dip * E.dip.tradeSlots + Math.round(mod(s, c, 'slots'));
+/* Lo que deja a c su tratado con x: el tamaño de su mercado por la confianza que se tienen */
+const wealthOf = (s, c) => controlled(s, c).reduce((a, p) => a + PROVINCES[p].eco, 0);
+export const tradeValue = (s, c, x) => (B.trade.flat + B.trade.pair * Math.sqrt(wealthOf(s, c) * wealthOf(s, x))) * B.bond.trade[bond(s, c, x)] * factor(s, c, 'trade');
+const tolls = (s, c) => { const k = mod(s, c, 'toll'); if (!k) return 0; let n = 0; for (const key in s.relations) if (s.relations[key].trade) n++; return n * k; };
 
 export function upkeepPerTroop(s, c) {
-  return B.upkeep * (1 + E.mil.upkeep * s.countries[c].dev.mil) * (1 + B.overextend * foreignHeld(s, c).length);
+  return B.upkeep * (1 + E.mil.upkeep * s.countries[c].dev.mil) * (1 + B.overextend * foreignHeld(s, c).length) * factor(s, c, 'upkeep');
 }
+export const armsUpkeep = (s, c) => (s.countries[c].air * B.arms.air.upkeep + s.countries[c].navy * B.arms.navy.upkeep) * factor(s, c, 'upkeep');
 
 /* Balance de un país por turno, desglosado. La interfaz y la IA leen exactamente estas cifras. */
-export function economyReport(s, c) {
+export const economyReport = (s, c) => once(s, 'eco' + c, () => report(s, c));
+function report(s, c) {
   const st = s.countries[c], d = st.dev, provs = controlled(s, c);
   const dev = 1 + d.eco * E.eco.income + d.tec * E.tec.income;
   const stab = stability(s, c).value, sf = stabFactor(stab);
-  const produce = provs.reduce((a, p) => a + PROVINCES[p].eco * provinceYield(s, p), 0) * dev * sf;
-  const trade = tradePartners(s, c).reduce((a, x) => a + tradeValue(s, x), 0);
-  const troops = armyOf(s, c), upkeep = troops * upkeepPerTroop(s, c);
+  const war = others(c).some(x => s.countries[x].alive && atWar(s, c, x));
+  const plain = provs.reduce((a, p) => a + PROVINCES[p].eco * provinceYield(s, p), 0) * dev * sf;
+  const produce = plain * factor(s, c, 'income', war ? 'incomeWar' : 'incomePeace');
+  const trade = tradePartners(s, c).reduce((a, x) => a + tradeValue(s, c, x), 0), toll = tolls(s, c);
+  const troops = armyOf(s, c), upkeep = troops * upkeepPerTroop(s, c), arms = armsUpkeep(s, c);
   const occupation = occupiedBy(s, c).length * B.occupyCost;
-  const res = provs.reduce((a, p) => a + PROVINCES[p].res * provinceYield(s, p), 0) * B.resYield * (1 + d.tec * E.tec.production + d.inf * E.inf.production);
-  const gross = produce + trade;
+  const res = provs.reduce((a, p) => a + PROVINCES[p].res * provinceYield(s, p), 0) * B.resYield * (1 + d.tec * E.tec.production + d.inf * E.inf.production) * factor(s, c, 'resources');
+  const gross = produce + trade + toll;
   return {
-    produce: round1(produce), trade: round1(trade), gross: round1(gross), upkeep: round1(upkeep), occupation: round1(occupation),
-    net: round1(gross - upkeep - occupation), res: round1(res), troops, stability: stab
+    plain: round1(plain), extra: round1(produce - plain), produce: round1(produce), trade: round1(trade), toll: round1(toll), gross: round1(gross), upkeep: round1(upkeep), arms: round1(arms), occupation: round1(occupation),
+    net: round1(gross - upkeep - arms - occupation), res: round1(res), troops, stability: stab
   };
 }
 export function capacity(s, c) {
   const ind = controlled(s, c).reduce((a, p) => a + PROVINCES[p].ind * provinceYield(s, p), 0);
-  return Math.floor((B.capacityBase + ind) * (1 + s.countries[c].dev.inf * E.inf.capacity));
+  return Math.floor((B.capacityBase + ind) * (1 + s.countries[c].dev.inf * E.inf.capacity) * factor(s, c, 'capacity'));
 }
 
 export function investCost(s, c, area) {
   const lvl = s.countries[c].dev[area];
   if (lvl >= B.maxLevel) return null;
   return {
-    money: Math.round((B.invest.base + B.invest.step * lvl) * sizeOf(c) * B.invest.factor[area]),
+    money: Math.round((B.invest.base + B.invest.step * lvl) * sizeOf(c) * B.invest.factor[area] * factor(s, c, 'invest')),
     cap: Math.ceil(HOME_CAP[c] * B.buildCap[area])
   };
 }
-export const annexCost = pid => B.annex.base + B.annex.perEco * PROVINCES[pid].eco;
+export const annexCost = (s, c, pid) => Math.round((B.annex.base + B.annex.perEco * PROVINCES[pid].eco) * factor(s, c, 'annex'));
 export const aidAmount = c => Math.max(4, Math.round(B.aid.amount * sizeOf(c) * 0.6));
+export const recruitCost = (s, c) => round1(B.recruit.money * factor(s, c, 'recruit'));
+export const armCost = (s, c, arm) => ({ money: round1(B.arms[arm].money * factor(s, c, 'hardware')), res: B.arms[arm].res, cap: B.arms[arm].cap });
+
+/* Mercado: lo que se paga y lo que se cobra este turno por cada unidad de recursos */
+export const buyPrice = s => round1(s.market.price * B.market.buy);
+export const sellPrice = (s, c) => round1(s.market.price * B.market.sell * factor(s, c, 'sell'));
+export function marketTick(s, flow) {
+  const k = B.market, wars = Object.values(s.relations).filter(r => r.war).length, base = k.price * (1 + k.war * wars);
+  s.market.last = s.market.price;
+  s.market.price = Math.round(clamp(s.market.price + clamp(flow * k.flow, -k.swing, k.swing) + (base - s.market.price) * k.pull, k.min, k.max) * 100) / 100;
+}
 
 /* Fin de turno: cobra, paga y, si no alcanza, las tropas desertan. El dinero nunca queda negativo. */
 export function collect(s, c) {
@@ -80,3 +104,15 @@ export function collect(s, c) {
     if (gone) emit(s, 'desercion', 'economica', 3, { who: [c], n: gone, prov: CAPITAL[c] });
   }
 }
+/* Cobro o pago suelto. Nunca deja la caja en negativo; devuelve lo que se movió de verdad */
+export function pay(s, c, n) { const st = s.countries[c], k = Math.max(-st.money, n); st.money = round1(st.money + k); return round1(k); }
+
+/* ───────── Presión sobre quien va primero ───────── 0 si no lidera o aún no inquieta; 1 si ya está en la meta.
+   Usa la clasificación con la que empezó el turno: la que todos ven. */
+export const goalOf = s => Math.max(Math.min(s.config.goal, B.fall.min), s.config.goal - Math.max(0, s.turn - B.fall.from) * B.fall.step);
+export function front(s) {
+  const t = s.scores[s.turn - 1]; if (!t) return null;
+  let best = null; for (const c of aliveIds(s)) if (t[c] !== undefined && (!best || t[c] > t[best])) best = c;
+  return best && { c: best, ph: t[best], heat: clamp((t[best] - B.pressure.from) / Math.max(1, goalOf(s) - B.pressure.from), 0, 1) };
+}
+export const pressure = (s, c) => { const f = front(s); return f?.c === c ? f.heat : 0; };

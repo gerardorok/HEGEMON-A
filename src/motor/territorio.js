@@ -102,7 +102,7 @@ export function census(s) {
   for (const c in s.countries) {
     const st = s.countries[c], has = controlled(s, c).length > 0;
     if (st.alive && !has) {
-      st.alive = false;
+      st.alive = false; st.deals = []; st.curses = []; st.study = null;                         // si vuelve al mapa, empieza limpio
       for (const o of others(c)) { const r = rel(s, c, o); r.war = null; r.treaty = null; r.trade = false; }
       s.proposals = s.proposals.filter(p => p.from !== c && p.to !== c);
       s.calls = s.calls.filter(k => k.by !== c && k.to !== c && k.against !== c);
