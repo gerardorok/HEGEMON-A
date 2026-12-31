@@ -148,23 +148,23 @@ La fórmula se ajustó con miles de ataques ensayados en partidas de IA y se com
 | En guerra | Anunciado | Real |
 |---|---|---|
 | Casi perdidos | 3 % | 3 % |
-| 20–29 % | 26 % | 26 % |
-| 30–39 % | 36 % | 43 % |
-| 40–49 % | 43 % | 46 % |
-| 50–59 % | 54 % | 57 % |
-| 60–69 % | 65 % | 53 % |
-| 70–79 % | 75 % | 71 % |
-| 80–89 % | 85 % | 83 % |
-| 90–94 % | 93 % | 90 % |
-| 95–99 % | 98 % | 93 % |
+| 20–29 % | 26 % | 30 % |
+| 30–39 % | 36 % | 44 % |
+| 40–49 % | 43 % | 44 % |
+| 50–59 % | 54 % | 42 % |
+| 60–69 % | 65 % | 56 % |
+| 70–79 % | 75 % | 67 % |
+| 80–89 % | 85 % | 84 % |
+| 90–94 % | 93 % | 83 % |
+| 95–99 % | 98 % | 95 % |
 
-Cada tramo tiene entre 21 y 107 casos, salvo los casi perdidos, con 801. Un tercio de los ensayos lleva toda la aviación y la flota: ahí la diferencia suele quedarse en 10 puntos, y llega a 25 en el único tramo con menos de diez casos. Está medido contra la IA; una persona puede reaccionar de otra forma.
+Cada tramo tiene entre 23 y 116 casos, salvo los casi perdidos, con 856. Entre el 50 y el 80 % el pronóstico peca de optimista unos 10 puntos. En los ensayos con toda la aviación y la flota, la diferencia no pasa de 12. Está medido contra la IA; una persona puede reaccionar de otra forma.
 
 ### Defender una provincia
 
 Un ataque solo usa tropas que ya están en una provincia vecina. Por eso el peor ataque posible de un enemigo se conoce con exactitud, y de ahí sale todo lo demás (`src/motor/defensa.js`):
 
-- Si ni ese ataque basta, la provincia está **a salvo** este turno frente a los países con los que ya hay guerra. No es una estimación: en 795 casos ensayados no cayó ninguna. Un tercero que declare la guerra ese mismo turno sí puede sorprender (pasó en 2 ensayos más, contados aparte), y la interfaz lo advierte.
+- Si ni ese ataque basta, la provincia está **a salvo** este turno frente a los países con los que ya hay guerra. No es una estimación: en 858 casos ensayados no cayó ninguna. Un tercero que declare la guerra ese mismo turno sí puede sorprender (pasó en 4 ensayos más, contados aparte), y la interfaz lo advierte.
 - Si basta, se muestra la **probabilidad de conservarla**. Depende de la ventaja enemiga, de si la provincia fue suya y de cuántas otras le tientan más.
 - Antes de atacar se anuncia también si lo tomado se podrá **conservar el turno siguiente**, con refuerzos y sin ellos.
 
@@ -182,14 +182,14 @@ La IA usa las mismas medidas, salvo en Principiante. Lo anunciado y lo ocurrido 
 
 | Conservar | Anunciado | Real | Casos |
 |---|---|---|---|
-| 40–49 % | 41 % | 39 % | 98 |
-| 50–59 % | 55 % | 63 % | 32 |
-| 60–69 % | 65 % | 66 % | 44 |
-| 70–79 % | 75 % | 55 % | 66 |
-| 80–89 % | 86 % | 82 % | 135 |
-| 90–94 % | 93 % | 94 % | 107 |
-| 95–99 % | 97 % | 98 % | 98 |
-| A salvo | 100 % | 100 % | 795 |
+| 40–49 % | 41 % | 45 % | 108 |
+| 50–59 % | 55 % | 64 % | 39 |
+| 60–69 % | 66 % | 64 % | 53 |
+| 70–79 % | 75 % | 66 % | 74 |
+| 80–89 % | 85 % | 84 % | 134 |
+| 90–94 % | 93 % | 96 % | 99 |
+| 95–99 % | 97 % | 98 % | 109 |
+| A salvo | 100 % | 100 % | 858 |
 
 ## 7. Diplomacia
 
@@ -213,6 +213,17 @@ Entrar en la guerra se le puede pedir a cualquier aliado; que acepte es otra cos
 
 **Contra quien va primero.** La carrera de banderas está siempre en pantalla. Desde los 30 puntos, el líder despierta un recelo creciente en todos los que no son sus aliados: la confianza se enfría, la IA le declara más guerras, lo espía, lo bloquea y evita venderle armas, y atacarlo se perdona más. Sus aliados no participan: tenerlos es la mejor defensa de un líder.
 
+**Contra quien está por ganar.** El recelo no bastaba: varios vecinos veían ganar a otro sin moverse. Ahora, cuando un país está a un paso de la victoria, sea una persona o la IA, los que desconfían de él y pueden alcanzarlo le declaran la guerra y atacan de verdad, buscando lo que más puntos le quita: la capital, las provincias conquistadas y las clave. Se quedan en casa los aliados y quienes superan cierto nivel de confianza; un pacto también frena. Todos calculan la misma lista con lo que está a la vista (`src/ia/coalicion.js`), así que el tope se respeta sin azar ni acuerdos ocultos. Cada nivel lo modera (`rally` en `balance.js`):
+
+| Nivel | Reaccionan desde | Se suman, por encima del tope normal | Guerras que pueden tener ya | Se quedan en casa si confían |
+|---|---|---|---|---|
+| Principiante | la meta alcanzada | 1 | ninguna | 40 o más |
+| Normal | el 95 % de la meta | 2 | 1 | 50 o más |
+| Experto | el 90 % | 3 | 1 | 60 o más |
+| Extremo | el 85 % | todos | 2 | 70 o más |
+
+La personalidad mueve esa línea de confianza algunos puntos. Declarar la guerra a quien ya está en la meta no cuesta reputación. Desde el 85 % de tu meta, Gabinete dice quién podría venir a por ti, y la alerta de hegemonía lo repite con la confianza de cada uno.
+
 ### Inteligencia y espionaje
 
 Cuatro operaciones: informe secreto (caja, investigación, objetivo secreto y planes para el turno), sembrar discordia, sabotaje y robo. **No hay azar**: se compara tu servicio con la vigilancia del otro, y antes de dar la orden se sabe si saldrá sin huellas, si saldrá pero se sabrá, o si fallará. Cada operación pone en guardia a la víctima durante dos turnos.
@@ -227,12 +238,12 @@ La dificultad cambia **cómo razona**, no cuánto recibe: umbral de riesgo, ofen
 
 | Nivel | margin | calm | foes | Pasivo | Corriente | Aconsejado | Experto |
 |---|---|---|---|---|---|---|---|
-| Principiante | 35 | 8 | 1 | 88 % | 80 % | 84 % | 84 % |
-| Normal | 20 | 4 | 2 | 28 % | 28 % | 48 % | 36 % |
-| Experto | 15 | 3 | 3 | 0 % | 4 % | 0 % | 16 % |
-| Extremo | 0 | 0 | sin tope | 0 % | 4 % | 0 % | 0 % |
+| Principiante | 40 | 8 | 1 | 68 % | 88 % | 80 % | 84 % |
+| Normal | 28 | 4 | 2 | 20 % | 40 % | 28 % | 44 % |
+| Experto | 20 | 3 | 3 | 4 % | 0 % | 0 % | 8 % |
+| Extremo | 0 | 0 | sin tope | 0 % | 0 % | 0 % | 0 % |
 
-Porcentaje de victorias en 25 partidas, una por país (`npm run dificultad`). `margin` son los puntos de más que necesitan los rivales, `calm` los turnos iniciales sin declaraciones de guerra contra la persona y `foes` las guerras abiertas a partir de las que nadie le declara otra. *Pasivo* invierte y firma tratados sin atacar, *corriente* además negocia, se defiende cuando le avisan y ataca con un 80 % de éxito o más, *aconsejado* se defiende y negocia igual pero gobierna aplicando todo lo que sugiere el gabinete, y *experto* es la IA del nivel Extremo en el lugar de la persona. Con 25 partidas, cada cifra puede variar unos 8 puntos.
+Porcentaje de victorias en 25 partidas, una por país (`npm run dificultad`). `margin` son los puntos de más que necesitan los rivales, `calm` los turnos iniciales sin declaraciones de guerra contra la persona y `foes` las guerras abiertas a partir de las que nadie le declara otra. *Pasivo* invierte y firma tratados sin atacar, *corriente* además negocia, se defiende cuando le avisan y ataca con un 80 % de éxito o más, *aconsejado* se defiende y negocia igual pero gobierna aplicando todo lo que sugiere el gabinete, y *experto* es la IA del nivel Extremo en el lugar de la persona. Con 25 partidas, cada cifra puede variar unos 8 puntos. Al llegar la coalición contra quien está por ganar, los márgenes subieron (de 35, 20 y 15 puntos) para que ganar costara más nervios pero no más partidas; quien no se prepara es quien más lo nota.
 
 El **asesor** (`src/ia/asesor.js`) propone en Principiante y Normal qué construir, investigar, firmar, reclutar o atacar. Cada consejo se aplica de un toque y se puede cancelar. Nunca empieza una guerra por su cuenta.
 
@@ -270,7 +281,15 @@ Rehecha por completo en la versión 0.3. Antes había cinco pestañas con todo m
 
 Gana quien alcance la meta de 70 PH **y la sostenga dos turnos más** (cada país lleva su propia cuenta y los demás pueden impedirlo), o quien domine el 40 % de la riqueza del mapa. **No hay límite de turnos.** Desde el turno 31 la meta baja un punto por turno para que ninguna partida se eternice.
 
-**Alerta de hegemonía.** Cuando un país llega a la meta, el reloj se detiene y aparece quién es, cuánto le sobra, de dónde sale cada punto y cómo quitárselo. Mientras se sostenga queda una franja con la cuenta atrás, y al empezar el último turno se avisa otra vez. Si quien llega es el jugador, le dice qué debe proteger.
+**Alerta de hegemonía.** Cuando un país llega a la meta, el reloj se detiene y aparece quién es, cuánto le sobra, de dónde sale cada punto y cómo quitárselo. Mientras se sostenga queda una franja con la cuenta atrás, y al empezar el último turno se avisa otra vez. Si quien llega es el jugador, le dice qué debe proteger y quién puede atacarlo.
+
+**Seguir después de ganar.** Al ganar, la pantalla final ofrece «Seguir jugando». La victoria queda guardada, así que se puede retomar otro día. Desde ahí:
+
+- No hay meta de puntos, ni victoria por dominio, ni alertas de hegemonía. La carrera pasa a contar provincias, de 138.
+- Acaba si te quedas solo en el continente, si pierdes tu país o cuando eliges «Terminar la partida» en el menú, y aun entonces se puede retomar.
+- El recelo se dirige al país más grande: empieza con el 12 % de la riqueza del mapa y es máximo con el 40 %.
+- **Rendición**: un país que pasa dos turnos sin su capital y sin la mitad de sus provincias de origen entrega todo a quien la tenga. Lo que ocupaba a un tercero vuelve a su dueño. Sin esta regla, un jugador de prueba no terminó de conquistar el continente en 270 turnos por perseguir restos de países; con ella lo consiguió. Es la única regla de esta fase que no se aplica a la persona, que resiste hasta su última provincia.
+- El registro antiguo se poda y conserva las batallas y lo más importante, para que una partida de cientos de turnos siga cabiendo en el navegador.
 
 ## Riesgos de balance que se vigilan
 
@@ -279,7 +298,7 @@ Gana quien alcance la meta de 70 PH **y la sostenga dos turnos más** (cada paí
 | Bola de nieve del conquistador | coste de ocupación, guarniciones, sobreextensión, coaliciones contra el líder |
 | Grandes contra pequeños | valores comprimidos (4 a 1, no 60 a 1), costes a escala, objetivos relativos |
 | Encerrarse y no jugar | sin expansión ni diplomacia no se llega a la meta |
-| Líder que se escapa | recelo de quienes no son sus aliados, espionaje, bloqueos y alerta general |
+| Líder que se escapa | recelo de quienes no son sus aliados, espionaje, bloqueos, alerta general y ataque de quienes no confían en él cuando está por ganar |
 | Partida que no acaba | la meta baja desde el turno 31 |
 | Pedir ayuda sin parar | cada ayuda es una deuda; tres turnos de espera entre peticiones |
 | Bloques imbatibles | máximo de alianzas y obligación de acudir |
@@ -288,14 +307,14 @@ Gana quien alcance la meta de 70 PH **y la sostenga dos turnos más** (cada paí
 
 ### Lo que miden las simulaciones con 25 países
 
-36 partidas solo con IA (los nueve repartos de personalidades en las cuatro dificultades):
+32 partidas solo con IA (ocho repartos de personalidades en las cuatro dificultades):
 
-- **Duración**: 19,6 turnos de media, entre 13 y 39: menos de media hora si se agota siempre el reloj de 90 s. Todas acabaron por hegemonía.
-- **Liderato**: el primer puesto cambia de manos 10 veces por partida y quien lo ocupa recibe 2,6 declaraciones de guerra. Hay 3,5 alertas de hegemonía y casi la mitad se frena. El ganador termina con 80 puntos y el segundo, con 70.
-- **Alianzas**: 37 favores y 7 promesas de entrar en guerra por partida; 3 negativas a devolver un favor. De 29 guerras, 11 se declaran por un aliado.
-- **Países**: ganan alguna vez 16 de 25; el máximo es Argentina, con el 19 %. Los más débiles son Nicaragua y El Salvador (puesto medio 20 y 18 de 25). Brasil tiene el mayor ejército, pero crecer contra su propio punto de partida le cuesta más que a nadie.
-- **Personalidades**: entre 0,4 (expansionista) y 2,5 (tecnológica) veces las victorias esperables. Con 36 partidas, la cifra oscila bastante de una tanda a otra, pero la tecnológica es hoy la más fuerte y la primera candidata a retocar.
-- **Objetivos secretos**: se cumplen entre el 13 % y el 61 % de las veces. Los más fáciles son mantener tres alianzas y el colchón de dinero; el más difícil, cerrar 14 negocios.
+- **Duración**: 20,8 turnos de media, entre 13 y 40: menos de media hora si se agota siempre el reloj de 90 s. Todas acabaron por hegemonía.
+- **Liderato**: el primer puesto cambia de manos 12 veces por partida y quien lo ocupa recibe 5,3 declaraciones de guerra, el doble que antes de la coalición. Hay 4,4 alertas de hegemonía y más de la mitad se frena. El ganador termina con 82 puntos y el segundo, con 69.
+- **Alianzas**: 45 favores y 8 promesas de entrar en guerra por partida; 4 negativas a devolver un favor. De 37 guerras, 13 se declaran por un aliado.
+- **Países**: ganan alguna vez 12 de 25; el máximo es Argentina, con el 22 %. Los más débiles son El Salvador y Nicaragua (puesto medio 19 de 25). Brasil tiene el mayor ejército, pero crecer contra su propio punto de partida le cuesta más que a nadie.
+- **Personalidades**: entre 0,2 (oportunista) y 2,0 (tecnológica) veces las victorias esperables. Con 32 partidas, la cifra oscila bastante de una tanda a otra, pero la tecnológica es hoy la más fuerte y la primera candidata a retocar.
+- **Objetivos secretos**: se cumplen entre el 17 % y el 60 % de las veces. Los más fáciles son el colchón de dinero y mantener tres alianzas.
 - **Dificultad**: la tabla de victorias por nivel está en la sección 8.
 
 Una corrección de la Fase 1: las primeras simulaciones decían que Venezuela era la más débil, y era un error de medida. En las partidas sin jugador, el último país de la lista se quedaba siempre «neutral», y era ella.

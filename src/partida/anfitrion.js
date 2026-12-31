@@ -1,6 +1,7 @@
 /* Anfitrión de la partida: reúne órdenes, llama a la IA y resuelve. En multijugador esta clase vive en el servidor:
    los clientes solo envían órdenes y mandos, y reciben el estado. */
 import * as M from '../motor/index.js';
+import { DIFFICULTIES } from '../datos/balance.js';
 import { decide } from '../ia/estratega.js';
 import { initiatives, evaluate } from '../ia/diplomatico.js';
 
@@ -78,11 +79,15 @@ export class Host {
     this.openTurn();
     return r;
   }
+  /* Quien gana puede seguir jugando sin meta, cerrar la partida cuando quiera y volver a retomarla */
+  goOn(c) { if (!M.canGoOn(this.state, c)) return false; this.state = M.goOn(this.state); this.openTurn(); return true; }
+  retire(c) { if (!M.canRetire(this.state)) return false; this.state = M.retire(this.state, c); this.orders = {}; return true; }
   save() { return JSON.stringify({ state: this.state, orders: this.orders }); }
   static load(text) {
     const d = JSON.parse(text);
     if (d.state?.v === 4) { d.state.v = M.VERSION; for (const p in d.state.provinces) d.state.provinces[p].works ??= []; }      // partidas de antes de las obras
     if (d.state?.v !== M.VERSION) return null;
+    d.state.config.rally ??= DIFFICULTIES[d.state.config.difficulty]?.rally ?? null;      // partidas de antes de las coaliciones
     const h = new Host(d.state); h.orders = d.orders; h.prune();
     return h;
   }

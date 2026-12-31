@@ -1,6 +1,6 @@
 # HEGEMONÍA
 
-Estrategia geopolítica por turnos simultáneos sobre el mapa de América Latina: 25 países, 138 provincias y ningún dado. Fases 1 y 2 completas contra la IA. No hay límite de turnos: la partida acaba cuando alguien gana.
+Estrategia geopolítica por turnos simultáneos sobre el mapa de América Latina: 25 países, 138 provincias y ningún dado. Fases 1 y 2 completas contra la IA. No hay límite de turnos: la partida acaba cuando alguien gana y, si eres tú, puedes seguir hasta conquistar el continente.
 
 **Para jugar**, descarga [`jugar.html`](jugar.html) y ábrelo con doble clic. Es un solo archivo, sin instalación ni conexión, y funciona en ordenador y móvil.
 
@@ -18,17 +18,19 @@ Estrategia geopolítica por turnos simultáneos sobre el mapa de América Latina
 10. Antes de atacar verás también si podrás **conservar** lo que tomes. Una provincia recién ocupada es frágil: cuando algo tuyo corre peligro, el mapa, Gabinete y el botón junto a «Terminar turno» te lo dicen. Tócalo y elige: traer refuerzos, pedir tropas a un aliado, cubrirte con aviación o flota, movilizar reservistas, resistir a toda costa, replegarte o negociar. Cada opción muestra en cuánto deja la provincia, y todo llega antes del combate.
 11. Lo conquistado queda **ocupado**: rinde poco y exige guarnición. Tras dos turnos sin combates puedes **anexionarlo**.
 12. Gana quien llegue a 70 puntos de hegemonía y los sostenga dos turnos, o quien controle el 40 % de la riqueza del mapa. Tu **objetivo secreto** vale 15 puntos. A partir del turno 31 la meta baja un punto por turno, así que siempre gana alguien. Cuando alguien llega a la meta, una alerta detiene el reloj y explica cómo frenarlo.
+13. **Nadie se resigna a perder.** Cuando un país está a punto de ganar, tú incluido, los vecinos que desconfían de él lo atacan. Los aliados y quienes confían en él se quedan en casa. Gabinete te avisa de quién puede venir antes de que llegues a la meta.
+14. **Si ganas, puedes seguir jugando** sin meta de puntos: hasta conquistar los 25 países o hasta que cierres la partida desde el menú. En esa fase, un país que pasa dos turnos sin su capital y sin la mitad de sus provincias de origen se rinde y entrega todo a quien la tenga.
 
 ### Dificultad
 
 La IA nunca recibe dinero, tropas ni información de más. Cambia lo bien que piensa y, en todos los niveles menos Extremo, tienes tres ventajas a la vista: tus rivales necesitan más puntos que tú para ganar, durante los primeros turnos no te declaran la guerra y hay un tope de enemigos a la vez.
 
-| Nivel | Para ganar, tus rivales necesitan | Calma inicial | ¿Se te suman enemigos? | Consejos | Victorias medidas |
-|---|---|---|---|---|---|
-| Principiante | 35 puntos más | 8 turnos | no, si ya tienes una guerra | sí | 80–88 % |
-| Normal | 20 puntos más | 4 turnos | no, si ya tienes dos guerras | sí | 28–48 % |
-| Experto | 15 puntos más | 3 turnos | no, si ya tienes tres guerras | no | 0–16 % |
-| Extremo | los mismos | ninguno | sí | no | 0–4 % |
+| Nivel | Para ganar, tus rivales necesitan | Calma inicial | ¿Se te suman enemigos? | Cuando estás por ganar | Consejos | Victorias medidas |
+|---|---|---|---|---|---|---|
+| Principiante | 40 puntos más | 8 turnos | no, si ya tienes una guerra | al llegar a la meta, puede sumarse uno más | sí | 68–88 % |
+| Normal | 28 puntos más | 4 turnos | no, si ya tienes dos guerras | desde el 95 % de la meta, hasta dos más | sí | 20–44 % |
+| Experto | 20 puntos más | 3 turnos | no, si ya tienes tres guerras | desde el 90 %, hasta tres más | no | 0–8 % |
+| Extremo | los mismos | ninguno | sí | desde el 85 %, todos los que no confíen en ti | no | 0 % |
 
 La última columna sale de simular 100 partidas por nivel: una con cada país y cuatro formas de jugar, desde quien solo invierte hasta quien juega como la mejor IA (`npm run dificultad`).
 
@@ -43,7 +45,7 @@ Atajos: `1`–`6` ministerios, `7` clasificación, `T` terminar turno, `espacio`
 | `npm install` | Instala las herramientas de construcción (el juego no usa dependencias) |
 | `npm run construir` | Genera `jugar.html` a partir de `index.html` y `src/` |
 | `npm test` | Pruebas del motor, de partidas completas y de todos los paneles dibujados sin navegador |
-| `npm run navegador` | Los 8 pasos del control territorial, las obras y las banderas, la defensa de provincias, la alerta de hegemonía, los aliados, los espías y la aviación, y partidas enteras en un navegador real (necesita Playwright) |
+| `npm run navegador` | Los 8 pasos del control territorial, las obras y las banderas, la defensa de provincias, la alerta de hegemonía, seguir jugando después de ganar, los aliados, los espías y la aviación, y partidas enteras en un navegador real (necesita Playwright) |
 | `npm run simular` | Equilibrio entre países y personalidades |
 | `npm run dificultad` | Mide cuánto ganan en cada nivel un jugador pasivo, uno corriente, uno que sigue los consejos y uno experto |
 | `npm run calibrar` | Comprueba que los porcentajes anunciados, al atacar y al defender, se cumplen |

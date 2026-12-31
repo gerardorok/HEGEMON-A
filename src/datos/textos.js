@@ -92,7 +92,7 @@ export const STATUS = {
   anexionado: { name: 'Territorio anexionado', does: 'Incorporado formalmente. Rinde el 80 %, sin coste de ocupación.' },
   disputado: { name: 'Territorio disputado', does: 'Hubo combate reciente: rinde la mitad.' }
 };
-export const HOW = { ocupada: 'Ocupada por', recuperada: 'Recuperada por', liberada: 'Liberada por', anexionada: 'Anexionada por', cedida: 'Cedida en la paz a', devuelta: 'Devuelta en la paz por', sublevada: 'Se sublevó y volvió a' };
+export const HOW = { ocupada: 'Ocupada por', recuperada: 'Recuperada por', liberada: 'Liberada por', anexionada: 'Anexionada por', cedida: 'Cedida en la paz a', devuelta: 'Devuelta en la paz por', sublevada: 'Se sublevó y volvió a', rendida: 'Rendida ante' };
 export const OBJECTIVE = {
   crecimiento: { name: 'Milagro económico', does: 'Multiplica tus ingresos iniciales', fmt: v => '×' + v.toFixed(2).replace('.', ',') },
   vanguardia: { name: 'Vanguardia tecnológica', does: 'Tu nivel de tecnología y tus avances frente a la media continental', fmt: v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1).replace('.', ',') },
@@ -113,7 +113,7 @@ export const STOP = {
 };
 export const ENDING = {
   hegemonia: 'Alcanzó la meta de hegemonía y la sostuvo.', dominacion: 'Controla el 40 % de la riqueza del continente.',
-  ultimo: 'No queda nadie más en pie.', derrota: 'Tu país se quedó sin territorio.'
+  ultimo: 'No queda nadie más en pie.', derrota: 'Tu país se quedó sin territorio.', retiro: 'Ganó, siguió jugando y terminó cuando quiso, que es otra forma de mandar.'
 };
 
 /* Condiciones de paz desde el punto de vista de quien lee */
@@ -127,7 +127,7 @@ export function headline(e, me) {
   const [a, b, c] = e.who ?? [];
   switch (e.kind) {
     case 'inicio': return { title: a ? `${N(a)} estrena gobierno` : 'América Latina estrena gobiernos', body: 'El gabinete promete soberanía, prosperidad y puntualidad. Se aceptan dos de tres.' };
-    case 'guerra': return { title: `${N(a)} declara la guerra a ${N(b)}`, body: e.helping ? 'Acude en auxilio de su aliado.' : e.surprise ? pick(e, ['Ataque sorpresa: el embajador se enteró por la radio.', 'Atacó primero y mandó la carta después.', 'Las tropas cruzaron antes que el comunicado.']) : pick(e, ['Las cancillerías ensayan caras de sorpresa.', 'Se suspenden los asados binacionales.', 'Los mapas escolares piden paciencia.']) };
+    case 'guerra': return { title: `${N(a)} declara la guerra a ${N(b)}`, body: e.helping ? 'Acude en auxilio de su aliado.' : e.stop ? pick(e, ['Estaba por ganar la partida y alguien tenía que hacer algo.', 'Motivo oficial: principios. Motivo real: la tabla de posiciones.', 'No piensa aplaudir la victoria ajena desde la tribuna.']) : e.surprise ? pick(e, ['Ataque sorpresa: el embajador se enteró por la radio.', 'Atacó primero y mandó la carta después.', 'Las tropas cruzaron antes que el comunicado.']) : pick(e, ['Las cancillerías ensayan caras de sorpresa.', 'Se suspenden los asados binacionales.', 'Los mapas escolares piden paciencia.']) };
     case 'traicion': return { title: `Traición: ${N(a)} ataca a su socio ${N(b)}`, body: pick(e, [`La ${TREATY[e.treaty] ?? 'alianza'} duró lo que un discurso.`, 'La foto del abrazo ya se vende como antigüedad.', 'El continente toma nota, y con tinta.']) };
     case 'batalla': {
       const where = P(e.prov), lossA = e.sent - e.attackersLeft, lossD = e.held - e.defendersLeft, nums = `Bajas: ${N(e.attacker)} ${lossA}, ${N(e.defender)} ${lossD}.`;
@@ -143,6 +143,7 @@ export function headline(e, me) {
     case 'anexion': return { title: `${N(a)} anexiona ${P(e.prov)}`, body: `${N(b)} no lo reconoce, pero ya imprimieron los mapas.` };
     case 'sublevacion': return { title: `${P(e.prov)} se subleva`, body: `Expulsa a ${N(b)} y vuelve a ${N(a)}. Faltaba guarnición y sobraban cacerolas.` };
     case 'resistencia': return { title: `Resistencia en ${P(e.prov)}`, body: `Hacen falta ${e.need} divisiones o se sublevará el próximo turno.` };
+    case 'rendicion': return { title: `${N(a)} se rinde ante ${N(b)}`, body: `${e.n ? `Entrega ${e.n === 1 ? 'la provincia que le quedaba' : `las ${e.n} provincias que le quedaban`}. ` : ''}La bandera la recogió el mismo que la izaba.` };
     case 'colapso': return { title: `${N(a)} colapsa`, body: 'Se queda sin territorio. El gobierno en el exilio busca un local con wifi.' };
     case 'renacer': return { title: `${N(a)} renace`, body: 'Vuelve al mapa con una provincia y muchísima memoria.' };
     case 'habilidad': { const p = NATIONS[a].power; return { title: b ? `${N(a)}: ${p.name}, y va por ${N(b)}` : `${N(a)}: ${p.name}`, body: `${p.joke}${a === me && e.money ? ` Entran ${String(e.money).replace('.', ',')} de dinero.` : ''}` }; }
@@ -175,6 +176,7 @@ export function headline(e, me) {
     case 'inversion': return { title: `${AREA[e.area].name} sube al nivel ${e.level}`, body: AREA[e.area].joke };
     case 'aspirante': return { title: a === me ? `Llegaste a la meta con ${e.ph} puntos` : `${N(a)} llega a la meta con ${e.ph} puntos`, body: a === me ? `Si los mantienes ${B.hold} turnos, ganas la partida. El continente acaba de aprenderse tu nombre.` : `Si los mantiene ${B.hold} turnos, gana la partida. Las embajadas no duermen.` };
     case 'aspirante_cae': return { title: a === me ? 'Bajaste de la meta' : `${N(a)} baja de la meta`, body: a === me ? 'La cuenta vuelve a empezar cuando la alcances otra vez.' : 'Su cuenta atrás se detiene. El continente respira y vuelve a conspirar.' };
+    case 'sigue': return { title: `${N(a)} ganó y no piensa irse`, body: 'Ya no hay meta de puntos. El resto del continente cancela el brindis y revisa sus fronteras.' };
     case 'final': return { title: `${N(a)} gana la partida`, body: ENDING[e.how] };
     default: return { title: e.kind, body: '' };
   }

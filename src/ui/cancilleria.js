@@ -39,7 +39,7 @@ export function foreignView(u) {
 export const countryOf = u => u.country ?? (u.sel ? M.controller(u.s, u.sel) : u.me);
 export function countryTitle(u) {
   const { s } = u, c = countryOf(u), alive = s.countries[c].alive, pos = M.ranking(s).findIndex(x => x.c === c) + 1;
-  return { title: N(c), flag: c, sub: alive ? NATIONS[c].spec : 'Sin territorio. Su gobierno sigue en el exilio', tags: alive ? [`${pos}.º con ${M.scoreOf(s, c).total} puntos`] : [] };
+  return { title: N(c), flag: c, sub: alive ? NATIONS[c].spec : 'Sin territorio. Su gobierno sigue en el exilio', tags: alive ? [`${pos}.º con ${s.endless ? `${M.controlled(s, c).length} provincias` : `${M.scoreOf(s, c).total} puntos`}`] : [] };
 }
 export function countryView(u) {
   const { s, me } = u, c = countryOf(u); if (!s.countries[c].alive) return exile(u, c);

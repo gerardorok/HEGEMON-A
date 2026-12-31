@@ -2,6 +2,7 @@
 import { B, PERSONALITIES, DIFFICULTIES } from '../datos/balance.js';
 import { PROVINCES } from '../datos/provincias.js';
 import * as M from '../motor/index.js';
+import { resents } from './coalicion.js';
 
 export function analyze(s, me) {
   const st = s.countries[me], P = PERSONALITIES[st.ai.personality], D = DIFFICULTIES[st.ai.difficulty];
@@ -9,10 +10,13 @@ export function analyze(s, me) {
   const arms = c => M.ARMS.reduce((a, k) => a + s.countries[c][k] * B.arms[k].power * M.armQuality(s, c, k), 0);
   const power = c => (memo[c] ??= M.armyOf(s, c) * M.quality(s, c) + arms(c) * 0.6);
   const foes = M.enemies(s, me), friends = M.allies(s, me);
-  const scores = M.allScores(s), order = Object.keys(scores).sort((a, b) => scores[b] - scores[a] || (a < b ? -1 : 1));
-  const leader = order[0], leaderDanger = scores[leader] / M.goalOf(s, leader);
+  const scores = M.allScores(s), share = c => M.lead(s, c, scores[c]), order = Object.keys(scores).sort((a, b) => share(b) - share(a) || (a < b ? -1 : 1));      // va primero quien está más cerca de su meta
+  const leader = order[0], leaderDanger = share(leader);
   /* Quien va primero inquieta a todos menos a sus aliados: 0 = tranquilidad, 1 = está a punto de ganar */
-  const heat = leader === me || M.allied(s, me, leader) ? 0 : Math.max(0, Math.min(1, (scores[leader] - B.pressure.from) / Math.max(1, M.goalOf(s, leader) - B.pressure.from))) * D.contain;
+  const heat = leader === me || M.allied(s, me, leader) ? 0 : M.worry(s, leader, scores[leader]) * D.contain;
+
+  /* A quién quiere impedir que gane, cueste lo que cueste */
+  const rush = new Set(M.aliveIds(s).filter(x => resents(s, me, x)));
 
   const hostility = c => {
     if (c === me || M.allied(s, me, c)) return 0;
@@ -57,7 +61,7 @@ export function analyze(s, me) {
   /* Riqueza ociosa: turnos de ingresos guardados. Potencial: tropas que se podrían levantar en dos turnos */
   const wealth = st.money / Math.max(8, eco.gross);
   const potential = Math.min(M.capacity(s, me) * 2, st.money / (B.recruit.money + 1), st.res) * q;
-  return { wealth, potential, s, me, st, P, D, provs, power, foes, friends, scores, order, leader, leaderDanger, heat, arms, hostility, contact, threat, need, eco, left: Math.max(9, Math.min(19, 24 - s.turn)) };   // sin límite de turnos, siempre se planea a medio plazo
+  return { wealth, potential, s, me, st, P, D, provs, power, foes, friends, rush, scores, order, leader, leaderDanger, heat, arms, hostility, contact, threat, need, eco, left: Math.max(9, Math.min(19, 24 - s.turn)) };   // sin límite de turnos, siempre se planea a medio plazo
 }
 
 /* Fuerza que opondría un país si se le atacara: la suya, su milicia fronteriza y parte de sus aliados */

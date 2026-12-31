@@ -8,7 +8,7 @@ import { DIFFICULTIES } from '../src/datos/balance.js';
 import { COUNTRY_IDS } from '../src/datos/paises.js';
 import { PROVINCE_LIST } from '../src/datos/provincias.js';
 import { session } from '../src/ui/sesion.js';
-import { cabinetTitle, cabinetView } from '../src/ui/gabinete.js';
+import { cabinetTitle, cabinetView, matters } from '../src/ui/gabinete.js';
 import { productionView } from '../src/ui/produccion.js';
 import { treasuryView } from '../src/ui/hacienda.js';
 import { growthView } from '../src/ui/desarrollo.js';
@@ -66,4 +66,20 @@ test('interfaz: Gabinete enseña cualquier cosa que pida o proponga otro país',
 test('interfaz: la pantalla de inicio presenta los 25 países y los cuatro niveles', () => {
   const s = M.newGame({ humans: ['COL'] }); for (const c of COUNTRY_IDS) { clean(pickCard(s, c), 'ficha ' + c); clean(flagGrid(c), 'banderas'); }
   for (const k in DIFFICULTIES) { clean(levels(k), k); clean(levelText(k), k); assert.ok(levelText(k).includes(DIFFICULTIES[k].margin || 'Sin ventajas'.toLowerCase()), k); }
+});
+test('interfaz: seguir jugando sin meta, cerrar la partida y conquistarlo todo', () => {
+  const me = 'COL', u = open({ humans: [me], difficulty: 'normal' }), h = u.host; h.finish(me); h.resolve();
+  h.state.over = { winner: me, how: 'hegemonia', turn: h.state.turn - 1 }; assert.match(ending(h.state, me), /¿Seguir\?/); assert.ok(h.goOn(me)); sync(u);
+  for (let i = 0; i < 4; i++) { everything(u, i); u.tab = 'hegemonia'; assert.match(hegemonyView(u), /de 138 provincias/); assert.doesNotMatch(race(u, 380) + hegemonyView(u), /de \d+ puntos/); h.finish(me); h.resolve(); sync(u); }
+  assert.ok(h.retire(me)); clean(ending(h.state, me), 'retiro'); assert.match(ending(h.state, me), /baja el telón/);
+  const w = M.clone(h.state); w.over = { winner: me, how: 'ultimo', turn: w.turn }; for (const c of COUNTRY_IDS) if (c !== me) w.countries[c].alive = false;
+  const t = ending(w, me); clean(t, 'conquista'); assert.match(t, /conquista el continente/); assert.doesNotMatch(t, /¿Seguir\?/);
+});
+test('interfaz: a quien le falta poco se le dice quién vendrá por él', () => {
+  const me = 'COL', u = open({ humans: [me], difficulty: 'extremo' }), s = u.host.state; s.turn = 12;
+  for (const x of COUNTRY_IDS) if (x !== me) M.rel(s, me, x).trust = 10; M.rel(s, me, 'ECU').trust = 95;
+  s.scores[11] = Object.fromEntries(COUNTRY_IDS.map(c => [c, c === me ? 64 : 20])); sync(u);
+  const m = matters(u).find(m => m.title === 'Estás cerca de ganar'); assert.ok(m, 'hay un asunto en el gabinete'); clean(m, 'asunto'); assert.match(m.body, /Venezuela|Brasil|Perú/); assert.doesNotMatch(m.body, /Ecuador/);
+  s.claims[me] = 11; sync(u); const a = claimAlert(u, me); clean(a, 'alerta propia'); assert.match(a, /Quién puede atacarte/); assert.match(a, /Confía en ti 10 de 100/); assert.ok(!matters(u).some(m => m.title === 'Estás cerca de ganar'));
+  delete s.claims[me]; s.claims.BRA = 11; sync(u); clean(claimAlert(u, 'BRA'), 'alerta ajena');
 });

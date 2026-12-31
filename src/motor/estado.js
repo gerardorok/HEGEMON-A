@@ -116,7 +116,7 @@ export const personalityFor = (c, variant) => {
 export function createGame(cfg = {}) {
   const config = { ...DEFAULT_CONFIG, ...cfg };
   const level = config.humans.length ? DIFFICULTIES[config.difficulty] : {};
-  config.margin ??= level.margin || 0; config.calm ??= level.calm || 0; config.foes ??= level.foes || 0;
+  config.margin ??= level.margin || 0; config.calm ??= level.calm || 0; config.foes ??= level.foes || 0; config.rally ??= level.rally || null;
   for (const h of config.humans) if (!COUNTRIES[h]) throw new Error('País desconocido: ' + h);
   const active = pickActive(config.humans, config.activeRivals), f = B.startFactor[config.start] ?? 1;
   const s = { v: VERSION, config, turn: 1, over: null, countries: {}, provinces: {}, relations: {}, proposals: [], calls: [], log: [], nextId: 1, scores: {}, claims: {}, market: { price: B.market.price, last: B.market.price } };

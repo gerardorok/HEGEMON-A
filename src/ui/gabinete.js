@@ -8,7 +8,7 @@ import * as M from '../motor/index.js';
 import { pending } from '../ia/asesor.js';
 import { btn, coins, costText, divs, enc, flag, icon, pc, sd, seg } from './piezas.js';
 import { holdText, joinArms, joinParts } from './provincia.js';
-import { claimText } from './hegemonia.js';
+import { claimText, nearMatter } from './hegemonia.js';
 
 /* ───────── Asuntos ─────────  del más al menos urgente. go = lo que hace el botón de «siguiente asunto» */
 export function matters(u) {
@@ -20,6 +20,7 @@ export function matters(u) {
       const best = M.defenseOptions(s, me, m.pid, orders).filter(o => !o.off && !['replegar', 'air', 'navy'].includes(o.k)).sort((a, b) => b.hold - a.hold)[0], name = { reforzar: o => `Traer ${divs(o.n)}`, movilizar: o => `Movilizar ${divs(o.n)}`, resistir: () => 'Resistir a toda costa' };
       add({ k: 'peligro', hot: true, flag: m.foe, title: `Puedes perder ${PROVINCES[m.pid].name}`, tag: holdText(m.hold), body: `${N(m.foe)} tiene ${divs(m.troops)} al lado y tú ${m.own}.`, acts: `${best && best.hold > m.hold + 0.02 ? btn('defend', name[best.k](best), { cls: 'main', data: { k: best.k, p: m.pid }, sub: best.hold >= 1 ? 'Quedaría a salvo' : `Subiría a ${holdText(best.hold)}` }) : ''}${btn('sel', 'Ver opciones', { data: { p: m.pid } })}`, go: { act: 'sel', p: m.pid } });
     }
+    const near = nearMatter(u); if (near) add({ k: 'meta', ...near, acts: btn('open', 'Mis puntos', { data: { view: 'hegemonia', k: 'puntos' } }) + (near.who ? btn('talk', `Hablar con ${N(near.who)}`, { cls: 'main', data: { c: near.who } }) : ''), go: { act: 'open', view: 'gabinete', k: 'asuntos' } });
     for (const p of s.proposals.filter(p => p.to === me)) { const h = headline({ kind: 'oferta', id: p.id, who: [p.from, me], treaty: p.kind, terms: p.terms }, me); const off = M.checkCommand(s, me, { t: 'responder', id: p.id, accept: true }); add({ k: 'oferta', p, off, flag: p.from, title: h.title, body: h.body, acts: btn('answer', 'Aceptar', { cls: 'main', data: { id: p.id, yes: 1 }, off }) + btn('answer', 'Rechazar', { data: { id: p.id } }) }); }
     for (const k of s.calls.filter(k => k.to === me && !orders.some(o => o.t === 'guerra' && o.target === k.against))) { const o = { t: 'guerra', target: k.against }; add({ k: 'llamada', flag: k.by, title: `${N(k.by)} pide que entres en su guerra`, body: `${k.pledged ? 'Se lo prometiste' : 'Es tu aliado'}: contra ${N(k.against)}, antes de que acabe el turno ${k.until}.`, acts: btn('order', `Guerra a ${N(k.against)}`, { cls: 'war', data: { o: enc(o) }, off: M.checkOrder(s, me, o, orders), confirm: '¿Entrar en guerra? Confirmar' }) + btn('talk', `Ver ${N(k.against)}`, { data: { c: k.against } }) }); }
     if (DIFFICULTIES[s.config.difficulty].advice) return out;
@@ -88,7 +89,7 @@ function ordersView(u) {
 }
 
 /* ───────── Titulares ───────── */
-const ALWAYS = new Set(['guerra', 'traicion', 'colapso', 'renacer', 'paz', 'anexion', 'aspirante', 'aspirante_cae', 'final', 'sublevacion', 'inicio', 'secreto', 'meta_baja']);
+const ALWAYS = new Set(['guerra', 'traicion', 'colapso', 'rendicion', 'renacer', 'sigue', 'paz', 'anexion', 'aspirante', 'aspirante_cae', 'final', 'sublevacion', 'inicio', 'secreto', 'meta_baja']);
 export function relevant(s, me, e) {
   if (e.to && !e.to.includes(me)) return false;
   if (e.who?.includes(me) || ALWAYS.has(e.kind)) return true;

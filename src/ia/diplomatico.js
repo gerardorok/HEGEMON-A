@@ -39,7 +39,7 @@ export function evaluate(s, me, offer, ctx = analyze(s, me)) {
     add('Carácter', P.sociable * 0.8 + (P.eco - 1) * 12);
     if (st.secret.id === 'feria' && !st.secret.done) add('Colecciona tratados', 10);
   }
-  if (x === ctx.leader && ctx.heat > 0.1) add('Va ganando la partida', -8 - 26 * ctx.heat);
+  if (ctx.rush.has(x)) add('Está por ganar la partida', -45); else if (x === ctx.leader && ctx.heat > 0.1) add(s.endless ? 'Ya manda en medio continente' : 'Va ganando la partida', -8 - 26 * ctx.heat);
   if (planned) add('Tiene otros planes', -45);
   if (!st.ai.active && offer.kind === 'alianza') add('Prefiere la neutralidad', -30);
   return { score: f.reduce((a, p) => a + p[1], 0), factors: f };
@@ -58,7 +58,8 @@ function evaluatePeace(ctx, x, terms) {
   add('Cansancio de guerra', Math.min(12, ctx.st.warTurns * 0.9));
   add('Inestabilidad', (100 - ctx.eco.stability) * 0.07);
   add('Otros frentes', (ctx.foes.length - 1) * 2.5);
-  if (x === ctx.leader && ctx.heat > 0.3) add('Hay que frenar al líder', -10 * ctx.heat);
+  if (ctx.rush.has(x)) add('No piensa dejar que gane', -45 * ctx.D.contain); else if (x === ctx.leader && ctx.heat > 0.3) add('Hay que frenar al líder', -10 * ctx.heat);
+  else if (ctx.rush.size) add('Hay otro a punto de ganar', 8);
   return { score: Math.round(f.reduce((a, p) => a + p[1], 0) * 10) / 10, factors: f };
 }
 
@@ -69,7 +70,7 @@ function evaluateFavor(ctx, x, offer) {
   add('Confianza', r.trust - { dinero: 56, recursos: 54, tropas: 66, guerra: 70 }[kind]);
   add('Le debe favores al que pide', 16 * M.owes(s, me, x)); add('Ya le hizo favores', -12 * M.owes(s, x, me));
   add('Carácter', kind === 'guerra' || kind === 'tropas' ? (P.loyalty - 1) * 16 : P.sociable * 0.7);
-  if (x === ctx.order[0] && ctx.leaderDanger > 0.7) add('Ya va ganando la partida', -16 * ctx.D.contain);
+  if (x === ctx.order[0] && ctx.leaderDanger > 0.7) add(s.endless ? 'Ya manda en medio continente' : 'Ya va ganando la partida', -16 * ctx.D.contain);
   if (kind === 'dinero') add(ctx.wealth > 1 ? 'Tiene dinero de sobra' : 'Anda corto de dinero', Math.max(-16, Math.min(12, (ctx.wealth - 0.8) * 14)));
   if (kind === 'recursos') add(st.res > 14 ? 'Le sobran recursos' : 'Anda corto de recursos', Math.max(-14, Math.min(12, (st.res - 10) * 1.2)));
   if (kind === 'tropas') {

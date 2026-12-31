@@ -1,8 +1,8 @@
 /* Objetivos y victoria. Todo se recalcula desde el estado: los puntos se ganan y se pierden. */
 import { B } from '../datos/balance.js';
 import { PROVINCES, KEYS } from '../datos/provincias.js';
-import { HOME, HOME_ECO, MAP_ECO, CAPITAL, controlled, controller, aliveIds, allies, rel, emit, once } from './estado.js';
-import { bond, economyReport, goalOf } from './economia.js';
+import { HOME, HOME_ECO, CAPITAL, controlled, controller, aliveIds, allies, rel, emit, once, clone } from './estado.js';
+import { bond, economyReport, goalOf, mapShare } from './economia.js';
 import { mightOf } from './militar.js';
 
 const O = B.objectives;
@@ -60,13 +60,12 @@ export function allScores(s) {
   const lead = leaders(s);
   return Object.fromEntries(aliveIds(s).map(c => [c, once(s, 'score' + c, () => score(s, c, lead)).total]));
 }
-/* Clasificación con desempates fijos: PH, ingresos, provincias, identificador */
+/* Clasificación con desempates fijos: PH, ingresos, provincias, identificador. En una partida sin meta mandan las provincias */
 export function ranking(s) {
   const sc = allScores(s);
   return aliveIds(s).map(c => ({ c, ph: sc[c], income: economyReport(s, c).gross, provs: controlled(s, c).length }))
-    .sort((a, b) => b.ph - a.ph || b.income - a.income || b.provs - a.provs || (a.c < b.c ? -1 : 1));
+    .sort((a, b) => (s.endless ? b.provs - a.provs : 0) || b.ph - a.ph || b.income - a.income || b.provs - a.provs || (a.c < b.c ? -1 : 1));
 }
-export const mapShare = (s, c) => controlled(s, c).reduce((a, p) => a + PROVINCES[p].eco, 0) / MAP_ECO;
 
 /* Países que ya están en la meta, con los turnos que les faltan para ganar (contando el que se está jugando) */
 export const claimants = s => Object.keys(s.claims).map(c => ({ c, left: B.hold - (s.turn - 1 - s.claims[c]) })).sort((a, b) => a.left - b.left || (a.c < b.c ? -1 : 1));
@@ -76,6 +75,8 @@ export function checkVictory(s) {
   s.scores[s.turn] = Object.fromEntries(table.map(r => [r.c, r.ph]));
   const end = (winner, how) => { s.over = { winner, how, turn: s.turn }; emit(s, 'final', 'critica', 3, { who: [winner], how }); };
   if (table.length === 1) return end(top.c, 'ultimo');
+  const humans = s.config.humans, gone = humans.length && humans.every(h => !s.countries[h].alive);
+  if (s.endless) return gone ? end(top.c, 'derrota') : undefined;
   const dom = aliveIds(s).find(c => mapShare(s, c) >= B.domination);
   if (dom) return end(dom, 'dominacion');
   /* Cada país que llega a la meta lleva su propia cuenta: que otro lo adelante no se la reinicia */
@@ -85,6 +86,15 @@ export function checkVictory(s) {
   for (const c of Object.keys(s.claims)) if (!above.some(r => r.c === c)) { delete s.claims[c]; emit(s, 'aspirante_cae', 'critica', 2, { who: [c] }); }
   for (const r of above) if (!(r.c in s.claims)) { s.claims[r.c] = s.turn; emit(s, 'aspirante', 'critica', 3, { who: [r.c], ph: r.ph }); }
   if (goal > goalOf({ ...s, turn: s.turn + 1 }) && s.turn === B.fall.from) emit(s, 'meta_baja', 'critica', 2, {});
-  const humans = s.config.humans;
-  if (humans.length && humans.every(h => !s.countries[h].alive)) return end(top.c, 'derrota');
+  if (gone) return end(top.c, 'derrota');
 }
+
+/* ───────── Seguir jugando después de ganar ─────────
+   Ya no hay meta de puntos ni dominio del mapa: acaba si un país se queda solo en el continente, si la persona desaparece o cuando ella quiera cerrarla */
+export const canGoOn = (s, c) => !!s.over && !['derrota', 'ultimo'].includes(s.over.how) && s.countries[c].alive && s.over.winner === c;
+export function goOn(state) {
+  const s = clone(state); s.endless ??= { since: s.over.turn, how: s.over.how };
+  s.turn = s.over.turn + 1; const c = s.over.winner; if (s.over.how !== 'retiro') emit(s, 'sigue', 'critica', 3, { who: [c] }); s.over = null; s.claims = {}; return s;
+}
+export const canRetire = s => !!s.endless && !s.over;
+export function retire(state, c) { const s = clone(state); s.over = { winner: c, how: 'retiro', turn: s.turn - 1 }; return s; }

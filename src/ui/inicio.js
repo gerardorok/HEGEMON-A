@@ -22,7 +22,10 @@ export function pickCard(s, c) {
 export function ending(s, me) {
   const o = s.over, won = o.winner === me, table = M.ranking(s), pos = table.findIndex(r => r.c === me) + 1, wars = s.log.filter(e => e.kind === 'batalla' && e.win && e.attacker === me).length, works = M.controlled(s, me).reduce((a, p) => a + s.provinces[p].works.length, 0);
   const podium = [table[1], table[0], table[2]].filter(Boolean);
-  return `<header>${flag(o.winner, 'giant')}<h1>${won ? `${N(me)} alcanza la hegemonía` : o.how === 'derrota' ? `${N(me)} sale del mapa` : `Gana ${N(o.winner)}`}</h1><p>${ENDING[o.how]} ${won ? 'Se decreta feriado continental.' : pos ? `Terminaste ${pos}.º, con ${table[pos - 1].ph} puntos.` : ''}</p></header>
-  <div class="podium">${podium.map(r => `<div class="p${table.indexOf(r) + 1}">${flag(r.c, 'xl')}<b>${N(r.c)}</b><i>${r.ph}</i></div>`).join('')}</div>
-  <div class="tally"><span><b>${o.turn}</b>turnos</span><span><b>${wars}</b>${wars === 1 ? 'conquista tuya' : 'conquistas tuyas'}</span><span><b>${works}</b>${works === 1 ? 'obra en pie' : 'obras en pie'}</span></div>`;
+  const provs = M.controlled(s, me).length, left = M.aliveIds(s).length - 1, all = won && o.how === 'ultimo';
+  const title = all ? `${N(me)} conquista el continente` : o.how === 'retiro' ? `${N(me)} baja el telón` : null;
+  return `<header>${flag(o.winner, 'giant')}<h1>${title ?? (won ? `${N(me)} alcanza la hegemonía` : o.how === 'derrota' ? `${N(me)} sale del mapa` : `Gana ${N(o.winner)}`)}</h1><p>${ENDING[o.how]} ${o.how === 'retiro' ? `${left === 1 ? 'Queda 1 país' : `Quedan ${left} países`} por conquistar.` : won ? all ? 'Las cumbres regionales ahora caben en una silla.' : 'Se decreta feriado continental.' : s.endless ? `Habías ganado en el turno ${s.endless.since}. Eso no te lo quita nadie.` : pos ? `Terminaste ${pos}.º, con ${table[pos - 1].ph} puntos.` : ''}</p></header>
+  <div class="podium">${podium.map(r => `<div class="p${table.indexOf(r) + 1}">${flag(r.c, 'xl')}<b>${N(r.c)}</b><i>${s.endless ? r.provs : r.ph}</i></div>`).join('')}</div>
+  <div class="tally"><span><b>${o.turn}</b>turnos</span><span><b>${wars}</b>${wars === 1 ? 'conquista tuya' : 'conquistas tuyas'}</span><span><b>${provs}</b>${provs === 1 ? 'provincia' : 'provincias'}</span><span><b>${works}</b>${works === 1 ? 'obra en pie' : 'obras en pie'}</span></div>
+  ${M.canGoOn(s, me) ? `<p class="onward"><b>¿Seguir?</b> Sin meta de puntos: hasta conquistar los ${COUNTRY_IDS.length} países o hasta que quieras.</p>` : ''}`;
 }

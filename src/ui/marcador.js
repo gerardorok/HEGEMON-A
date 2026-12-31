@@ -4,7 +4,7 @@ import { N } from '../datos/textos.js';
 import * as M from '../motor/index.js';
 import { flag, icon, nf, sg } from './piezas.js';
 import { advice, matters } from './gabinete.js';
-import { trend } from './hegemonia.js';
+import { reach, trend } from './hegemonia.js';
 
 export function topBar(u) {
   const { s, me } = u, b = M.budget(s, me, u.orders), r = M.economyReport(s, me), cap = M.capacity(s, me);
@@ -15,14 +15,14 @@ export function topBar(u) {
 
 /* Carrera hacia la meta: cada bandera, en el punto que le falta para ganar. Los de cabeza y tú; el resto, en la clasificación */
 export function race(u, width) {
-  const { s, me } = u, table = M.ranking(s).map((r, i) => ({ ...r, i, k: Math.min(1, r.ph / M.goalOf(s, r.c)) })), w = Math.max(200, width - 74), size = 34;
+  const { s, me } = u, table = M.ranking(s).map((r, i) => { const x = reach(s, r); return { ...r, i, ...x, k: Math.min(1, x.k) }; }), w = Math.max(200, width - 74), size = 34;
   const n = Math.max(3, Math.min(8, Math.floor(w / 74))), show = [...table].sort((a, b) => b.k - a.k || a.i - b.i).slice(0, n); if (!show.some(r => r.c === me)) { const mine = table.find(r => r.c === me); if (mine) show.push(mine); }
   /* Sin pisarse: se separan lo justo, sin cambiar el orden */
   const line = show.sort((a, b) => a.k - b.k || b.i - a.i).map(r => ({ ...r, x: r.k * w }));
   for (let i = 1; i < line.length; i++) line[i].x = Math.max(line[i].x, line[i - 1].x + size + 2);
   let edge = w; for (let i = line.length - 1; i >= 0; i--) { line[i].x = Math.min(line[i].x, edge); edge = line[i].x - size - 2; }
-  const mine = table.find(r => r.c === me), at = r => `${r.i + 1}.º ${N(r.c)}, ${r.ph} de ${M.goalOf(s, r.c)} puntos`, d = c => trend(s, c);
-  return `<button class="lane" data-act="open" data-view="hegemonia" data-k="tabla" aria-label="Clasificación. ${mine ? `Vas ${mine.i + 1}.º con ${mine.ph} puntos` : ''}"><i class="road"></i><i class="end">${icon('meta')}</i></button>${line.map(r => `<button class="run ${r.c === me ? 'me' : ''} ${r.k >= 1 ? 'top' : ''} ${M.atWar(s, me, r.c) ? 'war' : M.allied(s, me, r.c) ? 'ok' : ''}" style="left:${(r.x + 4).toFixed(1)}px" data-act="${r.c === me ? 'open' : 'country'}" ${r.c === me ? 'data-view="hegemonia" data-k="puntos"' : `data-c="${r.c}"`} aria-label="${at(r)}" title="${at(r)}">${flag(r.c)}<b class="${d(r.c) > 0 ? 'up' : d(r.c) < 0 ? 'down' : ''}">${r.ph}</b></button>`).join('')}`;
+  const mine = table.find(r => r.c === me), at = r => `${r.i + 1}.º ${N(r.c)}, ${r.n} de ${r.of} ${r.unit}`, d = c => trend(s, c);
+  return `<button class="lane" data-act="open" data-view="hegemonia" data-k="tabla" aria-label="Clasificación. ${mine ? `Vas ${mine.i + 1}.º con ${mine.n} ${mine.unit}` : ''}"><i class="road"></i><i class="end">${icon('meta')}</i></button>${line.map(r => `<button class="run ${r.c === me ? 'me' : ''} ${r.k >= 1 ? 'top' : ''} ${M.atWar(s, me, r.c) ? 'war' : M.allied(s, me, r.c) ? 'ok' : ''}" style="left:${(r.x + 4).toFixed(1)}px" data-act="${r.c === me ? 'open' : 'country'}" ${r.c === me ? 'data-view="hegemonia" data-k="puntos"' : `data-c="${r.c}"`} aria-label="${at(r)}" title="${at(r)}">${flag(r.c)}<b class="${d(r.c) > 0 ? 'up' : d(r.c) < 0 ? 'down' : ''}">${r.n}</b></button>`).join('')}`;
 }
 
 /* Calle de ministerios. El número avisa de lo que espera dentro */

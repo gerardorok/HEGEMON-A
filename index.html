@@ -22,7 +22,7 @@
 </main>
 
 <header id="barra"><div id="caja"></div><div id="carrera"></div><div id="tiempo"><button id="pausa" data-act="pause" aria-label="Pausar el reloj" data-i="reloj"><b>1:30</b></button><button data-act="menu" aria-label="Menú" data-i="menu"></button></div></header>
-<div id="menu" hidden><button data-act="quit">Salir al inicio</button><p>La partida se guarda sola en este navegador al dar órdenes y al terminar cada turno.</p></div>
+<div id="menu" hidden><button data-act="retire" id="cerrar" hidden>Terminar la partida</button><button data-act="quit">Salir al inicio</button><p>La partida se guarda sola en este navegador al dar órdenes y al terminar cada turno.</p></div>
 <button id="aviso-meta" data-act="alert" hidden></button>
 <div id="camara"><button id="capas" data-act="layer" aria-label="Alternar entre mapa político y mapa de relaciones" data-i="capas"></button><button data-act="zoomin" aria-label="Acercar" data-i="mas"></button><button data-act="zoomout" aria-label="Alejar" data-i="menos"></button><button data-act="home" aria-label="Centrar en mi país" data-i="casa"></button></div>
 <div id="leyenda" hidden><span><i style="background:#ffc629"></i>Tú</span><span><i style="background:#1f9d6b"></i>Aliado</span><span><i style="background:#8ed6b8"></i>Pacto</span><span><i style="background:#f3efe6"></i>Neutral</span><span><i style="background:#f2b09b"></i>Tensión</span><span><i style="background:#d9281e"></i>Guerra</span></div>
@@ -30,7 +30,7 @@
 <nav id="calle" class="calle" aria-label="Ministerios"></nav>
 <div id="pie"><button id="siguiente"></button><button id="terminar" data-act="end"><i id="gasto"></i><span>Terminar turno</span></button></div>
 
-<section id="final" hidden><div id="final-texto"></div><div class="lin"><button data-act="replay" aria-label="Repetir la historia de la partida" data-i="sigue"></button><input id="linea" type="range" min="0" max="20" value="0" aria-label="Turno de la partida"><b id="linea-n">Inicio</b></div><button class="b go" data-act="again"><span>Nueva partida</span></button></section>
+<section id="final" hidden><div id="final-texto"></div><div class="lin"><button data-act="replay" aria-label="Repetir la historia de la partida" data-i="sigue"></button><input id="linea" type="range" min="0" max="20" value="0" aria-label="Turno de la partida"><b id="linea-n">Inicio</b></div><div class="outs"><button class="b go" id="sigue" data-act="goon" hidden><span>Seguir jugando</span></button><button class="b" id="otra" data-act="again"><span>Nueva partida</span></button></div></section>
 <div id="alerta" role="alertdialog" aria-modal="true" aria-labelledby="alerta-t" hidden><div id="alerta-caja"></div></div>
 <div id="toast" role="status"></div>
 <script type="module" src="src/ui/app.js"></script>

@@ -2,7 +2,7 @@
 import { B } from '../datos/balance.js';
 import { PROVINCES } from '../datos/provincias.js';
 import {
-  HOME, HOME_CAP, controlled, controller, holdsCapital, legalStatus, isDisputed, others, rel, sizeOf, armyOf, clamp, round1, emit, CAPITAL, aliveIds, atWar, once
+  HOME, HOME_CAP, MAP_ECO, controlled, controller, holdsCapital, legalStatus, isDisputed, others, rel, sizeOf, armyOf, clamp, round1, emit, CAPITAL, aliveIds, atWar, once
 } from './estado.js';
 import { mod, factor } from './modificadores.js';
 import { nationWorks } from './obras.js';
@@ -119,10 +119,21 @@ export function pay(s, c, n) { const st = s.countries[c], k = Math.max(-st.money
 /* ───────── Presión sobre quien va primero ───────── 0 si no lidera o aún no inquieta; 1 si ya está en la meta.
    Usa la clasificación con la que empezó el turno: la que todos ven. */
 /* Meta de un país. En los niveles suaves los rivales de una persona necesitan más puntos que ella: config.margin */
-export const goalOf = (s, c = null) => (c && !s.countries[c].human ? s.config.margin || 0 : 0) + Math.max(Math.min(s.config.goal, B.fall.min), s.config.goal - Math.max(0, s.turn - B.fall.from) * B.fall.step);
+export const goalOf = (s, c = null) => (c && !s.countries[c].human ? s.config.margin || 0 : 0) + Math.max(Math.min(s.config.goal, B.fall.min), s.config.goal - (s.endless ? 0 : Math.max(0, s.turn - B.fall.from) * B.fall.step));
+/* Quién va primero: el que está más cerca de su meta. En una partida sin meta, el que tiene más continente */
+export const lead = (s, c, ph) => (s.endless ? mapShare(s, c) / B.domination : ph / goalOf(s, c));
+export const worry = (s, c, ph) => { const [v, from, to] = s.endless ? [mapShare(s, c), B.pressure.share, B.domination] : [ph, B.pressure.from, Math.max(B.pressure.from + 1, goalOf(s, c))]; return clamp((v - from) / (to - from), 0, 1); };
 export function front(s) {
   const t = s.scores[s.turn - 1]; if (!t) return null;
-  let best = null; for (const c of aliveIds(s)) if (t[c] !== undefined && (!best || t[c] > t[best])) best = c;
-  return best && { c: best, ph: t[best], heat: clamp((t[best] - B.pressure.from) / Math.max(1, goalOf(s, best) - B.pressure.from), 0, 1) };
+  /* Va primero quien está más cerca de su propia meta, que no siempre es quien tiene más puntos */
+  let best = null, top = -1; for (const c of aliveIds(s)) { const k = lead(s, c, t[c] ?? -1); if (k > top + 1e-9) { top = k; best = c; } }
+  return best && { c: best, ph: t[best], heat: worry(s, best, t[best]) };
 }
 export const pressure = (s, c) => { const f = front(s); return f?.c === c ? f.heat : 0; };
+/* Lo cerca que está un país de ganar, por puntos o por dominio del mapa: 1 = ya está en la meta y solo le falta sostenerla. Sin meta, nadie está cerca */
+export function closeness(s, c) {
+  if (s.endless || s.over || !s.countries[c].alive) return 0;
+  if (c in s.claims) return 1;
+  return Math.min(0.99, Math.max((s.scores[s.turn - 1]?.[c] ?? 0) / goalOf(s, c), mapShare(s, c) / B.domination));
+}
+export const mapShare = (s, c) => controlled(s, c).reduce((a, p) => a + PROVINCES[p].eco, 0) / MAP_ECO;

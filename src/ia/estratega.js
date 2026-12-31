@@ -5,6 +5,7 @@ import { COUNTRIES } from '../datos/paises.js';
 import * as M from '../motor/index.js';
 import { analyze, resistanceOf } from './analisis.js';
 import { answersCall } from './diplomatico.js';
+import { rallyOf, volunteers } from './coalicion.js';
 import { usePower, research, trade, works, spy, equip, armsFor, strategicStrikes } from './consejo.js';
 
 /* Devuelve { orders, memory }. No modifica el estado. */
@@ -16,7 +17,7 @@ export function decide(state, me) {
 
   for (const k of s.calls) if (k.to === me && answersCall(ctx, k)) give({ t: 'guerra', target: k.against });
   annexations(ctx);
-  if (ctx.st.ai.active) { warPlan(ctx); coldShoulder(ctx); }
+  if (ctx.st.ai.active) { rally(ctx); warPlan(ctx); coldShoulder(ctx); }
   usePower(ctx);
   offensives(ctx);
   redeploy(ctx);
@@ -27,7 +28,19 @@ export function decide(state, me) {
 }
 
 /* Nadie engorda a quien está por ganar: los que no son sus aliados le cortan el comercio */
-function coldShoulder({ s, me, leader, heat, give }) { if (heat > 0.75 && M.rel(s, me, leader).trade && !M.rel(s, me, leader).treaty) give({ t: 'romper', target: leader, kind: 'comercio' }); }
+function coldShoulder({ s, me, leader, heat, rush, give }) { for (const x of new Set([...(heat > 0.75 ? [leader] : []), ...rush])) if (M.rel(s, me, x).trade && !M.rel(s, me, x).treaty) give({ t: 'romper', target: x, kind: 'comercio' }); }
+
+/* Alguien está por ganar: se le declara la guerra si hay por dónde atacarlo o si, entre todos, pueden con él */
+function rally(ctx) {
+  const { s, me, rush, power, give, mem } = ctx;
+  for (const x of rush) {
+    const l = M.atWar(s, me, x) ? [] : volunteers(s, x); if (!l.includes(me)) continue;
+    const force = [...l, ...M.enemies(s, x)].reduce((a, c) => a + power(c), 0);
+    if ((bestAttacks(ctx, [x], true).length || force > power(x) * 0.8) && give({ t: 'guerra', target: x })) { mem.plan = null; return; }
+  }
+}
+/* Puntos que perdería x si le quitan esa provincia, a ojo */
+const bite = (s, x, pid) => (PROVINCES[pid].origin === x ? B.lost.province : 3) + (pid === M.CAPITAL[x] ? B.lost.capital : 0) + (KEYS[pid] && PROVINCES[pid].origin !== x ? 6 : 0);
 
 /* Convertir ocupaciones en territorio propio es prioritario */
 function annexations({ s, me, provs, give }) {
@@ -76,15 +89,16 @@ function warPlan(ctx) {
 /* Ataques viables contra una lista de países, ordenados por provecho */
 function bestAttacks(ctx, targets, hypothetical = false) {
   const { s, me, P, D, provs, free, need, threat } = ctx, out = [];
-  const min = D.ratio * P.risk, set = new Set(targets), seen = new Set();
+  const base = D.ratio * P.risk, dare = rallyOf(s, me).dare, set = new Set(targets), seen = new Set();
   for (const p of provs) for (const n of M.NEIGHBORS[p]) {
     const x = M.controller(s, n.id);
     if (!set.has(x) || seen.has(n.id)) continue;
     seen.add(n.id);
+    const now = ctx.rush.has(x), min = now ? Math.min(base, Math.max(1.02, base * dare)) : base;      // con la partida en juego se arriesga más
     let parts = M.NEIGHBORS[n.id].filter(k => M.controller(s, k.id) === me).map(k => {
       /* La guarnición necesaria baja si el propio ataque elimina la amenaza */
       const relief = threat[k.id] ? Math.min(1, s.provinces[n.id].troops * M.quality(s, x) / threat[k.id]) : 0;
-      const keep = s.provinces[k.id].occupier ? Math.max(M.garrisonNeed(k.id), need[k.id] * (1 - relief)) : need[k.id] * (1 - relief) * 0.8;
+      const keep = s.provinces[k.id].occupier ? Math.max(M.garrisonNeed(k.id), need[k.id] * (1 - relief)) : need[k.id] * (1 - relief) * (now ? 0.8 * dare : 0.8);
       return { from: k.id, n: Math.floor(free(k.id) - keep) };
     }).filter(k => k.n > 0);
     if (!parts.length) continue;
@@ -100,7 +114,7 @@ function bestAttacks(ctx, targets, hypothetical = false) {
       for (const k of parts) if (k.n > 1) { k.n--; if (test(parts) >= min * 1.18) cut = true; else k.n++; }
     }
     const info = PROVINCES[n.id];
-    let value = info.eco + info.res * 0.4 + (info.origin === me ? 5 : 0) + (n.id === M.CAPITAL[x] ? 5 : 0) + (KEYS[n.id] ? 5 * D.score : 0) + (s.provinces[n.id].occupier === x && info.origin !== x ? 1 : 0);
+    let value = info.eco + info.res * 0.4 + (info.origin === me ? 5 : 0) + (n.id === M.CAPITAL[x] ? 5 : 0) + (KEYS[n.id] ? 5 * D.score : 0) + (s.provinces[n.id].occupier === x && info.origin !== x ? 1 : 0) + (now ? bite(s, x, n.id) : 0);
     if (M.link(p, n.id).sea) value *= 0.7;
     const total = parts.reduce((a, k) => a + k.n, 0);
     out.push({ to: n.id, parts, arms, value: value * Math.min(1.6, test(parts)) / Math.pow(total + 2, 0.45) });

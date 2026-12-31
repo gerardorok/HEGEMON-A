@@ -102,7 +102,7 @@ select{min-height:46px;padding:0 10px;border:1.5px solid #bda9ba;border-radius:1
 .run.me .fl{box-shadow:0 0 0 2px #fff,0 0 0 4.5px var(--rosa)}.run.me b{color:var(--rosa);font-weight:800}.run.war .fl{box-shadow:0 0 0 2.5px var(--war)}.run.ok .fl{box-shadow:0 0 0 2.5px var(--ok)}
 .run b.up::after{content:"▲";font-size:9px;color:var(--ok);margin-left:1px}.run b.down::after{content:"▼";font-size:9px;color:var(--war);margin-left:1px}
 .run.top b{background:var(--rosa);color:#fff;border-radius:4px;padding:0 3px}
-#menu{position:fixed;right:8px;top:calc(52px + var(--st));background:var(--paper);border-radius:var(--r);padding:8px;width:250px;z-index:9;box-shadow:0 6px 24px rgba(43,26,51,.25)}#menu button{font-weight:700;min-height:44px;padding:0 10px;width:100%;border-radius:8px;background:var(--soft)}#menu p{font-size:14px;color:var(--mute);padding:8px 10px 4px}
+#menu{position:fixed;right:8px;top:calc(52px + var(--st));background:var(--paper);border-radius:var(--r);padding:8px;width:250px;z-index:9;box-shadow:0 6px 24px rgba(43,26,51,.25)}#menu button+button{margin-top:8px}#menu button{font-weight:700;min-height:44px;padding:0 10px;width:100%;border-radius:8px;background:var(--soft)}#menu p{font-size:14px;color:var(--mute);padding:8px 10px 4px}
 #aviso-meta{position:fixed;left:8px;right:8px;top:calc(98px + var(--st));display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;background:var(--rosa);color:#fff;border-radius:var(--r);padding:8px 12px;min-height:44px;z-index:3;line-height:1.2}
 #aviso-meta b{font-weight:750;flex:1}#aviso-meta small{font-size:13px}#aviso-meta span{font-weight:700;text-decoration:underline;text-underline-offset:3px;font-size:14px}#aviso-meta.mia{background:var(--ok)}#aviso-meta.ultima{background:var(--war)}
 
@@ -228,9 +228,11 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
 #toast{position:fixed;left:0;right:0;margin:auto;width:fit-content;top:calc(104px + var(--st));transform:translateY(-14px);background:var(--ink);color:#fff;border-radius:var(--r);padding:11px 16px;font-weight:600;max-width:min(430px,calc(100vw - 24px));opacity:0;pointer-events:none;transition:.2s;z-index:30}#toast.on{opacity:1;transform:none}#toast.bad{background:var(--war);color:#fff!important}
 .meta #toast{top:calc(160px + var(--st))}
 #final{position:fixed;left:0;right:0;bottom:0;max-height:62vh;overflow-y:auto;background:var(--paper);padding:18px 18px max(16px,var(--sb));display:flex;flex-direction:column;gap:14px;z-index:5}#final h1{font-size:42px;margin:12px 0 6px}
-@media (max-width:899px){#final{max-height:66vh;gap:12px}#final header{display:grid;grid-template-columns:auto 1fr;column-gap:14px;align-items:center}#final .giant{width:84px;height:56px}#final h1{font-size:34px;margin:0}#final header p{grid-column:1/-1;margin-top:10px}}#final header p{font-size:16px}
+@media (max-width:899px){#final{max-height:72vh;gap:12px;padding-bottom:0}.outs{position:sticky;bottom:0;background:var(--paper);padding:8px 0 max(14px,var(--sb))}#final .podium>div{padding-top:9px}#final .p1{padding-bottom:20px!important}#final .p2{padding-bottom:12px!important}#final header{display:grid;grid-template-columns:auto 1fr;column-gap:14px;align-items:center}#final .giant{width:84px;height:56px}#final h1{font-size:34px;margin:0}#final header p{grid-column:1/-1;margin-top:10px}}#final header p{font-size:16px}
 .podium{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;align-items:end;margin-top:14px}.podium>div{display:grid;justify-items:center;gap:4px;color:#fff;padding:12px 4px 8px;text-align:center;line-height:1.15;font-size:14px}.podium i{font:900 30px/1 var(--sign)}.p1{background:var(--rosa);padding-bottom:30px!important}.p2{background:#0a7d7a;padding-bottom:16px!important}.p3{background:#5a2a66}
 .tally{display:flex;gap:18px;margin-top:12px;font-size:14px;color:var(--mute)}.tally b{display:block;font:900 27px/1 var(--sign);color:var(--ink)}
+.onward{margin-top:12px;font-size:16px}.outs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px}
+.hunt{display:grid;gap:8px;margin:8px 0 14px}.hunt>div{display:flex;gap:10px;align-items:center;line-height:1.2}.hunt small{display:block;font-size:14px;color:var(--mute)}.hunt .war small{color:var(--war,#b3231a);font-weight:700}
 .lin{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center}.lin button{width:44px;height:44px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center}.lin input{accent-color:var(--rosa);height:32px;width:100%}.lin b{min-width:58px;font-variant-numeric:tabular-nums}
 
 /* ── pantallas de inicio según el ancho ── */
@@ -277,7 +279,7 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
 </main>
 
 <header id="barra"><div id="caja"></div><div id="carrera"></div><div id="tiempo"><button id="pausa" data-act="pause" aria-label="Pausar el reloj" data-i="reloj"><b>1:30</b></button><button data-act="menu" aria-label="Menú" data-i="menu"></button></div></header>
-<div id="menu" hidden><button data-act="quit">Salir al inicio</button><p>La partida se guarda sola en este navegador al dar órdenes y al terminar cada turno.</p></div>
+<div id="menu" hidden><button data-act="retire" id="cerrar" hidden>Terminar la partida</button><button data-act="quit">Salir al inicio</button><p>La partida se guarda sola en este navegador al dar órdenes y al terminar cada turno.</p></div>
 <button id="aviso-meta" data-act="alert" hidden></button>
 <div id="camara"><button id="capas" data-act="layer" aria-label="Alternar entre mapa político y mapa de relaciones" data-i="capas"></button><button data-act="zoomin" aria-label="Acercar" data-i="mas"></button><button data-act="zoomout" aria-label="Alejar" data-i="menos"></button><button data-act="home" aria-label="Centrar en mi país" data-i="casa"></button></div>
 <div id="leyenda" hidden><span><i style="background:#ffc629"></i>Tú</span><span><i style="background:#1f9d6b"></i>Aliado</span><span><i style="background:#8ed6b8"></i>Pacto</span><span><i style="background:#f3efe6"></i>Neutral</span><span><i style="background:#f2b09b"></i>Tensión</span><span><i style="background:#d9281e"></i>Guerra</span></div>
@@ -285,7 +287,7 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
 <nav id="calle" class="calle" aria-label="Ministerios"></nav>
 <div id="pie"><button id="siguiente"></button><button id="terminar" data-act="end"><i id="gasto"></i><span>Terminar turno</span></button></div>
 
-<section id="final" hidden><div id="final-texto"></div><div class="lin"><button data-act="replay" aria-label="Repetir la historia de la partida" data-i="sigue"></button><input id="linea" type="range" min="0" max="20" value="0" aria-label="Turno de la partida"><b id="linea-n">Inicio</b></div><button class="b go" data-act="again"><span>Nueva partida</span></button></section>
+<section id="final" hidden><div id="final-texto"></div><div class="lin"><button data-act="replay" aria-label="Repetir la historia de la partida" data-i="sigue"></button><input id="linea" type="range" min="0" max="20" value="0" aria-label="Turno de la partida"><b id="linea-n">Inicio</b></div><div class="outs"><button class="b go" id="sigue" data-act="goon" hidden><span>Seguir jugando</span></button><button class="b" id="otra" data-act="again"><span>Nueva partida</span></button></div></section>
 <div id="alerta" role="alertdialog" aria-modal="true" aria-labelledby="alerta-t" hidden><div id="alerta-caja"></div></div>
 <div id="toast" role="status"></div>
 <script>
@@ -436,7 +438,8 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
     callTurns: 2,
     drift: 2,
     /* Quien va primero carga con las sospechas de todos los que no son sus aliados */
-    pressure: { from: 30, trust: 20 },
+    pressure: { from: 30, trust: 20, share: 0.12 },
+    // share: sin meta, parte del continente desde la que un país empieza a inquietar
     aid: { amount: 10, trust: 9, max: 3 },
     // ayuda económica: dinero por envío (a escala), confianza ganada, envíos por turno
     penalties: {
@@ -477,6 +480,10 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
     // PH del objetivo secreto cumplido
     hold: 2,
     // turnos que hay que sostenerlos
+    surrender: { turns: 2, home: 0.5 },
+    // sin meta: turnos sin capital y parte de su tierra de origen por debajo de la que un país se rinde
+    archive: 4e3,
+    // titulares que se guardan enteros
     domination: 0.4,
     // parte del valor económico del mapa
     objectives: {
@@ -506,10 +513,10 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
   };
   var PERSONALITY_ORDER = Object.keys(PERSONALITIES);
   var DIFFICULTIES = {
-    principiante: { name: "Principiante", margin: 35, calm: 8, foes: 1, advice: true, offers: 2, projects: 1, cabinet: 4, works: 1, ratio: 1.9, maxAttacks: 1, flank: false, mass: false, reserve: 1.3, spend: 0.4, score: 0.2, contain: 0.4, coordinate: false, stand: 0, warDesire: 0.55, hint: "Prudente y despistada: ataca poco, por un solo lado, y deja dinero sin gastar.", help: "Tus rivales necesitan 35 puntos más que tú para ganar, no te declaran la guerra en los 8 primeros turnos y nunca te atacan si ya estás en otra guerra." },
-    normal: { name: "Normal", margin: 20, calm: 4, foes: 2, advice: true, offers: 2, projects: 2, cabinet: 4, works: 1, ratio: 1.4, maxAttacks: 2, flank: true, mass: false, reserve: 1, spend: 0.55, score: 0.6, contain: 0.8, coordinate: false, stand: 1, warDesire: 1, hint: "Juega con sentido común y cumple lo que firma, casi siempre.", help: "Tus rivales necesitan 20 puntos más que tú para ganar, no te declaran la guerra en los 4 primeros turnos y no la empiezan si ya tienes dos abiertas." },
-    experto: { name: "Experto", margin: 15, calm: 3, foes: 3, offers: 3, projects: 5, cabinet: 1, works: 2, ratio: 1.22, maxAttacks: 4, flank: true, mass: true, reserve: 0.85, spend: 1, score: 1, contain: 1, coordinate: false, stand: 2, warDesire: 1.1, hint: "Concentra tropas antes de atacar y frena a quien va ganando.", help: "Tus rivales necesitan 15 puntos más que tú para ganar, no te declaran la guerra en los 3 primeros turnos y no la empiezan si ya tienes tres abiertas." },
-    extremo: { name: "Extremo", margin: 0, calm: 0, foes: 0, offers: 4, projects: 5, cabinet: 1, works: 3, ratio: 1.12, maxAttacks: 8, flank: true, mass: true, reserve: 0.7, spend: 1, score: 1.3, contain: 1.3, coordinate: true, stand: 3, warDesire: 1.2, hint: "Coordina a sus aliados y huele la debilidad a tres fronteras.", help: "Sin ventajas: todos necesitan los mismos puntos y nadie espera a que estés listo." }
+    principiante: { name: "Principiante", margin: 40, calm: 8, foes: 1, rally: { at: 1, max: 1, busy: 0, trust: 40, dare: 0.8 }, advice: true, offers: 2, projects: 1, cabinet: 4, works: 1, ratio: 1.9, maxAttacks: 1, flank: false, mass: false, reserve: 1.3, spend: 0.4, score: 0.2, contain: 0.4, coordinate: false, stand: 0, warDesire: 0.55, hint: "Prudente y despistada: ataca poco, por un solo lado, y deja dinero sin gastar.", help: "Tus rivales necesitan 40 puntos más que tú para ganar, no te declaran la guerra en los 8 primeros turnos y no te atacan si ya estás en otra guerra. Si llegas a la meta, un vecino que desconfíe mucho de ti puede sumarse para impedirlo." },
+    normal: { name: "Normal", margin: 28, calm: 4, foes: 2, rally: { at: 0.95, max: 2, busy: 1, trust: 50, dare: 0.82 }, advice: true, offers: 2, projects: 2, cabinet: 4, works: 1, ratio: 1.4, maxAttacks: 2, flank: true, mass: false, reserve: 1, spend: 0.55, score: 0.6, contain: 0.8, coordinate: false, stand: 1, warDesire: 1, hint: "Juega con sentido común y cumple lo que firma, casi siempre.", help: "Tus rivales necesitan 28 puntos más que tú para ganar, no te declaran la guerra en los 4 primeros turnos y no la empiezan si ya tienes dos abiertas. Cuando estés a punto de ganar, hasta dos más pueden venir a impedirlo si no confían en ti." },
+    experto: { name: "Experto", margin: 20, calm: 3, foes: 3, rally: { at: 0.9, max: 3, busy: 1, trust: 60, dare: 0.85 }, offers: 3, projects: 5, cabinet: 1, works: 2, ratio: 1.22, maxAttacks: 4, flank: true, mass: true, reserve: 0.85, spend: 1, score: 1, contain: 1, coordinate: false, stand: 2, warDesire: 1.1, hint: "Concentra tropas antes de atacar y frena a quien va ganando.", help: "Tus rivales necesitan 20 puntos más que tú para ganar, no te declaran la guerra en los 3 primeros turnos y no la empiezan si ya tienes tres abiertas. Cuando te acerques a la meta, hasta tres más irán por ti si no se fían." },
+    extremo: { name: "Extremo", margin: 0, calm: 0, foes: 0, rally: { at: 0.85, max: 99, busy: 2, trust: 70, dare: 0.88 }, offers: 4, projects: 5, cabinet: 1, works: 3, ratio: 1.12, maxAttacks: 8, flank: true, mass: true, reserve: 0.7, spend: 1, score: 1.3, contain: 1.3, coordinate: true, stand: 3, warDesire: 1.2, hint: "Coordina a sus aliados y huele la debilidad a tres fronteras.", help: "Sin ventajas: todos necesitan los mismos puntos y nadie espera a que estés listo. Si te ven cerca de ganar, irán por ti todos los que no confíen en ti." }
   };
 
   // src/datos/paises.js
@@ -1580,7 +1587,7 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
     anexionado: { name: "Territorio anexionado", does: "Incorporado formalmente. Rinde el 80 %, sin coste de ocupación." },
     disputado: { name: "Territorio disputado", does: "Hubo combate reciente: rinde la mitad." }
   };
-  var HOW = { ocupada: "Ocupada por", recuperada: "Recuperada por", liberada: "Liberada por", anexionada: "Anexionada por", cedida: "Cedida en la paz a", devuelta: "Devuelta en la paz por", sublevada: "Se sublevó y volvió a" };
+  var HOW = { ocupada: "Ocupada por", recuperada: "Recuperada por", liberada: "Liberada por", anexionada: "Anexionada por", cedida: "Cedida en la paz a", devuelta: "Devuelta en la paz por", sublevada: "Se sublevó y volvió a", rendida: "Rendida ante" };
   var OBJECTIVE = {
     crecimiento: { name: "Milagro económico", does: "Multiplica tus ingresos iniciales", fmt: (v) => "×" + v.toFixed(2).replace(".", ",") },
     vanguardia: { name: "Vanguardia tecnológica", does: "Tu nivel de tecnología y tus avances frente a la media continental", fmt: (v) => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(1).replace(".", ",") },
@@ -1612,7 +1619,8 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
     hegemonia: "Alcanzó la meta de hegemonía y la sostuvo.",
     dominacion: "Controla el 40 % de la riqueza del continente.",
     ultimo: "No queda nadie más en pie.",
-    derrota: "Tu país se quedó sin territorio."
+    derrota: "Tu país se quedó sin territorio.",
+    retiro: "Ganó, siguió jugando y terminó cuando quiso, que es otra forma de mandar."
   };
   function peaceTerms(terms, me, other) {
     if (!terms?.winner) return "Paz blanca: cada uno devuelve lo que ocupa.";
@@ -1624,7 +1632,7 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
       case "inicio":
         return { title: a ? `${N(a)} estrena gobierno` : "América Latina estrena gobiernos", body: "El gabinete promete soberanía, prosperidad y puntualidad. Se aceptan dos de tres." };
       case "guerra":
-        return { title: `${N(a)} declara la guerra a ${N(b)}`, body: e.helping ? "Acude en auxilio de su aliado." : e.surprise ? pick(e, ["Ataque sorpresa: el embajador se enteró por la radio.", "Atacó primero y mandó la carta después.", "Las tropas cruzaron antes que el comunicado."]) : pick(e, ["Las cancillerías ensayan caras de sorpresa.", "Se suspenden los asados binacionales.", "Los mapas escolares piden paciencia."]) };
+        return { title: `${N(a)} declara la guerra a ${N(b)}`, body: e.helping ? "Acude en auxilio de su aliado." : e.stop ? pick(e, ["Estaba por ganar la partida y alguien tenía que hacer algo.", "Motivo oficial: principios. Motivo real: la tabla de posiciones.", "No piensa aplaudir la victoria ajena desde la tribuna."]) : e.surprise ? pick(e, ["Ataque sorpresa: el embajador se enteró por la radio.", "Atacó primero y mandó la carta después.", "Las tropas cruzaron antes que el comunicado."]) : pick(e, ["Las cancillerías ensayan caras de sorpresa.", "Se suspenden los asados binacionales.", "Los mapas escolares piden paciencia."]) };
       case "traicion":
         return { title: `Traición: ${N(a)} ataca a su socio ${N(b)}`, body: pick(e, [`La ${TREATY[e.treaty] ?? "alianza"} duró lo que un discurso.`, "La foto del abrazo ya se vende como antigüedad.", "El continente toma nota, y con tinta."]) };
       case "batalla": {
@@ -1644,6 +1652,8 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
         return { title: `${P2(e.prov)} se subleva`, body: `Expulsa a ${N(b)} y vuelve a ${N(a)}. Faltaba guarnición y sobraban cacerolas.` };
       case "resistencia":
         return { title: `Resistencia en ${P2(e.prov)}`, body: `Hacen falta ${e.need} divisiones o se sublevará el próximo turno.` };
+      case "rendicion":
+        return { title: `${N(a)} se rinde ante ${N(b)}`, body: `${e.n ? `Entrega ${e.n === 1 ? "la provincia que le quedaba" : `las ${e.n} provincias que le quedaban`}. ` : ""}La bandera la recogió el mismo que la izaba.` };
       case "colapso":
         return { title: `${N(a)} colapsa`, body: "Se queda sin territorio. El gobierno en el exilio busca un local con wifi." };
       case "renacer":
@@ -1708,6 +1718,8 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
         return { title: a === me ? `Llegaste a la meta con ${e.ph} puntos` : `${N(a)} llega a la meta con ${e.ph} puntos`, body: a === me ? `Si los mantienes ${B.hold} turnos, ganas la partida. El continente acaba de aprenderse tu nombre.` : `Si los mantiene ${B.hold} turnos, gana la partida. Las embajadas no duermen.` };
       case "aspirante_cae":
         return { title: a === me ? "Bajaste de la meta" : `${N(a)} baja de la meta`, body: a === me ? "La cuenta vuelve a empezar cuando la alcances otra vez." : "Su cuenta atrás se detiene. El continente respira y vuelve a conspirar." };
+      case "sigue":
+        return { title: `${N(a)} ganó y no piensa irse`, body: "Ya no hay meta de puntos. El resto del continente cancela el brindis y revisa sus fronteras." };
       case "final":
         return { title: `${N(a)} gana la partida`, body: ENDING[e.how] };
       default:
@@ -1778,6 +1790,8 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
     budget: () => budget,
     build: () => build,
     buyPrice: () => buyPrice,
+    canGoOn: () => canGoOn,
+    canRetire: () => canRetire,
     capacity: () => capacity,
     census: () => census,
     changeReputation: () => changeReputation,
@@ -1787,6 +1801,7 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
     claimants: () => claimants,
     clamp: () => clamp,
     clone: () => clone,
+    closeness: () => closeness,
     closest: () => closest,
     coastal: () => coastal,
     collect: () => collect,
@@ -1822,6 +1837,7 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
     freeSlots: () => freeSlots,
     front: () => front,
     garrisonNeed: () => garrisonNeed,
+    goOn: () => goOn,
     goalOf: () => goalOf,
     hasTech: () => hasTech,
     holdsCapital: () => holdsCapital,
@@ -1835,6 +1851,7 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
     keyed: () => keyed,
     km2: () => km2,
     knowledge: () => knowledge,
+    lead: () => lead,
     leaders: () => leaders,
     legalStatus: () => legalStatus,
     link: () => link,
@@ -1883,6 +1900,7 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
     resistance: () => resistance,
     resolveBattles: () => resolveBattles,
     resolveTurn: () => resolveTurn,
+    retire: () => retire,
     rivalTech: () => rivalTech,
     round1: () => round1,
     runOp: () => runOp,
@@ -1906,6 +1924,8 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
     studyCost: () => studyCost,
     studyTick: () => studyTick,
     studyTime: () => studyTime,
+    surrender: () => surrender,
+    surrenderTo: () => surrenderTo,
     territory: () => territory,
     tradePartners: () => tradePartners,
     tradeSlots: () => tradeSlots,
@@ -1922,6 +1942,7 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
     workGain: () => workGain,
     worksCount: () => worksCount,
     worksOf: () => worksOf,
+    worry: () => worry,
     wreck: () => wreck
   });
 
@@ -2072,6 +2093,7 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
     config.margin ??= level2.margin || 0;
     config.calm ??= level2.calm || 0;
     config.foes ??= level2.foes || 0;
+    config.rally ??= level2.rally || null;
     for (const h of config.humans) if (!COUNTRIES[h]) throw new Error("País desconocido: " + h);
     const active = pickActive(config.humans, config.activeRivals), f = B.startFactor[config.start] ?? 1;
     const s = { v: VERSION, config, turn: 1, over: null, countries: {}, provinces: {}, relations: {}, proposals: [], calls: [], log: [], nextId: 1, scores: {}, claims: {}, market: { price: B.market.price, last: B.market.price } };
@@ -2348,18 +2370,35 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
     st.money = round1(st.money + k);
     return round1(k);
   }
-  var goalOf = (s, c = null) => (c && !s.countries[c].human ? s.config.margin || 0 : 0) + Math.max(Math.min(s.config.goal, B.fall.min), s.config.goal - Math.max(0, s.turn - B.fall.from) * B.fall.step);
+  var goalOf = (s, c = null) => (c && !s.countries[c].human ? s.config.margin || 0 : 0) + Math.max(Math.min(s.config.goal, B.fall.min), s.config.goal - (s.endless ? 0 : Math.max(0, s.turn - B.fall.from) * B.fall.step));
+  var lead = (s, c, ph) => s.endless ? mapShare(s, c) / B.domination : ph / goalOf(s, c);
+  var worry = (s, c, ph) => {
+    const [v, from, to] = s.endless ? [mapShare(s, c), B.pressure.share, B.domination] : [ph, B.pressure.from, Math.max(B.pressure.from + 1, goalOf(s, c))];
+    return clamp((v - from) / (to - from), 0, 1);
+  };
   function front(s) {
     const t = s.scores[s.turn - 1];
     if (!t) return null;
-    let best2 = null;
-    for (const c of aliveIds(s)) if (t[c] !== void 0 && (!best2 || t[c] > t[best2])) best2 = c;
-    return best2 && { c: best2, ph: t[best2], heat: clamp((t[best2] - B.pressure.from) / Math.max(1, goalOf(s, best2) - B.pressure.from), 0, 1) };
+    let best2 = null, top = -1;
+    for (const c of aliveIds(s)) {
+      const k = lead(s, c, t[c] ?? -1);
+      if (k > top + 1e-9) {
+        top = k;
+        best2 = c;
+      }
+    }
+    return best2 && { c: best2, ph: t[best2], heat: worry(s, best2, t[best2]) };
   }
   var pressure = (s, c) => {
     const f = front(s);
     return f?.c === c ? f.heat : 0;
   };
+  function closeness(s, c) {
+    if (s.endless || s.over || !s.countries[c].alive) return 0;
+    if (c in s.claims) return 1;
+    return Math.min(0.99, Math.max((s.scores[s.turn - 1]?.[c] ?? 0) / goalOf(s, c), mapShare(s, c) / B.domination));
+  }
+  var mapShare = (s, c) => controlled(s, c).reduce((a, p) => a + PROVINCES[p].eco, 0) / MAP_ECO;
 
   // src/motor/territorio.js
   var garrisonNeed = (pid) => Math.ceil(B.garrison.base + B.garrison.perEco * PROVINCES[pid].eco);
@@ -2472,7 +2511,32 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
       } else emit(s, "resistencia", "militar", 2, { who: [p.occupier, p.owner], prov: pid, need: garrisonNeed(pid) }, [p.occupier]);
     }
   }
+  function surrenderTo(s, c) {
+    const st = s.countries[c], cap = CAPITAL[c], x = controller(s, cap);
+    if (!s.endless || !st.alive || st.human || x === c || !s.countries[x].alive || allied(s, c, x)) return null;
+    return s.turn - s.provinces[cap].since >= B.surrender.turns && HOME[c].filter((p) => controller(s, p) === c).length < HOME[c].length * B.surrender.home ? x : null;
+  }
+  function surrender(s) {
+    for (const c in s.countries) {
+      const x = surrenderTo(s, c);
+      if (!x) continue;
+      let n = 0;
+      for (const pid in s.provinces) {
+        const p = s.provinces[pid], held = controller(s, pid) === c;
+        if (!held && p.owner !== c) continue;
+        const to = !held ? p.occupier : p.owner !== c && p.owner !== x && s.countries[p.owner].alive ? p.owner : x;
+        if (held) {
+          p.troops = 0;
+          if (to === x) n++;
+        }
+        setControl(s, pid, to, null, to === x ? "rendida" : "liberada", to === x ? x : held ? x : to);
+        p.entrench = 1;
+      }
+      emit(s, "rendicion", "critica", 3, { who: [c, x], n, prov: CAPITAL[c] });
+    }
+  }
   function census(s) {
+    if (s.endless) surrender(s);
     for (const c in s.countries) {
       const st = s.countries[c], has = controlled(s, c).length > 0;
       if (st.alive && !has) {
@@ -2647,7 +2711,7 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
   }
   function declareWar(s, c, x, { surprise = false } = {}) {
     const r = rel(s, c, x), helping = s.calls.some((k) => k.to === c && k.against === x);
-    const betrayed = r.treaty, excuse = 1 - pressure(s, x);
+    const betrayed = r.treaty, near2 = closeness(s, x), excuse = near2 >= 1 ? 0 : 1 - pressure(s, x);
     if (r.treaty) breakTreaty(s, c, x, r.treaty, true);
     if (r.trade) r.trade = false;
     r.war = { since: s.turn, by: c };
@@ -2655,7 +2719,7 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
     addTrust(s, c, x, -B.penalties.war.trust);
     if (!helping) shame(s, c, (B.penalties.war.reputation + (surprise ? B.penalties.surprise.reputation : 0)) * excuse, x);
     s.proposals = s.proposals.filter((p) => relKey(p.from, p.to) !== relKey(c, x));
-    emit(s, betrayed ? "traicion" : "guerra", betrayed ? "critica" : "militar", 3, { who: [c, x], treaty: betrayed, surprise, helping, prov: null });
+    emit(s, betrayed ? "traicion" : "guerra", betrayed ? "critica" : "militar", 3, { who: [c, x], treaty: betrayed, surprise, helping, stop: near2 >= 0.85, prov: null });
     if (helping) {
       for (const k of s.calls) if (k.to === c && k.against === x) {
         addTrust(s, c, k.by, 15);
@@ -2675,7 +2739,8 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
   function shield(s, c, x) {
     if (!s.countries[x].human || s.countries[c].human) return null;
     if (s.turn <= s.config.calm) return "Todavía dura la calma inicial.";
-    return s.config.foes && others(x).filter((y) => atWar(s, x, y)).length >= s.config.foes ? "Ya tiene bastantes guerras abiertas." : null;
+    const { foes, rally: rally2 } = s.config, cap = foes && foes + (rally2 && closeness(s, x) >= rally2.at ? rally2.max : 0);
+    return cap && others(x).filter((y) => atWar(s, x, y)).length >= cap ? "Ya tiene bastantes guerras abiertas." : null;
   }
   function warCheck(s, c, x) {
     if (c === x || !s.countries[x]?.alive) return "Ese país no existe ya.";
@@ -2695,14 +2760,14 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
     s.calls = s.calls.filter((k) => s.turn < k.until && atWar(s, k.by, k.against));
     s.proposals = s.proposals.filter((p) => s.turn < p.until && !treatyCheck(s, p.from, p.to, p.kind, p.terms));
     const ids = aliveIds(s);
-    const threat = Object.fromEntries(ids.map((c) => [c, foreignHeld(s, c).length])), lead = front(s);
+    const threat = Object.fromEntries(ids.map((c) => [c, foreignHeld(s, c).length])), lead2 = front(s);
     for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
       const a = ids[i], b = ids[j], r = rel(s, a, b), ca = s.countries[a], cb = s.countries[b];
       if (r.war) {
         r.trust = Math.max(0, r.trust - 1);
         continue;
       }
-      const target = trustGoal(s, a, b, threat, lead).goal;
+      const target = trustGoal(s, a, b, threat, lead2).goal;
       const up2 = (B.drift + (ca.dev.dip + cb.dev.dip) * T2.trust) * Math.max(0.3, 1 + mod(s, a, "trust") + mod(s, b, "trust"));
       r.trust = Math.round((r.trust < target ? Math.min(target, r.trust + up2) : Math.max(target, r.trust - B.drift)) * 10) / 10;
     }
@@ -2716,7 +2781,7 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
       st.curses = st.curses.filter((k) => s.turn < k.until);
     }
   }
-  function trustGoal(s, a, b, threat = null, lead = front(s)) {
+  function trustGoal(s, a, b, threat = null, lead2 = front(s)) {
     const r = rel(s, a, b), ca = s.countries[a], cb = s.countries[b], th = (x) => threat ? threat[x] : foreignHeld(s, x).length, parts = [], add = (why, v) => {
       if (v) parts.push([why, v]);
     };
@@ -2729,7 +2794,7 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
     add("Reputación", (ca.reputation + cb.reputation - 120) * 0.25);
     add("Territorio ajeno", -(th(a) + th(b)) * 1.5);
     add("Diplomacia", (ca.dev.dip + cb.dev.dip) * 2.5);
-    if (lead?.heat && (lead.c === a || lead.c === b) && r.treaty !== "alianza") add("Recelo hacia quien va primero", -lead.heat * B.pressure.trust);
+    if (lead2?.heat && (lead2.c === a || lead2.c === b) && r.treaty !== "alianza") add(s.endless ? "Recelo hacia el más grande" : "Recelo hacia quien va primero", -lead2.heat * B.pressure.trust);
     return { goal: clamp(parts.reduce((t, p) => t + p[1], 0), 0, 100), parts };
   }
   function influenceGain(s, c) {
@@ -3682,14 +3747,14 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
     return out;
   }
   var scoreOf = (s, c) => once(s, "score" + c, () => score(s, c, leaders(s)));
-  function score(s, c, lead) {
+  function score(s, c, lead2) {
     const parts = [];
     if (!s.countries[c].alive) return { total: 0, parts };
     for (const k in O2) {
       const v = METRICS[k](s, c), t = tier(v, O2[k]);
       parts.push({ k, v, tier: t, next: O2[k].tiers[t] ?? null, pts: t ? O2[k].pts[t - 1] : 0 });
     }
-    for (const k in lead) if (lead[k].id === c) parts.push({ k: "lider_" + k, v: lead[k].value, pts: B.leaders[k] });
+    for (const k in lead2) if (lead2[k].id === c) parts.push({ k: "lider_" + k, v: lead2[k].value, pts: B.leaders[k] });
     const x = s.countries[c].secret;
     if (x?.done) parts.push({ k: "secreto", v: x.done, pts: B.secret });
     const lost = HOME[c].filter((p) => controller(s, p) !== c).length;
@@ -3697,14 +3762,13 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
     return { total: Math.max(0, parts.reduce((a, p) => a + p.pts, 0)), parts };
   }
   function allScores(s) {
-    const lead = leaders(s);
-    return Object.fromEntries(aliveIds(s).map((c) => [c, once(s, "score" + c, () => score(s, c, lead)).total]));
+    const lead2 = leaders(s);
+    return Object.fromEntries(aliveIds(s).map((c) => [c, once(s, "score" + c, () => score(s, c, lead2)).total]));
   }
   function ranking(s) {
     const sc = allScores(s);
-    return aliveIds(s).map((c) => ({ c, ph: sc[c], income: economyReport(s, c).gross, provs: controlled(s, c).length })).sort((a, b) => b.ph - a.ph || b.income - a.income || b.provs - a.provs || (a.c < b.c ? -1 : 1));
+    return aliveIds(s).map((c) => ({ c, ph: sc[c], income: economyReport(s, c).gross, provs: controlled(s, c).length })).sort((a, b) => (s.endless ? b.provs - a.provs : 0) || b.ph - a.ph || b.income - a.income || b.provs - a.provs || (a.c < b.c ? -1 : 1));
   }
-  var mapShare = (s, c) => controlled(s, c).reduce((a, p) => a + PROVINCES[p].eco, 0) / MAP_ECO;
   var claimants = (s) => Object.keys(s.claims).map((c) => ({ c, left: B.hold - (s.turn - 1 - s.claims[c]) })).sort((a, b) => a.left - b.left || (a.c < b.c ? -1 : 1));
   function checkVictory(s) {
     const table = ranking(s), top = table[0];
@@ -3714,6 +3778,8 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
       emit(s, "final", "critica", 3, { who: [winner], how });
     };
     if (table.length === 1) return end(top.c, "ultimo");
+    const humans = s.config.humans, gone = humans.length && humans.every((h) => !s.countries[h].alive);
+    if (s.endless) return gone ? end(top.c, "derrota") : void 0;
     const dom = aliveIds(s).find((c) => mapShare(s, c) >= B.domination);
     if (dom) return end(dom, "dominacion");
     const goal = goalOf(s), above = table.filter((r) => r.ph >= goalOf(s, r.c));
@@ -3728,8 +3794,24 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
       emit(s, "aspirante", "critica", 3, { who: [r.c], ph: r.ph });
     }
     if (goal > goalOf({ ...s, turn: s.turn + 1 }) && s.turn === B.fall.from) emit(s, "meta_baja", "critica", 2, {});
-    const humans = s.config.humans;
-    if (humans.length && humans.every((h) => !s.countries[h].alive)) return end(top.c, "derrota");
+    if (gone) return end(top.c, "derrota");
+  }
+  var canGoOn = (s, c) => !!s.over && !["derrota", "ultimo"].includes(s.over.how) && s.countries[c].alive && s.over.winner === c;
+  function goOn(state) {
+    const s = clone(state);
+    s.endless ??= { since: s.over.turn, how: s.over.how };
+    s.turn = s.over.turn + 1;
+    const c = s.over.winner;
+    if (s.over.how !== "retiro") emit(s, "sigue", "critica", 3, { who: [c] });
+    s.over = null;
+    s.claims = {};
+    return s;
+  }
+  var canRetire = (s) => !!s.endless && !s.over;
+  function retire(state, c) {
+    const s = clone(state);
+    s.over = { winner: c, how: "retiro", turn: s.turn - 1 };
+    return s;
   }
 
   // src/motor/secretos.js
@@ -3926,9 +4008,30 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
     secretsTick(s);
     checkVictory(s);
     const events = s.log.filter((e) => e.id >= first);
+    if (s.log.length > B.archive * 1.5) {
+      const cut = s.log.length - B.archive;
+      s.log = s.log.filter((e, i) => i >= cut || e.kind === "batalla" || e.imp === 3);
+    }
     if (!s.over) s.turn++;
     return { state: s, events, rejected };
   }
+
+  // src/ia/coalicion.js
+  var rallyOf = (s, c) => DIFFICULTIES[s.countries[c].ai.difficulty].rally;
+  function patience(s, c, x) {
+    const P3 = PERSONALITIES[s.countries[c].ai.personality], r = rel(s, c, x);
+    return rallyOf(s, c).trust + (P3.agg - 0.8) * 12 - (r.treaty === "pacto" ? 14 * P3.loyalty : 0);
+  }
+  function resents(s, c, x, soon = false) {
+    const st = s.countries[c];
+    if (c === x || !st.ai?.active || !st.alive || allied(s, c, x)) return false;
+    return (soon || closeness(s, x) >= rallyOf(s, c).at) && rel(s, c, x).trust < patience(s, c, x);
+  }
+  var volunteers = (s, x, soon = false) => once(s, "coalicion" + x + soon, () => {
+    const R = DIFFICULTIES[s.config.difficulty].rally, foes = enemies(s, x), room = (s.config.foes || (s.config.humans.length ? 99 : 2)) + R.max - foes.length;
+    if (room <= 0) return [];
+    return aliveIds(s).filter((c) => !foes.includes(c) && resents(s, c, x, soon) && !(c in s.claims) && inContact(s, c, x) && enemies(s, c).length <= R.busy && (soon ? s.turn >= rel(s, c, x).truceUntil : !warCheck(s, c, x))).map((c) => ({ c, v: (patience(s, c, x) - rel(s, c, x).trust + 15) * Math.sqrt(armyOf(s, c) + 1) })).sort((a, b) => b.v - a.v || (a.c < b.c ? -1 : 1)).slice(0, room).map((e) => e.c);
+  });
 
   // src/ia/analisis.js
   function analyze(s, me) {
@@ -3937,9 +4040,10 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
     const arms2 = (c) => ARMS.reduce((a, k) => a + s.countries[c][k] * B.arms[k].power * armQuality(s, c, k), 0);
     const power = (c) => memo2[c] ??= armyOf(s, c) * quality(s, c) + arms2(c) * 0.6;
     const foes = enemies(s, me), friends = allies(s, me);
-    const scores = allScores(s), order2 = Object.keys(scores).sort((a, b) => scores[b] - scores[a] || (a < b ? -1 : 1));
-    const leader = order2[0], leaderDanger = scores[leader] / goalOf(s, leader);
-    const heat = leader === me || allied(s, me, leader) ? 0 : Math.max(0, Math.min(1, (scores[leader] - B.pressure.from) / Math.max(1, goalOf(s, leader) - B.pressure.from))) * D2.contain;
+    const scores = allScores(s), share = (c) => lead(s, c, scores[c]), order2 = Object.keys(scores).sort((a, b) => share(b) - share(a) || (a < b ? -1 : 1));
+    const leader = order2[0], leaderDanger = share(leader);
+    const heat = leader === me || allied(s, me, leader) ? 0 : worry(s, leader, scores[leader]) * D2.contain;
+    const rush = new Set(aliveIds(s).filter((x) => resents(s, me, x)));
     const hostility = (c) => {
       if (c === me || allied(s, me, c)) return 0;
       const r = rel(s, me, c);
@@ -3979,7 +4083,7 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
     const eco = economyReport(s, me);
     const wealth = st.money / Math.max(8, eco.gross);
     const potential = Math.min(capacity(s, me) * 2, st.money / (B.recruit.money + 1), st.res) * q;
-    return { wealth, potential, s, me, st, P: P3, D: D2, provs, power, foes, friends, scores, order: order2, leader, leaderDanger, heat, arms: arms2, hostility, contact, threat, need, eco, left: Math.max(9, Math.min(19, 24 - s.turn)) };
+    return { wealth, potential, s, me, st, P: P3, D: D2, provs, power, foes, friends, rush, scores, order: order2, leader, leaderDanger, heat, arms: arms2, hostility, contact, threat, need, eco, left: Math.max(9, Math.min(19, 24 - s.turn)) };
   }
   function resistanceOf(ctx, x) {
     const { s, me, power } = ctx;
@@ -4023,7 +4127,8 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
       add("Carácter", P3.sociable * 0.8 + (P3.eco - 1) * 12);
       if (st.secret.id === "feria" && !st.secret.done) add("Colecciona tratados", 10);
     }
-    if (x === ctx.leader && ctx.heat > 0.1) add("Va ganando la partida", -8 - 26 * ctx.heat);
+    if (ctx.rush.has(x)) add("Está por ganar la partida", -45);
+    else if (x === ctx.leader && ctx.heat > 0.1) add(s.endless ? "Ya manda en medio continente" : "Va ganando la partida", -8 - 26 * ctx.heat);
     if (planned2) add("Tiene otros planes", -45);
     if (!st.ai.active && offer.kind === "alianza") add("Prefiere la neutralidad", -30);
     return { score: f.reduce((a, p) => a + p[1], 0), factors: f };
@@ -4043,7 +4148,9 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
     add("Cansancio de guerra", Math.min(12, ctx.st.warTurns * 0.9));
     add("Inestabilidad", (100 - ctx.eco.stability) * 0.07);
     add("Otros frentes", (ctx.foes.length - 1) * 2.5);
-    if (x === ctx.leader && ctx.heat > 0.3) add("Hay que frenar al líder", -10 * ctx.heat);
+    if (ctx.rush.has(x)) add("No piensa dejar que gane", -45 * ctx.D.contain);
+    else if (x === ctx.leader && ctx.heat > 0.3) add("Hay que frenar al líder", -10 * ctx.heat);
+    else if (ctx.rush.size) add("Hay otro a punto de ganar", 8);
     return { score: Math.round(f.reduce((a, p) => a + p[1], 0) * 10) / 10, factors: f };
   }
   function evaluateFavor(ctx, x, offer) {
@@ -4055,7 +4162,7 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
     add("Le debe favores al que pide", 16 * owes(s, me, x));
     add("Ya le hizo favores", -12 * owes(s, x, me));
     add("Carácter", kind === "guerra" || kind === "tropas" ? (P3.loyalty - 1) * 16 : P3.sociable * 0.7);
-    if (x === ctx.order[0] && ctx.leaderDanger > 0.7) add("Ya va ganando la partida", -16 * ctx.D.contain);
+    if (x === ctx.order[0] && ctx.leaderDanger > 0.7) add(s.endless ? "Ya manda en medio continente" : "Ya va ganando la partida", -16 * ctx.D.contain);
     if (kind === "dinero") add(ctx.wealth > 1 ? "Tiene dinero de sobra" : "Anda corto de dinero", Math.max(-16, Math.min(12, (ctx.wealth - 0.8) * 14)));
     if (kind === "recursos") add(st.res > 14 ? "Le sobran recursos" : "Anda corto de recursos", Math.max(-14, Math.min(12, (st.res - 10) * 1.2)));
     if (kind === "tropas") {
@@ -4285,6 +4392,7 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
     for (const k of s.calls) if (k.to === me && answersCall(ctx, k)) give({ t: "guerra", target: k.against });
     annexations(ctx);
     if (ctx.st.ai.active) {
+      rally(ctx);
       warPlan(ctx);
       coldShoulder(ctx);
     }
@@ -4296,9 +4404,22 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
     spend(ctx);
     return { orders, memory: mem };
   }
-  function coldShoulder({ s, me, leader, heat, give }) {
-    if (heat > 0.75 && rel(s, me, leader).trade && !rel(s, me, leader).treaty) give({ t: "romper", target: leader, kind: "comercio" });
+  function coldShoulder({ s, me, leader, heat, rush, give }) {
+    for (const x of /* @__PURE__ */ new Set([...heat > 0.75 ? [leader] : [], ...rush])) if (rel(s, me, x).trade && !rel(s, me, x).treaty) give({ t: "romper", target: x, kind: "comercio" });
   }
+  function rally(ctx) {
+    const { s, me, rush, power, give, mem } = ctx;
+    for (const x of rush) {
+      const l = atWar(s, me, x) ? [] : volunteers(s, x);
+      if (!l.includes(me)) continue;
+      const force = [...l, ...enemies(s, x)].reduce((a, c) => a + power(c), 0);
+      if ((bestAttacks(ctx, [x], true).length || force > power(x) * 0.8) && give({ t: "guerra", target: x })) {
+        mem.plan = null;
+        return;
+      }
+    }
+  }
+  var bite = (s, x, pid) => (PROVINCES[pid].origin === x ? B.lost.province : 3) + (pid === CAPITAL[x] ? B.lost.capital : 0) + (KEYS[pid] && PROVINCES[pid].origin !== x ? 6 : 0);
   function annexations({ s, me, provs, give }) {
     for (const p of provs.filter((p2) => s.provinces[p2].occupier === me).sort((a, b) => PROVINCES[b].eco - PROVINCES[a].eco || (a < b ? -1 : 1))) give({ t: "anexionar", prov: p });
   }
@@ -4351,14 +4472,15 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
   }
   function bestAttacks(ctx, targets, hypothetical = false) {
     const { s, me, P: P3, D: D2, provs, free, need, threat } = ctx, out = [];
-    const min = D2.ratio * P3.risk, set = new Set(targets), seen = /* @__PURE__ */ new Set();
+    const base = D2.ratio * P3.risk, dare = rallyOf(s, me).dare, set = new Set(targets), seen = /* @__PURE__ */ new Set();
     for (const p of provs) for (const n of NEIGHBORS[p]) {
       const x = controller(s, n.id);
       if (!set.has(x) || seen.has(n.id)) continue;
       seen.add(n.id);
+      const now = ctx.rush.has(x), min = now ? Math.min(base, Math.max(1.02, base * dare)) : base;
       let parts = NEIGHBORS[n.id].filter((k) => controller(s, k.id) === me).map((k) => {
         const relief = threat[k.id] ? Math.min(1, s.provinces[n.id].troops * quality(s, x) / threat[k.id]) : 0;
-        const keep = s.provinces[k.id].occupier ? Math.max(garrisonNeed(k.id), need[k.id] * (1 - relief)) : need[k.id] * (1 - relief) * 0.8;
+        const keep = s.provinces[k.id].occupier ? Math.max(garrisonNeed(k.id), need[k.id] * (1 - relief)) : need[k.id] * (1 - relief) * (now ? 0.8 * dare : 0.8);
         return { from: k.id, n: Math.floor(free(k.id) - keep) };
       }).filter((k) => k.n > 0);
       if (!parts.length) continue;
@@ -4379,7 +4501,7 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
         }
       }
       const info = PROVINCES[n.id];
-      let value = info.eco + info.res * 0.4 + (info.origin === me ? 5 : 0) + (n.id === CAPITAL[x] ? 5 : 0) + (KEYS[n.id] ? 5 * D2.score : 0) + (s.provinces[n.id].occupier === x && info.origin !== x ? 1 : 0);
+      let value = info.eco + info.res * 0.4 + (info.origin === me ? 5 : 0) + (n.id === CAPITAL[x] ? 5 : 0) + (KEYS[n.id] ? 5 * D2.score : 0) + (s.provinces[n.id].occupier === x && info.origin !== x ? 1 : 0) + (now ? bite(s, x, n.id) : 0);
       if (link(p, n.id).sea) value *= 0.7;
       const total2 = parts.reduce((a, k) => a + k.n, 0);
       out.push({ to: n.id, parts, arms: arms2, value: value * Math.min(1.6, test(parts)) / Math.pow(total2 + 2, 0.45) });
@@ -4506,10 +4628,10 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
     const alive = aliveIds(s), pad = B.objectives.influencia.pad;
     const infGain = influenceGain(s, me), infEnd = pad + alive.reduce((a, c) => a + s.countries[c].influence + influenceGain(s, c) * left, 0) / alive.length;
     const infPts = (extra2) => progress("influencia", (st.influence + pad + (infGain + extra2) * left) / infEnd);
-    const lead = METRICS.vanguardia(s, me);
+    const lead2 = METRICS.vanguardia(s, me);
     const value = {
       eco: 0.12 * produce * left * 0.85 + growthBonus(ctx) * phValue,
-      tec: 0.05 * produce * left + eco.troops * 0.25 + (progress("vanguardia", lead + 0.95) - progress("vanguardia", lead)) * phValue + size * 2,
+      tec: 0.05 * produce * left + eco.troops * 0.25 + (progress("vanguardia", lead2 + 0.95) - progress("vanguardia", lead2)) * phValue + size * 2,
       mil: eco.troops * (war ? 0.75 : 0.35) + 2 * size,
       inf: capacity(s, me) * 0.8 + eco.res * 0.3 + size * 2,
       dip: (infPts(B.effects.dip.influence) - infPts(0)) * phValue + 4 * size,
@@ -4633,6 +4755,19 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
       this.openTurn();
       return r;
     }
+    /* Quien gana puede seguir jugando sin meta, cerrar la partida cuando quiera y volver a retomarla */
+    goOn(c) {
+      if (!canGoOn(this.state, c)) return false;
+      this.state = goOn(this.state);
+      this.openTurn();
+      return true;
+    }
+    retire(c) {
+      if (!canRetire(this.state)) return false;
+      this.state = retire(this.state, c);
+      this.orders = {};
+      return true;
+    }
     save() {
       return JSON.stringify({ state: this.state, orders: this.orders });
     }
@@ -4643,6 +4778,7 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
         for (const p in d.state.provinces) d.state.provinces[p].works ??= [];
       }
       if (d.state?.v !== VERSION) return null;
+      d.state.config.rally ??= DIFFICULTIES[d.state.config.difficulty]?.rally ?? null;
       const h = new _Host(d.state);
       h.orders = d.orders;
       h.prune();
@@ -5920,7 +6056,16 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
   }
 
   // src/ui/hegemonia.js
+  var LAND = Object.keys(PROVINCES).length;
+  var reach2 = (s, r) => s.endless ? { n: r.provs, k: r.provs / LAND, of: LAND, unit: "provincias" } : { n: r.ph, k: r.ph / goalOf(s, r.c), of: goalOf(s, r.c), unit: "puntos" };
+  var landTrend = (s, c) => Object.entries(s.provinces).reduce((a, [id, p]) => {
+    const last = p.history.at(-1);
+    if (last?.turn !== s.turn - 1) return a;
+    const h = p.history.findLast((x) => x.turn < s.turn - 1), was = h ? h.occupier ?? h.owner : PROVINCES[id].origin;
+    return a + (controller(s, id) === c) - (was === c);
+  }, 0);
   var trend = (s, c) => {
+    if (s.endless) return landTrend(s, c);
     const a = s.scores[s.turn - 1]?.[c], b = s.scores[s.turn - 2]?.[c];
     return a === void 0 || b === void 0 ? 0 : a - b;
   };
@@ -5930,6 +6075,7 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
     return r.war ? '<em class="war">Guerra</em>' : r.treaty ? `<em class="ok">${r.treaty === "alianza" ? "Aliado" : "Pacto"}</em>` : "";
   };
   function hegemonyView(u2) {
+    if (u2.s.endless) return empire(u2) + rankList(u2);
     return seg(u2, "hegemonia", [["tabla", "Clasificación"], ["puntos", "Mis puntos"]]) + (u2.seg.hegemonia === "tabla" ? standings(u2) : objectives(u2));
   }
   function standings(u2) {
@@ -5939,7 +6085,17 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
     <p class="note">No hay límite de turnos${falls ? ": las metas bajan 1 punto cada turno" : `; desde el turno ${B.fall.from + 1} las metas empiezan a bajar`}.</p>
     ${heat > 0.05 ? `<p class="lead1">${top.c === me ? `Vas en cabeza, y eso tiene un precio: quien no es tu aliado confía en ti hasta ${nf(heat * B.pressure.trust)} puntos menos y se lo piensa menos antes de atacarte.` : `${N(top.c)} va en cabeza, y eso tiene un precio: quien no es su aliado confía hasta ${nf(heat * B.pressure.trust)} puntos menos en ese gobierno, y declararle la guerra mancha ${pc(heat)} menos.`}</p>` : ""}
   ${claimants(s).map((k) => `<p class="alertline"><b>${claimText(s, me, k)}.</b> ${k.c === me ? "Todos miran tu frontera." : `<button class="lnk" data-act="alert" data-c="${k.c}">Cómo frenarlo</button>`}</p>`).join("")}</section>
-  <section><div class="rank">${table.map((r, i) => `<button data-act="country" data-c="${r.c}" class="${r.c === me ? "me" : ""}"><span>${i + 1}</span>${flag(r.c)}<b>${N(r.c)}</b>${r.c === me ? "" : relMark(s, me, r.c)}${move(trend(s, r.c))}<i>${r.ph}</i>${bar(100 * r.ph / goalOf(s, r.c))}</button>`).join("")}</div></section>`;
+  ${rankList(u2)}`;
+  }
+  function empire(u2) {
+    const { s, me } = u2, mine = controlled(s, me).length, left = aliveIds(s).length - 1, top = ranking(s)[0], heat = pressure(s, me), turns2 = s.turn - s.endless.since - 1;
+    return `<section class="net"><b>${mine}</b><span>de ${LAND} provincias. ${left ? `Quedan ${left} ${left === 1 ? "país" : "países"} además del tuyo.` : "No queda nadie más."}</span>${bar(100 * mine / LAND)}</section>
+  <section><p class="lede">Ganaste en el turno ${s.endless.since} y sigues sin meta de puntos.</p><p class="note">${turns2 ? `Llevas ${turns2} ${turns2 === 1 ? "turno" : "turnos"} de más. ` : ""}La partida acaba si conquistas todos los países, si pierdes el tuyo o cuando la cierres desde el menú.</p><p class="note"><b>Rendición:</b> un país que pasa ${B.surrender.turns} turnos sin su capital y sin la mitad de sus provincias de origen entrega todo lo suyo a quien la tenga. Tú nunca te rindes.</p>
+  ${heat > 0.05 ? `<p class="lead1">Eres el más grande del continente, y eso tiene un precio: quien no es tu aliado confía en ti hasta ${nf(heat * B.pressure.trust)} puntos menos.</p>` : top.c === me ? "" : `<p class="lead1">${N(top.c)} tiene más provincias que tú.</p>`}</section>`;
+  }
+  function rankList(u2) {
+    const { s, me } = u2;
+    return `<section><div class="rank">${ranking(s).map((r, i) => `<button data-act="country" data-c="${r.c}" class="${r.c === me ? "me" : ""}"><span>${i + 1}</span>${flag(r.c)}<b>${N(r.c)}</b>${r.c === me ? "" : relMark(s, me, r.c)}${move(trend(s, r.c))}<i>${reach2(s, r).n}</i>${bar(100 * reach2(s, r).k)}</button>`).join("")}</div></section>`;
   }
   function objectives(u2) {
     const { s, me } = u2, sc = scoreOf(s, me), goal = goalOf(s), obj = sc.parts.filter((p) => p.tier !== void 0);
@@ -5951,6 +6107,23 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
     }).join("")}</div></section>
   <section><h3>Primeros puestos</h3><p class="note">Cada uno vale ${B.leaders.ingresos} puntos para quien lo tenga en solitario.</p><div class="firsts">${Object.entries(leaders(s)).map(([k, l]) => `<div class="${l.id === me ? "me" : ""}">${l.id ? flag(l.id, "l") : '<i class="fl l none"></i>'}<span><b>${OBJECTIVE["lider_" + k].name}</b><small>${l.id ? l.id === me ? "Es tuyo" : N(l.id) : "Vacante por empate"}</small></span></div>`).join("")}</div>
     ${sc.parts.filter((p) => p.k === "perdidas").map((p) => `<p class="alertline">${OBJECTIVE.perdidas.name}: ${nf(p.pts)} puntos.</p>`).join("")}</section>`;
+  }
+  var CLOSE = 0.85;
+  function hunters(s, x, soon = false) {
+    return { at: enemies(s, x), next: volunteers(s, x, soon) };
+  }
+  var names = (l) => l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} y ${l.at(-1)}`;
+  function hunt(u2, c) {
+    const { s, me } = u2, h = hunters(s, c), mine = c === me, next = h.next.filter((x) => x !== me), row2 = (x, t, cls) => `<div class="${cls}">${flag(x, "l")}<span><b>${x === me ? "Tú" : N(x)}</b><small>${t}</small></span></div>`;
+    const list = [...h.at.map((x) => row2(x, "Ya está en guerra", "war")), ...next.map((x) => row2(x, mine ? `Confía en ti ${nf(rel(s, me, x).trust)} de 100` : "Podría sumarse", ""))];
+    if (!list.length) return mine ? "<h3>Quién puede atacarte</h3><p>Ningún vecino parece dispuesto a impedírtelo. Aun así, cuida la capital.</p>" : "";
+    return `<h3>${mine ? "Quién puede atacarte" : "Quién puede frenarlo"}</h3><p>${mine ? "Los países que desconfían de ti no quieren verte ganar. Los aliados y quienes confían en ti se quedan en casa." : `No quieren que ${N(c)} gane y pueden atacarlo este turno.`}</p><div class="hunt">${list.join("")}</div>`;
+  }
+  function nearMatter(u2) {
+    const { s, me } = u2, near2 = closeness(s, me);
+    if (near2 < CLOSE || me in s.claims) return null;
+    const next = hunters(s, me, true).next, l = next.slice(0, 3).map(N);
+    return { flag: me, title: "Estás cerca de ganar", body: next.length ? `${names(l)}${next.length > 3 ? ` y ${next.length - 3} más` : ""} ${next.length === 1 ? "desconfía de ti y puede atacarte" : "desconfían de ti y pueden atacarte"} al llegar a la meta. Refuerza la frontera o gánate su confianza.` : "Ningún vecino parece dispuesto a impedírtelo. Aun así, cuida la capital.", who: next[0] };
   }
   var turnsLeft = (s, k) => Math.max(1, k.left);
   var claimText = (s, me, k) => {
@@ -5969,7 +6142,7 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
     return `<header>${flag(c, "xl")}<h2 id="alerta-t">${mine ? last ? "Aguanta este turno y ganas" : `Llegaste a ${sc.total} puntos` : last ? `Último turno para frenar a ${name}` : `${name} llegó a ${sc.total} puntos`}</h2>
     <p>${mine ? last ? `Tienes ${pts(sc.total)}. Si terminas este turno con ${goal} o más, la partida es tuya.` : `Si terminas este turno y el siguiente con ${goal} o más, ganas la partida.` : last ? `Tiene ${pts(sc.total)}. Si termina este turno con ${goal} o más, gana la partida.` : `Si termina este turno y el siguiente con ${goal} o más, gana la partida.`}</p></header>
   <div class="txt"><p>${mine ? `Te sobran ${pts(over - 1)} sobre la meta. Perder una provincia tuya cuesta ${B.lost.province}; la capital, ${B.lost.province + B.lost.capital}.` : `Hay que quitarle <b>${pts(over)}</b>. Ocuparle una provincia suya le resta ${B.lost.province}; la capital, ${B.lost.province + B.lost.capital}. Como va primero, declararle la guerra apenas mancha tu reputación, y puedes pedir a tus aliados que entren contigo.`}</p>
-  <h3>${mine ? "Lo que te sostiene" : "De dónde salen sus puntos"}</h3>
+  ${hunt(u2, c)}<h3>${mine ? "Lo que te sostiene" : "De dónde salen sus puntos"}</h3>
   <ul>${src.map((p) => `<li><b>${OBJECTIVE[p.k].name}</b><i class="${p.pts < 0 ? "bad" : ""}">${nf(p.pts)}</i>${mine || p.pts < 0 ? "" : `<small>${STOP[p.k]}${drop(p) >= over ? ` <em>Basta con esto.</em>` : ""}</small>`}</li>`).join("")}</ul></div>
   <footer>${mine ? "" : btn("alertgo", `Ver ${name}`, { cls: "main", data: { c } })}${btn("alertok", "Entendido", { cls: mine ? "main" : "" })}</footer>`;
   }
@@ -5985,6 +6158,8 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
         const best2 = defenseOptions(s, me, m.pid, orders).filter((o) => !o.off && !["replegar", "air", "navy"].includes(o.k)).sort((a, b) => b.hold - a.hold)[0], name = { reforzar: (o) => `Traer ${divs(o.n)}`, movilizar: (o) => `Movilizar ${divs(o.n)}`, resistir: () => "Resistir a toda costa" };
         add({ k: "peligro", hot: true, flag: m.foe, title: `Puedes perder ${PROVINCES[m.pid].name}`, tag: holdText(m.hold), body: `${N(m.foe)} tiene ${divs(m.troops)} al lado y tú ${m.own}.`, acts: `${best2 && best2.hold > m.hold + 0.02 ? btn("defend", name[best2.k](best2), { cls: "main", data: { k: best2.k, p: m.pid }, sub: best2.hold >= 1 ? "Quedaría a salvo" : `Subiría a ${holdText(best2.hold)}` }) : ""}${btn("sel", "Ver opciones", { data: { p: m.pid } })}`, go: { act: "sel", p: m.pid } });
       }
+      const near2 = nearMatter(u2);
+      if (near2) add({ k: "meta", ...near2, acts: btn("open", "Mis puntos", { data: { view: "hegemonia", k: "puntos" } }) + (near2.who ? btn("talk", `Hablar con ${N(near2.who)}`, { cls: "main", data: { c: near2.who } }) : ""), go: { act: "open", view: "gabinete", k: "asuntos" } });
       for (const p of s.proposals.filter((p2) => p2.to === me)) {
         const h = headline({ kind: "oferta", id: p.id, who: [p.from, me], treaty: p.kind, terms: p.terms }, me);
         const off = checkCommand(s, me, { t: "responder", id: p.id, accept: true });
@@ -6092,7 +6267,7 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
       return `<div class="${WAR2.has(o.t) ? "war" : ""}">${pic(o)}<span>${text(o)}${k ? `<small>${k}</small>` : ""}</span><button data-act="cancel" data-i="${i}" aria-label="Cancelar: ${text(o)}">${icon("cerrar")}</button></div>`;
     }).join("")}</div><p class="note">Todos los países actúan a la vez. Primero las habilidades y los refuerzos, luego los combates, y al final las obras, los bombardeos y los espías.</p></section>`;
   }
-  var ALWAYS = /* @__PURE__ */ new Set(["guerra", "traicion", "colapso", "renacer", "paz", "anexion", "aspirante", "aspirante_cae", "final", "sublevacion", "inicio", "secreto", "meta_baja"]);
+  var ALWAYS = /* @__PURE__ */ new Set(["guerra", "traicion", "colapso", "rendicion", "renacer", "sigue", "paz", "anexion", "aspirante", "aspirante_cae", "final", "sublevacion", "inicio", "secreto", "meta_baja"]);
   function relevant(s, me, e) {
     if (e.to && !e.to.includes(me)) return false;
     if (e.who?.includes(me) || ALWAYS.has(e.kind)) return true;
@@ -6215,7 +6390,7 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
   var countryOf = (u2) => u2.country ?? (u2.sel ? controller(u2.s, u2.sel) : u2.me);
   function countryTitle(u2) {
     const { s } = u2, c = countryOf(u2), alive = s.countries[c].alive, pos = ranking(s).findIndex((x) => x.c === c) + 1;
-    return { title: N(c), flag: c, sub: alive ? NATIONS[c].spec : "Sin territorio. Su gobierno sigue en el exilio", tags: alive ? [`${pos}.º con ${scoreOf(s, c).total} puntos`] : [] };
+    return { title: N(c), flag: c, sub: alive ? NATIONS[c].spec : "Sin territorio. Su gobierno sigue en el exilio", tags: alive ? [`${pos}.º con ${s.endless ? `${controlled(s, c).length} provincias` : `${scoreOf(s, c).total} puntos`}`] : [] };
   }
   function countryView(u2) {
     const { s, me } = u2, c = countryOf(u2);
@@ -6303,7 +6478,10 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
   ${st("hacienda", "dinero", `Dinero: ${nf(b.money)}, ${sg(r.net)} por turno`, nf(b.money), sg(r.net), r.net < 0)}${st("produccion", "recursos", `Recursos: ${nf(b.res)}, ${sg(r.res)} por turno`, nf(b.res), sg(r.res), r.res < 0)}${st("produccion", "industria", `Industria libre: ${b.cap} de ${cap}`, b.cap, `de ${cap}`, b.cap < 1)}`;
   }
   function race(u2, width) {
-    const { s, me } = u2, table = ranking(s).map((r, i) => ({ ...r, i, k: Math.min(1, r.ph / goalOf(s, r.c)) })), w = Math.max(200, width - 74), size = 34;
+    const { s, me } = u2, table = ranking(s).map((r, i) => {
+      const x = reach2(s, r);
+      return { ...r, i, ...x, k: Math.min(1, x.k) };
+    }), w = Math.max(200, width - 74), size = 34;
     const n = Math.max(3, Math.min(8, Math.floor(w / 74))), show = [...table].sort((a, b) => b.k - a.k || a.i - b.i).slice(0, n);
     if (!show.some((r) => r.c === me)) {
       const mine2 = table.find((r) => r.c === me);
@@ -6316,8 +6494,8 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
       line[i].x = Math.min(line[i].x, edge);
       edge = line[i].x - size - 2;
     }
-    const mine = table.find((r) => r.c === me), at = (r) => `${r.i + 1}.º ${N(r.c)}, ${r.ph} de ${goalOf(s, r.c)} puntos`, d = (c) => trend(s, c);
-    return `<button class="lane" data-act="open" data-view="hegemonia" data-k="tabla" aria-label="Clasificación. ${mine ? `Vas ${mine.i + 1}.º con ${mine.ph} puntos` : ""}"><i class="road"></i><i class="end">${icon("meta")}</i></button>${line.map((r) => `<button class="run ${r.c === me ? "me" : ""} ${r.k >= 1 ? "top" : ""} ${atWar(s, me, r.c) ? "war" : allied(s, me, r.c) ? "ok" : ""}" style="left:${(r.x + 4).toFixed(1)}px" data-act="${r.c === me ? "open" : "country"}" ${r.c === me ? 'data-view="hegemonia" data-k="puntos"' : `data-c="${r.c}"`} aria-label="${at(r)}" title="${at(r)}">${flag(r.c)}<b class="${d(r.c) > 0 ? "up" : d(r.c) < 0 ? "down" : ""}">${r.ph}</b></button>`).join("")}`;
+    const mine = table.find((r) => r.c === me), at = (r) => `${r.i + 1}.º ${N(r.c)}, ${r.n} de ${r.of} ${r.unit}`, d = (c) => trend(s, c);
+    return `<button class="lane" data-act="open" data-view="hegemonia" data-k="tabla" aria-label="Clasificación. ${mine ? `Vas ${mine.i + 1}.º con ${mine.n} ${mine.unit}` : ""}"><i class="road"></i><i class="end">${icon("meta")}</i></button>${line.map((r) => `<button class="run ${r.c === me ? "me" : ""} ${r.k >= 1 ? "top" : ""} ${atWar(s, me, r.c) ? "war" : allied(s, me, r.c) ? "ok" : ""}" style="left:${(r.x + 4).toFixed(1)}px" data-act="${r.c === me ? "open" : "country"}" ${r.c === me ? 'data-view="hegemonia" data-k="puntos"' : `data-c="${r.c}"`} aria-label="${at(r)}" title="${at(r)}">${flag(r.c)}<b class="${d(r.c) > 0 ? "up" : d(r.c) < 0 ? "down" : ""}">${r.n}</b></button>`).join("")}`;
   }
   var HOUSES = [["gabinete", "Gabinete", "ordenes"], ["produccion", "Producción", "fabrica"], ["hacienda", "Hacienda", "dinero"], ["desarrollo", "Desarrollo", "ciencia"], ["defensa", "Defensa", "escudo"], ["cancilleria", "Cancillería", "tratado"]];
   function street(u2) {
@@ -6350,9 +6528,12 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
   function ending(s, me) {
     const o = s.over, won = o.winner === me, table = ranking(s), pos = table.findIndex((r) => r.c === me) + 1, wars = s.log.filter((e) => e.kind === "batalla" && e.win && e.attacker === me).length, works2 = controlled(s, me).reduce((a, p) => a + s.provinces[p].works.length, 0);
     const podium = [table[1], table[0], table[2]].filter(Boolean);
-    return `<header>${flag(o.winner, "giant")}<h1>${won ? `${N(me)} alcanza la hegemonía` : o.how === "derrota" ? `${N(me)} sale del mapa` : `Gana ${N(o.winner)}`}</h1><p>${ENDING[o.how]} ${won ? "Se decreta feriado continental." : pos ? `Terminaste ${pos}.º, con ${table[pos - 1].ph} puntos.` : ""}</p></header>
-  <div class="podium">${podium.map((r) => `<div class="p${table.indexOf(r) + 1}">${flag(r.c, "xl")}<b>${N(r.c)}</b><i>${r.ph}</i></div>`).join("")}</div>
-  <div class="tally"><span><b>${o.turn}</b>turnos</span><span><b>${wars}</b>${wars === 1 ? "conquista tuya" : "conquistas tuyas"}</span><span><b>${works2}</b>${works2 === 1 ? "obra en pie" : "obras en pie"}</span></div>`;
+    const provs = controlled(s, me).length, left = aliveIds(s).length - 1, all = won && o.how === "ultimo";
+    const title = all ? `${N(me)} conquista el continente` : o.how === "retiro" ? `${N(me)} baja el telón` : null;
+    return `<header>${flag(o.winner, "giant")}<h1>${title ?? (won ? `${N(me)} alcanza la hegemonía` : o.how === "derrota" ? `${N(me)} sale del mapa` : `Gana ${N(o.winner)}`)}</h1><p>${ENDING[o.how]} ${o.how === "retiro" ? `${left === 1 ? "Queda 1 país" : `Quedan ${left} países`} por conquistar.` : won ? all ? "Las cumbres regionales ahora caben en una silla." : "Se decreta feriado continental." : s.endless ? `Habías ganado en el turno ${s.endless.since}. Eso no te lo quita nadie.` : pos ? `Terminaste ${pos}.º, con ${table[pos - 1].ph} puntos.` : ""}</p></header>
+  <div class="podium">${podium.map((r) => `<div class="p${table.indexOf(r) + 1}">${flag(r.c, "xl")}<b>${N(r.c)}</b><i>${s.endless ? r.provs : r.ph}</i></div>`).join("")}</div>
+  <div class="tally"><span><b>${o.turn}</b>turnos</span><span><b>${wars}</b>${wars === 1 ? "conquista tuya" : "conquistas tuyas"}</span><span><b>${provs}</b>${provs === 1 ? "provincia" : "provincias"}</span><span><b>${works2}</b>${works2 === 1 ? "obra en pie" : "obras en pie"}</span></div>
+  ${canGoOn(s, me) ? `<p class="onward"><b>¿Seguir?</b> Sin meta de puntos: hasta conquistar los ${COUNTRY_IDS.length} países o hasta que quieras.</p>` : ""}`;
   }
 
   // src/ui/app.js
@@ -6434,7 +6615,7 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
     level(opt.difficulty);
     const sv = loadSaved();
     $("seguir").hidden = !sv;
-    if (sv) $("seguir").innerHTML = `${flag(sv.state.config.humans[0])}<span>Continuar, turno ${sv.state.turn}</span>`;
+    if (sv) $("seguir").innerHTML = `${flag(sv.state.config.humans[0])}<span>${sv.state.over ? "Seguir tras la victoria" : "Continuar"}, turno ${sv.state.over ? sv.state.over.turn + 1 : sv.state.turn}</span>`;
     map.setMode("politico");
     map.setState(preview2, null);
     choose(u.me);
@@ -6520,7 +6701,7 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
     desarrollo: [() => ({ title: "Desarrollo", sub: "Inversión e investigación" }), growthView],
     defensa: [() => ({ title: "Defensa", sub: "Ejército, aviación y flota" }), defenseView],
     cancilleria: [() => ({ title: "Cancillería", sub: "Tratados, favores y espías" }), foreignView],
-    hegemonia: [() => ({ title: "Hegemonía", sub: "Quién va ganando y por qué" }), hegemonyView],
+    hegemonia: [() => ({ title: "Hegemonía", sub: u.s.endless ? "Cuánto continente te falta" : "Quién va ganando y por qué" }), hegemonyView],
     nacion: [() => ({ title: N(u.me), flag: u.me, sub: "Tu carácter, tu habilidad y tu secreto" }), nationView],
     provincia: [provinceTitle, provinceView],
     pais: [countryTitle, countryView]
@@ -6581,7 +6762,7 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
     clearTimeout(toastId);
     toastId = setTimeout(() => e.className = "", 3200);
   }
-  var save = () => u.s.over ? store.del(SAVE) : store.set(SAVE, u.host.save());
+  var save = () => u.s.over && !canGoOn(u.s, u.me) ? store.del(SAVE) : store.set(SAVE, u.host.save());
   function order(o) {
     const r = u.host.addOrder(u.me, o);
     if (!r.ok) {
@@ -6710,10 +6891,13 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
     const s = u.s, o = s.over;
     screen = "final";
     document.body.dataset.screen = "final";
-    store.del(SAVE);
+    save();
     $("toast").className = "";
     $("final").hidden = false;
     $("final-texto").innerHTML = ending(s, u.me);
+    const on = canGoOn(s, u.me);
+    $("sigue").hidden = !on;
+    $("otra").classList.toggle("go", !on);
     map.risks = {};
     map.works = false;
     finalPads();
@@ -6740,7 +6924,7 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
     replay = setInterval(() => {
       if (++t > u.s.over.turn || screen !== "final") return clearInterval(replay);
       historyAt(t);
-    }, 1100);
+    }, Math.max(120, Math.min(1100, 28e3 / u.s.over.turn)));
   }
   var armed = null;
   var ACT = {
@@ -6940,7 +7124,26 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
     },
     resume() {
       const h = loadSaved();
-      if (h) begin(h);
+      if (h) {
+        h.goOn(h.state.config.humans[0]);
+        begin(h);
+      }
+    },
+    /* Después de ganar: seguir sin meta y cerrarla cuando se quiera */
+    goon() {
+      clearInterval(replay);
+      if (!u.host.goOn(u.me)) return;
+      begin(u.host);
+      save();
+      toast("Sin meta: conquista el continente o ciérrala desde el menú.");
+    },
+    retire() {
+      $("menu").hidden = true;
+      if (timer.hold || !u.host.retire(u.me)) return;
+      u.s = u.host.state;
+      u.orders = [];
+      render();
+      showEnd();
     },
     again() {
       clearInterval(replay);
@@ -6948,6 +7151,8 @@ em.ok{color:var(--ok)}em.mid{color:#8f4e00}em.no{color:var(--war)}
     },
     replay: playHistory,
     menu() {
+      $("toast").className = "";
+      $("cerrar").hidden = !canRetire(u.s);
       $("menu").hidden = !$("menu").hidden;
     },
     quit() {

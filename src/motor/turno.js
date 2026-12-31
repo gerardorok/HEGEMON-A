@@ -95,6 +95,8 @@ export function resolveTurn(prev, ordersBy) {
   secretsTick(s);
   checkVictory(s);
   const events = s.log.filter(e => e.id >= first);
+  /* Una partida sin final no puede crecer sin fin: de lo antiguo se guardan las batallas y lo importante */
+  if (s.log.length > B.archive * 1.5) { const cut = s.log.length - B.archive; s.log = s.log.filter((e, i) => i >= cut || e.kind === 'batalla' || e.imp === 3); }
   if (!s.over) s.turn++;
   return { state: s, events, rejected };
 }

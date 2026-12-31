@@ -52,7 +52,7 @@ function showStart() {
   $('final').hidden = true; $('inicio').hidden = false; $('eleccion').scrollTop = 0;
   $('opciones').innerHTML = OPTIONS.map(([k, n, list]) => `<label><span>${n}</span><select id="op-${k}">${list.map(([v, t]) => `<option value="${v}" ${String(opt[k]) === String(v) ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`).join('');
   level(opt.difficulty);
-  const sv = loadSaved(); $('seguir').hidden = !sv; if (sv) $('seguir').innerHTML = `${flag(sv.state.config.humans[0])}<span>Continuar, turno ${sv.state.turn}</span>`;
+  const sv = loadSaved(); $('seguir').hidden = !sv; if (sv) $('seguir').innerHTML = `${flag(sv.state.config.humans[0])}<span>${sv.state.over ? 'Seguir tras la victoria' : 'Continuar'}, turno ${sv.state.over ? sv.state.over.turn + 1 : sv.state.turn}</span>`;
   map.setMode('politico'); map.setState(preview, null); choose(u.me); pads(); map.focus(Object.keys(PROVINCES), 1.04, true);
 }
 function loadSaved() { const t = store.get(SAVE); if (!t) return null; try { return Host.load(JSON.stringify(t)); } catch { return null; } }
@@ -86,7 +86,7 @@ function select(pid, { fly = false } = {}) {
 const VIEWS = {
   gabinete: [cabinetTitle, cabinetView], produccion: [() => ({ title: 'Producción', sub: 'Obras y mercado de recursos' }), productionView], hacienda: [() => ({ title: 'Hacienda', sub: 'Negocios y balance' }), treasuryView],
   desarrollo: [() => ({ title: 'Desarrollo', sub: 'Inversión e investigación' }), growthView], defensa: [() => ({ title: 'Defensa', sub: 'Ejército, aviación y flota' }), defenseView], cancilleria: [() => ({ title: 'Cancillería', sub: 'Tratados, favores y espías' }), foreignView],
-  hegemonia: [() => ({ title: 'Hegemonía', sub: 'Quién va ganando y por qué' }), hegemonyView], nacion: [() => ({ title: N(u.me), flag: u.me, sub: 'Tu carácter, tu habilidad y tu secreto' }), nationView], provincia: [provinceTitle, provinceView], pais: [countryTitle, countryView]
+  hegemonia: [() => ({ title: 'Hegemonía', sub: u.s.endless ? 'Cuánto continente te falta' : 'Quién va ganando y por qué' }), hegemonyView], nacion: [() => ({ title: N(u.me), flag: u.me, sub: 'Tu carácter, tu habilidad y tu secreto' }), nationView], provincia: [provinceTitle, provinceView], pais: [countryTitle, countryView]
 };
 const paintOf = () => (u.tab === 'provincia' && u.sel ? wallOf(M.controller(u.s, u.sel)) : u.tab === 'pais' ? wallOf(countryOf(u)) : u.tab === 'nacion' ? wallOf(u.me) : WALL[u.tab]);
 function render() {
@@ -114,7 +114,7 @@ function pads() {
   else { const top = Math.max(r('barra').bottom, $('aviso-meta').hidden ? 0 : r('aviso-meta').bottom) + 8; map.pad = wide ? { l: 64, r: u.open ? innerWidth - r('hoja').left + 10 : 14, t: top, b: innerHeight - r('calle').top + 6 } : { l: 8, r: 8, t: top, b: innerHeight - (u.open ? r('hoja').top : r('pie').top) + 6 }; }
 }
 let toastId; function toast(t, bad = false) { const e = $('toast'); e.textContent = t; e.className = bad ? 'bad on' : 'on'; clearTimeout(toastId); toastId = setTimeout(() => (e.className = ''), 3200); }
-const save = () => (u.s.over ? store.del(SAVE) : store.set(SAVE, u.host.save()));
+const save = () => (u.s.over && !M.canGoOn(u.s, u.me) ? store.del(SAVE) : store.set(SAVE, u.host.save()));      // una victoria se guarda: se puede seguir desde ahí
 function order(o) {
   const r = u.host.addOrder(u.me, o); if (!r.ok) { toast(r.error, true); return false; }
   u.orders = u.host.orders[u.me]; save(); return true;
@@ -182,13 +182,13 @@ function banner() {
 let replay = null;
 function finalPads() { const box = $('final').getBoundingClientRect(); map.pad = innerWidth >= 900 ? { l: box.right + 8, r: 10, t: 10, b: 10 } : { l: 8, r: 8, t: 10, b: innerHeight - box.top + 6 }; }
 function showEnd() {
-  const s = u.s, o = s.over; screen = 'final'; document.body.dataset.screen = 'final'; store.del(SAVE);
-  $('toast').className = ''; $('final').hidden = false; $('final-texto').innerHTML = ending(s, u.me); map.risks = {}; map.works = false;
+  const s = u.s, o = s.over; screen = 'final'; document.body.dataset.screen = 'final'; save();
+  $('toast').className = ''; $('final').hidden = false; $('final-texto').innerHTML = ending(s, u.me); const on = M.canGoOn(s, u.me); $('sigue').hidden = !on; $('otra').classList.toggle('go', !on); map.risks = {}; map.works = false;
   finalPads();
   const sl = $('linea'); sl.max = o.turn; sl.value = 0; map.sel = null; map.targets = null; map.orders = []; map.setMode('politico'); map.focus(Object.keys(PROVINCES), 1.04); playHistory();
 }
 function historyAt(t) { $('linea').value = t; $('linea-n').textContent = t ? `Turno ${t}` : 'Inicio'; map.battles = []; map.setState(mapAt(u.s, +t), u.me, { events: u.s.log.filter(e => e.turn === +t) }); }
-function playHistory() { clearInterval(replay); let t = 0; historyAt(0); replay = setInterval(() => { if (++t > u.s.over.turn || screen !== 'final') return clearInterval(replay); historyAt(t); }, 1100); }
+function playHistory() { clearInterval(replay); let t = 0; historyAt(0); replay = setInterval(() => { if (++t > u.s.over.turn || screen !== 'final') return clearInterval(replay); historyAt(t); }, Math.max(120, Math.min(1100, 28000 / u.s.over.turn))); }      // una partida larga se cuenta más rápido
 
 /* ───────── Eventos ───────── */
 let armed = null;
@@ -233,8 +233,12 @@ const ACT = {
   alertdef(d) { alerts.shift(); showAlert(); select(d.p, { fly: true }); },
   play() { store.set(PREFS, opt); const seed = store.get(PLAYED) || 0; store.set(PLAYED, seed + 1); begin(Host.create({ humans: [u.me], ...opt, seed })); save(); },   // cada partida reparte otros secretos y negocios
   choose(d) { choose(d.c); map.focus(M.HOME[d.c], 3); }, level(d) { level(d.k); },
-  resume() { const h = loadSaved(); if (h) begin(h); }, again() { clearInterval(replay); showStart(); }, replay: playHistory,
-  menu() { $('menu').hidden = !$('menu').hidden; }, quit() { $('menu').hidden = true; showStart(); }
+  resume() { const h = loadSaved(); if (h) { h.goOn(h.state.config.humans[0]); begin(h); } },
+  /* Después de ganar: seguir sin meta y cerrarla cuando se quiera */
+  goon() { clearInterval(replay); if (!u.host.goOn(u.me)) return; begin(u.host); save(); toast('Sin meta: conquista el continente o ciérrala desde el menú.'); },
+  retire() { $('menu').hidden = true; if (timer.hold || !u.host.retire(u.me)) return; u.s = u.host.state; u.orders = []; render(); showEnd(); },
+  again() { clearInterval(replay); showStart(); }, replay: playHistory,
+  menu() { $('toast').className = ''; $('cerrar').hidden = !M.canRetire(u.s); $('menu').hidden = !$('menu').hidden; }, quit() { $('menu').hidden = true; showStart(); }
 };
 function refresh() { u.s = u.host.state; map.setState(u.s, u.me); counsel(); save(); resetDraft(); render(); }
 function heed(t, quiet = false) {

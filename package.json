@@ -1,6 +1,6 @@
 {
   "name": "hegemonia",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "Estrategia geopolítica por turnos simultáneos en América Latina",
   "type": "module",

@@ -2,7 +2,7 @@
 import { B } from '../datos/balance.js';
 import { PROVINCES } from '../datos/provincias.js';
 import { wreck } from './obras.js';
-import { invalidateHoldings, NEIGHBORS, CAPITAL, controller, controlled, atWar, emit, rel, others, clamp } from './estado.js';
+import { invalidateHoldings, NEIGHBORS, HOME, CAPITAL, allied, controller, controlled, atWar, emit, rel, others, clamp } from './estado.js';
 
 export const garrisonNeed = pid => Math.ceil(B.garrison.base + B.garrison.perEco * PROVINCES[pid].eco);
 
@@ -98,8 +98,28 @@ export function resistance(s) {
   }
 }
 
+/* Rendición, solo cuando se sigue jugando sin meta: quien lleva unos turnos sin capital y conserva menos de la mitad de sus provincias de origen entrega todo a quien la tiene.
+   Una persona nunca se rinde: aguanta hasta su última provincia. Devuelve ante quién se rendiría c, o null */
+export function surrenderTo(s, c) {
+  const st = s.countries[c], cap = CAPITAL[c], x = controller(s, cap); if (!s.endless || !st.alive || st.human || x === c || !s.countries[x].alive || allied(s, c, x)) return null;
+  return s.turn - s.provinces[cap].since >= B.surrender.turns && HOME[c].filter(p => controller(s, p) === c).length < HOME[c].length * B.surrender.home ? x : null;
+}
+export function surrender(s) {
+  for (const c in s.countries) {
+    const x = surrenderTo(s, c); if (!x) continue; let n = 0;
+    for (const pid in s.provinces) {
+      const p = s.provinces[pid], held = controller(s, pid) === c; if (!held && p.owner !== c) continue;
+      const to = !held ? p.occupier : p.owner !== c && p.owner !== x && s.countries[p.owner].alive ? p.owner : x;      // lo que ocupaba a un tercero vuelve a su dueño; lo que otros ya le ocupan, se lo quedan
+      if (held) { p.troops = 0; if (to === x) n++; }
+      setControl(s, pid, to, null, to === x ? 'rendida' : 'liberada', to === x ? x : held ? x : to); p.entrench = 1;
+    }
+    emit(s, 'rendicion', 'critica', 3, { who: [c, x], n, prov: CAPITAL[c] });
+  }
+}
+
 /* Países sin territorio: colapsan. Si una sublevación les devuelve una provincia, renacen. */
 export function census(s) {
+  if (s.endless) surrender(s);
   for (const c in s.countries) {
     const st = s.countries[c], has = controlled(s, c).length > 0;
     if (st.alive && !has) {

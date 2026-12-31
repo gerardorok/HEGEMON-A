@@ -102,7 +102,7 @@ export const B = {
   callTurns: 2,
   drift: 2,
   /* Quien va primero carga con las sospechas de todos los que no son sus aliados */
-  pressure: { from: 30, trust: 20 },
+  pressure: { from: 30, trust: 20, share: 0.12 },      // share: sin meta, parte del continente desde la que un país empieza a inquietar
   aid: { amount: 10, trust: 9, max: 3 },     // ayuda económica: dinero por envío (a escala), confianza ganada, envíos por turno
   penalties: {
     war: { reputation: 6, trust: 45 },
@@ -132,6 +132,8 @@ export const B = {
   fall: { from: 30, step: 1, min: 10 },
   secret: 15,                // PH del objetivo secreto cumplido
   hold: 2,                   // turnos que hay que sostenerlos
+  surrender: { turns: 2, home: 0.5 },      // sin meta: turnos sin capital y parte de su tierra de origen por debajo de la que un país se rinde
+  archive: 4000,             // titulares que se guardan enteros
   domination: 0.4,           // parte del valor económico del mapa
   objectives: {
     crecimiento: { tiers: [2, 3.4, 5], pts: [10, 20, 30] },
@@ -160,11 +162,12 @@ export const PERSONALITY_ORDER = Object.keys(PERSONALITIES);
 
 /* ── Dificultad: cambia cómo razona la IA, nunca lo que recibe ──
    margin = puntos de más que necesitan los rivales de una persona para ganar · calm = primeros turnos sin que le declaren la guerra · foes = con tantas guerras abiertas, la IA no le declara otra: reglas a la vista en la pantalla de inicio
+   rally = coalición contra quien está por ganar: at = desde qué parte de su meta reaccionan · max = cuántos se suman por encima de foes · busy = guerras que pueden tener ya abiertas · trust = confianza con la que se quedan en casa · dare = cuánto rebajan su prudencia
    works = obras que ordena de una vez · advice = la persona tiene gabinete que le sugiere jugadas
    cabinet = cada cuántos turnos se acuerda de firmar negocios, usar su habilidad y elegir investigación */
 export const DIFFICULTIES = {
-  principiante: { name: 'Principiante', margin: 35, calm: 8, foes: 1, advice: true, offers: 2, projects: 1, cabinet: 4, works: 1, ratio: 1.9, maxAttacks: 1, flank: false, mass: false, reserve: 1.3, spend: 0.4, score: 0.2, contain: 0.4, coordinate: false, stand: 0, warDesire: 0.55, hint: 'Prudente y despistada: ataca poco, por un solo lado, y deja dinero sin gastar.', help: 'Tus rivales necesitan 35 puntos más que tú para ganar, no te declaran la guerra en los 8 primeros turnos y nunca te atacan si ya estás en otra guerra.' },
-  normal: { name: 'Normal', margin: 20, calm: 4, foes: 2, advice: true, offers: 2, projects: 2, cabinet: 4, works: 1, ratio: 1.4, maxAttacks: 2, flank: true, mass: false, reserve: 1, spend: 0.55, score: 0.6, contain: 0.8, coordinate: false, stand: 1, warDesire: 1, hint: 'Juega con sentido común y cumple lo que firma, casi siempre.', help: 'Tus rivales necesitan 20 puntos más que tú para ganar, no te declaran la guerra en los 4 primeros turnos y no la empiezan si ya tienes dos abiertas.' },
-  experto: { name: 'Experto', margin: 15, calm: 3, foes: 3, offers: 3, projects: 5, cabinet: 1, works: 2, ratio: 1.22, maxAttacks: 4, flank: true, mass: true, reserve: 0.85, spend: 1, score: 1, contain: 1, coordinate: false, stand: 2, warDesire: 1.1, hint: 'Concentra tropas antes de atacar y frena a quien va ganando.', help: 'Tus rivales necesitan 15 puntos más que tú para ganar, no te declaran la guerra en los 3 primeros turnos y no la empiezan si ya tienes tres abiertas.' },
-  extremo: { name: 'Extremo', margin: 0, calm: 0, foes: 0, offers: 4, projects: 5, cabinet: 1, works: 3, ratio: 1.12, maxAttacks: 8, flank: true, mass: true, reserve: 0.7, spend: 1, score: 1.3, contain: 1.3, coordinate: true, stand: 3, warDesire: 1.2, hint: 'Coordina a sus aliados y huele la debilidad a tres fronteras.', help: 'Sin ventajas: todos necesitan los mismos puntos y nadie espera a que estés listo.' }
+  principiante: { name: 'Principiante', margin: 40, calm: 8, foes: 1, rally: { at: 1, max: 1, busy: 0, trust: 40, dare: 0.8 }, advice: true, offers: 2, projects: 1, cabinet: 4, works: 1, ratio: 1.9, maxAttacks: 1, flank: false, mass: false, reserve: 1.3, spend: 0.4, score: 0.2, contain: 0.4, coordinate: false, stand: 0, warDesire: 0.55, hint: 'Prudente y despistada: ataca poco, por un solo lado, y deja dinero sin gastar.', help: 'Tus rivales necesitan 40 puntos más que tú para ganar, no te declaran la guerra en los 8 primeros turnos y no te atacan si ya estás en otra guerra. Si llegas a la meta, un vecino que desconfíe mucho de ti puede sumarse para impedirlo.' },
+  normal: { name: 'Normal', margin: 28, calm: 4, foes: 2, rally: { at: 0.95, max: 2, busy: 1, trust: 50, dare: 0.82 }, advice: true, offers: 2, projects: 2, cabinet: 4, works: 1, ratio: 1.4, maxAttacks: 2, flank: true, mass: false, reserve: 1, spend: 0.55, score: 0.6, contain: 0.8, coordinate: false, stand: 1, warDesire: 1, hint: 'Juega con sentido común y cumple lo que firma, casi siempre.', help: 'Tus rivales necesitan 28 puntos más que tú para ganar, no te declaran la guerra en los 4 primeros turnos y no la empiezan si ya tienes dos abiertas. Cuando estés a punto de ganar, hasta dos más pueden venir a impedirlo si no confían en ti.' },
+  experto: { name: 'Experto', margin: 20, calm: 3, foes: 3, rally: { at: 0.9, max: 3, busy: 1, trust: 60, dare: 0.85 }, offers: 3, projects: 5, cabinet: 1, works: 2, ratio: 1.22, maxAttacks: 4, flank: true, mass: true, reserve: 0.85, spend: 1, score: 1, contain: 1, coordinate: false, stand: 2, warDesire: 1.1, hint: 'Concentra tropas antes de atacar y frena a quien va ganando.', help: 'Tus rivales necesitan 20 puntos más que tú para ganar, no te declaran la guerra en los 3 primeros turnos y no la empiezan si ya tienes tres abiertas. Cuando te acerques a la meta, hasta tres más irán por ti si no se fían.' },
+  extremo: { name: 'Extremo', margin: 0, calm: 0, foes: 0, rally: { at: 0.85, max: 99, busy: 2, trust: 70, dare: 0.88 }, offers: 4, projects: 5, cabinet: 1, works: 3, ratio: 1.12, maxAttacks: 8, flank: true, mass: true, reserve: 0.7, spend: 1, score: 1.3, contain: 1.3, coordinate: true, stand: 3, warDesire: 1.2, hint: 'Coordina a sus aliados y huele la debilidad a tres fronteras.', help: 'Sin ventajas: todos necesitan los mismos puntos y nadie espera a que estés listo. Si te ven cerca de ganar, irán por ti todos los que no confíen en ti.' }
 };

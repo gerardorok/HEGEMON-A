@@ -132,7 +132,7 @@ async function alarm(name, w, h, mobile) {
   const calm = async () => { while (await p.isVisible('#alerta')) await p.click('[data-act=alertok]'); };      // detrás puede venir el aviso de una provincia en peligro
   const read = () => p.innerText('#alerta-caja');
   await rig('CHL'); await next();
-  assert.match(await read(), /Chile llegó a \d+ puntos/); assert.match(await read(), /este turno y el siguiente con 90 o más, gana/); assert.match(await read(), /Vanguardia tecnológica/);
+  assert.match(await read(), /Chile llegó a \d+ puntos/); assert.match(await read(), /este turno y el siguiente con 98 o más, gana/); assert.match(await read(), /Vanguardia tecnológica/);
   const sums = () => state(p, () => { const t = document.querySelector('#alerta-caja'), n = [...t.querySelectorAll('li i')].reduce((a, i) => a + +i.textContent.replace('−', '-'), 0); return [n, +t.innerText.match(/(\d+) puntos/)[1]]; });
   let [listed, total] = await sums(); assert.equal(listed, total, 'la lista suma lo que dice el título'); await shot(p, name + '-1');
   const left = await state(p, H => H.timer.left); await p.waitForTimeout(900); assert.equal(await state(p, H => H.timer.left), left, 'el reloj espera mientras se lee');
@@ -146,7 +146,19 @@ async function alarm(name, w, h, mobile) {
   await rig('COL'); await next(); assert.match(await read(), /Llegaste a \d+ puntos/); [listed, total] = await sums(); assert.equal(listed, total, 'también cuando hay puntos en contra'); assert.ok(await p.isHidden('[data-act=alertgo]')); await shot(p, name + '-4'); await calm(); assert.match(await p.innerText('#aviso-meta'), /Ganas en 2 turnos si aguantas/);
   await rig('COL'); await next(); assert.match(await read(), /Aguanta este turno y ganas/); await calm();
   await rig('COL'); await p.click('#terminar'); await p.waitForSelector('#final:not([hidden])', { timeout: 6000 }); assert.match(await p.innerText('#final-texto'), /Colombia alcanza la hegemonía/);
+  await onward(p, name);
   assert.deepEqual(p.errs, []); console.log(`✔ alerta de hegemonía (${name})`);
+}
+/* Después de ganar: seguir sin meta, recargar en medio, cerrar la partida desde el menú y retomarla */
+async function onward(p, name) {
+  await p.waitForTimeout(700); await shot(p, name + '-5-final'); assert.match(await p.innerText('#final-texto'), /¿Seguir\? Sin meta de puntos/); const turn = await state(p, H => H.u.s.over.turn + 1);
+  await p.reload(); await p.waitForFunction(() => window.HEGEMONIA); assert.match(await p.innerText('#seguir'), new RegExp('Seguir tras la victoria, turno ' + turn), 'la victoria queda guardada'); await p.click('#seguir'); assert.equal(await state(p, H => H.u.s.over), null);
+  assert.match(await p.innerText('.run.me b'), new RegExp('^' + await state(p, H => H.M.controlled(H.u.s, H.u.me).length) + '$'), 'la carrera cuenta provincias');
+  const end = async () => { await p.click('#terminar'); if (await state(p, H => H.timer.hold)) { await p.waitForSelector('#alerta:not([hidden])'); while (await p.isVisible('#alerta')) await p.locator('#alerta footer button').last().click(); } };
+  for (let i = 0; i < 3; i++) await end(); assert.equal(await state(p, H => H.u.s.turn), turn + 3); assert.equal(await state(p, H => H.u.s.over), null); assert.ok(await p.isHidden('#aviso-meta'));
+  await visit(p, 'hegemonia'); assert.match(await p.innerText('#cuerpo'), /de 138 provincias/); assert.match(await p.innerText('#cuerpo'), /Quedan \d+ países además del tuyo/); await shot(p, name + '-6-sin-meta');
+  await p.click('[data-act=menu]'); await shot(p, name + '-7-menu'); await p.click('#cerrar'); await p.waitForSelector('#final:not([hidden])'); assert.match(await p.innerText('#final-texto'), /Colombia baja el telón/); await p.waitForTimeout(500); await shot(p, name + '-8-retiro');
+  assert.ok(await p.evaluate(() => { const r = document.querySelector('#sigue').getBoundingClientRect(); return r.bottom <= innerHeight && r.top > 0; }), 'el botón de seguir se ve entero sin desplazarse'); await p.click('#sigue'); assert.equal(await state(p, H => H.u.s.turn), turn + 3, 'se retoma donde estaba'); await end(); assert.equal(await state(p, H => H.u.s.turn), turn + 4);
 }
 /* Tomar una provincia, ver que peligra, defenderla con un toque y conservarla. Y si se pierde otra, saber por qué */
 async function siege(name, w, h, mobile) {
