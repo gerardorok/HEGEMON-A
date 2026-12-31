@@ -81,6 +81,7 @@ export class Host {
   save() { return JSON.stringify({ state: this.state, orders: this.orders }); }
   static load(text) {
     const d = JSON.parse(text);
+    if (d.state?.v === 4) { d.state.v = M.VERSION; for (const p in d.state.provinces) d.state.provinces[p].works ??= []; }      // partidas de antes de las obras
     if (d.state?.v !== M.VERSION) return null;
     const h = new Host(d.state); h.orders = d.orders; h.prune();
     return h;

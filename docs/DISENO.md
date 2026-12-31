@@ -1,4 +1,4 @@
-# HEGEMONÍA · Diseño, Fases 1 y 2
+# HEGEMONÍA · Diseño, Fases 1 y 2, versión 0.3
 
 > No gana necesariamente el país más fuerte. Gana el que mejor entiende el tablero.
 
@@ -21,11 +21,11 @@ Este documento responde a los diez puntos del prompt maestro (sección 24). Se e
 ## 1. Arquitectura técnica
 
 ```
-src/datos/     países, carácter nacional, tecnologías, objetivos secretos, provincias, geometría, balance, textos   (solo datos)
-src/motor/     reglas: turno, economía, negocios, militar, territorio, diplomacia, habilidades, investigación, inteligencia, objetivos   (sin DOM, sin reloj, sin azar)
-src/ia/        decide órdenes leyendo el mismo estado que un humano; usa las mismas órdenes
+src/datos/     países, banderas, carácter nacional, tecnologías, objetivos secretos, provincias, productos, geometría, balance, textos   (solo datos)
+src/motor/     reglas: turno, economía, obras, negocios, militar, territorio, diplomacia, habilidades, investigación, inteligencia, objetivos   (sin DOM, sin reloj, sin azar)
+src/ia/        decide órdenes leyendo el mismo estado que un humano; usa las mismas órdenes. El asesor propone jugadas a la persona con ese mismo criterio
 src/partida/   anfitrión: reúne órdenes, llama a la IA, resuelve, guarda. En multijugador, esto es el servidor
-src/ui/        mapa en canvas, paneles y avisos. Lee el estado y envía órdenes; nunca calcula resultados
+src/ui/        mapa en canvas y un archivo por ministerio. Lee el estado y envía órdenes; nunca calcula resultados
 ```
 
 - JavaScript con módulos ES, **sin dependencias en ejecución**. Funciona en ordenador y móvil.
@@ -41,7 +41,7 @@ Cada turno se reparten tres bienes escasos entre fines que compiten:
 
 - **Dinero**: inversiones, tropas, mantenimiento, ayuda exterior y anexiones.
 - **Recursos**: reclutar, fortificar y atacar. Una guerra larga los agota.
-- **Capacidad industrial**: cuánto se puede construir **o** reclutar por turno. No se acumula.
+- **Industria**: cuánto se puede construir **o** reclutar por turno. No se acumula.
 
 Seis áreas de inversión: Economía, Ejército, Tecnología, Infraestructura, Diplomacia e Inteligencia. El coste se escala al tamaño del país para que desarrollarse cueste a todos un esfuerzo parecido.
 
@@ -63,7 +63,7 @@ estado
  ├ config        segundos, meta, dificultad, variante, rivales activos…
  ├ turn, over
  ├ countries[id] money, res, dev{eco,mil,tec,inf,dip,int}, air, navy, techs[], study, deals[], curses[], intel{}, secret, reputation, influence, ai{…}
- ├ provinces[id] owner, occupier, troops, fort, entrench, battleTurn, resistance, history[]
+ ├ provinces[id] owner, occupier, troops, works[], fort, entrench, battleTurn, resistance, history[]
  ├ relations[a|b] trust, base, treaty (alianza | pacto | nada), since, trade, favor, asked, war, truceUntil
  ├ proposals[]   ofertas y peticiones pendientes de respuesta
  ├ calls[]       llamadas a los aliados y promesas de entrar en guerra
@@ -84,7 +84,7 @@ Durante el turno se planifican órdenes (se pueden cancelar) y se negocia (con e
 2. Mercado, negocios, investigación, inversiones, fortificaciones y pago de reclutas.
 3. Movimientos propios, reservistas y órdenes de resistir (todo llega **antes** del combate).
 4. Combates, de mayor a menor fuerza atacante, con la aviación y la flota asignadas. Si dos ejércitos se atacan mutuamente, avanza solo el más fuerte. Después, bombardeos y bloqueos.
-5. Anexiones, resistencia en zonas ocupadas, llegada de reclutas y operaciones secretas.
+5. Anexiones, resistencia en zonas ocupadas, llegada de reclutas, obras terminadas y operaciones secretas.
 6. Cobro de negocios, ingresos, mantenimiento y deserciones por impago.
 7. Confianza, objetivos, puntos de hegemonía y final de partida.
 
@@ -102,6 +102,22 @@ Los empates se deshacen por identificador, nunca por azar.
 | Anexionada | 80 % | dos turnos de ocupación sin combates, pago único y desgaste de reputación |
 
 La **estabilidad** se calcula: baja al perder la capital, al tener provincias ocupadas y con guerras largas. Baja los ingresos y empuja a negociar. Si no se puede pagar el mantenimiento, las tropas desertan: nunca hay dinero negativo.
+
+### Obras: producir en lugar de esperar
+
+Al principio los recursos llegaban solos y daba igual lo que hicieras. Ahora cada provincia tiene dos huecos (tres en la capital) y en cada uno cabe una obra. La cadena obliga a elegir: la tierra da recursos, las fábricas los gastan para hacer dinero y los polígonos permiten hacer más por turno.
+
+| Obra | Cuesta | Da cada turno | Qué pide pensar |
+|---|---|---|---|
+| Explotación | 8 dinero, 2 industria | recursos: 0,8 más la mitad de la riqueza natural | rinde mucho más donde la tierra es buena |
+| Fábrica | 13 dinero, 3 recursos, 2 industria | dinero: 2 más el 30 % del valor económico | consume 1 recurso |
+| Polígono industrial | 9 dinero, 2 recursos, 1 industria | industria: 1 más el 35 % de la industria local | no da dinero, da capacidad de actuar |
+
+- Una provincia con todos los huecos dedicados a lo mismo se especializa y rinde un 20 % más.
+- Cada obra encarece las siguientes: con una por provincia de media, cuestan la mitad más. Solo cabe una por provincia y turno.
+- Si faltan recursos, las fábricas trabajan a medias.
+- Quien conquista una provincia destruye su última obra y se queda el resto. Un bombardeo que daña la fortificación también derriba una.
+- Las 138 provincias tienen su producto real (`src/datos/productos.js`): café en Antioquia, cobre en Antofagasta, petróleo en Zulia. Cambia el nombre y el relato, no la cuenta.
 
 **El dinero se mueve.** Cuatro fuentes piden una decisión cada turno:
 
@@ -132,20 +148,23 @@ La fórmula se ajustó con miles de ataques ensayados en partidas de IA y se com
 | En guerra | Anunciado | Real |
 |---|---|---|
 | Casi perdidos | 3 % | 3 % |
-| 40–49 % | 44 % | 44 % |
-| 60–69 % | 65 % | 63 % |
-| 70–79 % | 76 % | 67 % |
-| 80–89 % | 84 % | 89 % |
-| 90–94 % | 93 % | 96 % |
+| 20–29 % | 26 % | 26 % |
+| 30–39 % | 36 % | 43 % |
+| 40–49 % | 43 % | 46 % |
+| 50–59 % | 54 % | 57 % |
+| 60–69 % | 65 % | 53 % |
+| 70–79 % | 75 % | 71 % |
+| 80–89 % | 85 % | 83 % |
+| 90–94 % | 93 % | 90 % |
 | 95–99 % | 98 % | 93 % |
 
-En los tramos con pocos casos (20–39 % y 50–59 %) la diferencia llega a unos 20 puntos. Un tercio de los ensayos lleva toda la aviación y la flota: ahí lo anunciado también se cumple, con hasta 12 puntos de diferencia. Está medido contra la IA; una persona puede reaccionar de otra forma.
+Cada tramo tiene entre 21 y 107 casos, salvo los casi perdidos, con 801. Un tercio de los ensayos lleva toda la aviación y la flota: ahí la diferencia suele quedarse en 10 puntos, y llega a 25 en el único tramo con menos de diez casos. Está medido contra la IA; una persona puede reaccionar de otra forma.
 
 ### Defender una provincia
 
 Un ataque solo usa tropas que ya están en una provincia vecina. Por eso el peor ataque posible de un enemigo se conoce con exactitud, y de ahí sale todo lo demás (`src/motor/defensa.js`):
 
-- Si ni ese ataque basta, la provincia está **a salvo** este turno frente a los países con los que ya hay guerra. No es una estimación: en 837 casos ensayados no cayó ninguna. Un tercero que declare la guerra ese mismo turno sí puede sorprender (pasó en 3 ensayos más, contados aparte), y la interfaz lo advierte.
+- Si ni ese ataque basta, la provincia está **a salvo** este turno frente a los países con los que ya hay guerra. No es una estimación: en 795 casos ensayados no cayó ninguna. Un tercero que declare la guerra ese mismo turno sí puede sorprender (pasó en 2 ensayos más, contados aparte), y la interfaz lo advierte.
 - Si basta, se muestra la **probabilidad de conservarla**. Depende de la ventaja enemiga, de si la provincia fue suya y de cuántas otras le tientan más.
 - Antes de atacar se anuncia también si lo tomado se podrá **conservar el turno siguiente**, con refuerzos y sin ellos.
 
@@ -163,14 +182,14 @@ La IA usa las mismas medidas, salvo en Principiante. Lo anunciado y lo ocurrido 
 
 | Conservar | Anunciado | Real | Casos |
 |---|---|---|---|
-| 40–49 % | 41 % | 35 % | 106 |
-| 50–59 % | 55 % | 71 % | 28 |
-| 60–69 % | 66 % | 67 % | 39 |
-| 70–79 % | 75 % | 65 % | 57 |
-| 80–89 % | 86 % | 85 % | 143 |
-| 90–94 % | 93 % | 95 % | 101 |
-| 95–99 % | 97 % | 95 % | 99 |
-| A salvo | 100 % | 100 % | 837 |
+| 40–49 % | 41 % | 39 % | 98 |
+| 50–59 % | 55 % | 63 % | 32 |
+| 60–69 % | 65 % | 66 % | 44 |
+| 70–79 % | 75 % | 55 % | 66 |
+| 80–89 % | 86 % | 82 % | 135 |
+| 90–94 % | 93 % | 94 % | 107 |
+| 95–99 % | 97 % | 98 % | 98 |
+| A salvo | 100 % | 100 % | 795 |
 
 ## 7. Diplomacia
 
@@ -192,7 +211,7 @@ Entrar en la guerra se le puede pedir a cualquier aliado; que acepte es otra cos
 
 **Reputación** mundial: atacar sin declarar guerra antes, romper un pacto o traicionar a un aliado cuestan cada vez más, y todos los testigos toman nota. Hay un máximo de tres alianzas y tres pactos por país, para que no se formen bloques invencibles.
 
-**Contra quien va primero.** La clasificación está siempre en pantalla. Desde los 30 puntos, el líder despierta un recelo creciente en todos los que no son sus aliados: la confianza se enfría, la IA le declara más guerras, lo espía, lo bloquea y evita venderle armas, y atacarlo se perdona más. Sus aliados no participan: tenerlos es la mejor defensa de un líder.
+**Contra quien va primero.** La carrera de banderas está siempre en pantalla. Desde los 30 puntos, el líder despierta un recelo creciente en todos los que no son sus aliados: la confianza se enfría, la IA le declara más guerras, lo espía, lo bloquea y evita venderle armas, y atacarlo se perdona más. Sus aliados no participan: tenerlos es la mejor defensa de un líder.
 
 ### Inteligencia y espionaje
 
@@ -204,11 +223,32 @@ Cada IA repite cuatro pasos: **leer** el tablero (amenazas, debilidades, líder)
 
 La dificultad cambia **cómo razona**, no cuánto recibe: umbral de riesgo, ofensivas e inversiones por turno, dinero que deja parado, flanqueo, concentración previa de tropas, búsqueda de puntos, frecuencia con que atiende el gabinete (negocios, ciencia y habilidad) y coordinación contra el líder. Ninguna recibe recursos extra.
 
+**Calibrar el nivel fácil.** El director perdió en Principiante y tenía razón: al medirlo, un jugador que invertía y firmaba tratados sin atacar no ganaba ninguna de 25 partidas. Había dos causas. Con 24 rivales corriendo a la vez, alguno llegaba siempre a la meta. Y varios vecinos atacaban al mismo tiempo: Brasil recibió 12 declaraciones de guerra en una sola partida. Empeorar más a la IA la volvía absurda, así que todos los niveles menos Extremo dan a la persona tres ventajas declaradas en la pantalla de inicio: los rivales necesitan más puntos, hay unos turnos de calma al empezar y con cierto número de guerras abiertas nadie le declara otra.
+
+| Nivel | margin | calm | foes | Pasivo | Corriente | Aconsejado | Experto |
+|---|---|---|---|---|---|---|---|
+| Principiante | 35 | 8 | 1 | 88 % | 80 % | 84 % | 84 % |
+| Normal | 20 | 4 | 2 | 28 % | 28 % | 48 % | 36 % |
+| Experto | 15 | 3 | 3 | 0 % | 4 % | 0 % | 16 % |
+| Extremo | 0 | 0 | sin tope | 0 % | 4 % | 0 % | 0 % |
+
+Porcentaje de victorias en 25 partidas, una por país (`npm run dificultad`). `margin` son los puntos de más que necesitan los rivales, `calm` los turnos iniciales sin declaraciones de guerra contra la persona y `foes` las guerras abiertas a partir de las que nadie le declara otra. *Pasivo* invierte y firma tratados sin atacar, *corriente* además negocia, se defiende cuando le avisan y ataca con un 80 % de éxito o más, *aconsejado* se defiende y negocia igual pero gobierna aplicando todo lo que sugiere el gabinete, y *experto* es la IA del nivel Extremo en el lugar de la persona. Con 25 partidas, cada cifra puede variar unos 8 puntos.
+
+El **asesor** (`src/ia/asesor.js`) propone en Principiante y Normal qué construir, investigar, firmar, reclutar o atacar. Cada consejo se aplica de un toque y se puede cancelar. Nunca empieza una guerra por su cuenta.
+
 ## 9. Interfaz
 
-Mapa a pantalla completa. Arriba, recursos, turno y reloj. A un lado (abajo en el móvil), un único panel que cambia según lo que tocas. Los avisos son visibles siempre y llevan sus respuestas incorporadas. Dos capas de color: política y de relaciones.
+Rehecha por completo en la versión 0.3. Antes había cinco pestañas con todo mezclado, y encontrar una acción exigía saber dónde vivía.
 
-**Identidad**: el mapa escolar de papelería («división política, con nombres») llevado a un tablero de guerra. Los acontecimientos se cuentan como titulares de prensa.
+**Identidad**: una calle de casas pintadas. Cada ministerio es una fachada con su color y su tejado, y el panel que abre lleva ese mismo color, así que siempre se sabe dónde se está. El rótulo es Londrina Solid, una letra sacada de los carteles de São Paulo. El panel de un país o de una provincia usa el color con que se ve en el mapa.
+
+- **Gabinete** es el punto de partida de cada turno: lo que espera respuesta (del más al menos urgente), los consejos, las órdenes dadas y los titulares. Cada asunto lleva sus botones.
+- **Un botón junto a «Terminar turno»** muestra siempre lo primero que conviene mirar, y va en rojo si puedes perder una provincia.
+- **La carrera a la hegemonía** corre arriba: cada bandera, en el punto que le falta para ganar. Los de cabeza y tú, siempre a la vista. Sustituye a la tabla.
+- **Banderas** en la carrera, la clasificación, la cancillería, las propuestas, los titulares, las provincias, la pantalla de inicio, el final y sobre cada capital en el mapa. Si una capital cambia de manos, cambia su bandera.
+- Con **Producción** abierta, el mapa enseña los huecos de cada provincia y tocar una la prepara para construir.
+- Dos capas de color en el mapa: política y de relaciones. En el móvil el panel sube desde abajo y el mapa se vuelve a encuadrar en lo que queda libre.
+- Nada mide menos de 13 píxeles y todo se puede tocar con el dedo (`npm run navegador` lo comprueba).
 
 | Situación | En el mapa |
 |---|---|
@@ -217,7 +257,7 @@ Mapa a pantalla completa. Arriba, recursos, turno y reloj. A un lado (abajo en e
 | Anexionada | color sólido del nuevo dueño; la frontera histórica queda punteada |
 | Disputada | cerco rojo por dentro de la provincia y frente activo en la frontera |
 
-**Peligro a la vista.** Una provincia que puede caer se señala en cuatro sitios: en el mapa, con su probabilidad bajo las tropas; en lo alto de los titulares; en una franja junto a «Terminar turno», y en el panel de la provincia, donde están las medidas con su efecto. La primera vez, además, el reloj se detiene y se explica. Si aun así se pierde, el titular dice cuántas divisiones faltaron.
+**Peligro a la vista.** Una provincia que puede caer se señala en cuatro sitios: en el mapa, con su probabilidad bajo las tropas; en lo alto de Gabinete, con la mejor defensa a un toque; en el botón junto a «Terminar turno», y en el panel de la provincia, donde están las medidas con su efecto. La primera vez, además, el reloj se detiene y se explica. Si aun así se pierde, el titular dice cuántas divisiones faltaron.
 
 ## 10. Victoria
 
@@ -250,13 +290,13 @@ Gana quien alcance la meta de 70 PH **y la sostenga dos turnos más** (cada paí
 
 36 partidas solo con IA (los nueve repartos de personalidades en las cuatro dificultades):
 
-- **Duración**: 17,7 turnos de media, entre 13 y 27: unos 27 minutos si se agota siempre el reloj de 90 s. Todas acabaron por hegemonía.
-- **Liderato**: el primer puesto cambia de manos 10 veces por partida y quien lo ocupa recibe 3,7 declaraciones de guerra. Hay 3,6 alertas de hegemonía y casi la mitad se frena. El ganador termina con 83 puntos y el segundo, con 74.
-- **Alianzas**: 37 favores y 6,5 promesas de entrar en guerra por partida; 3,4 negativas a devolver un favor. De 28 guerras, 11 se declaran por un aliado.
-- **Países**: ganan alguna vez 19 de 25; el máximo es Argentina, con el 17 %. Chile, Honduras, Brasil, Guayana Francesa, Guatemala y Guyana no ganaron ninguna, y las tres últimas son las más débiles (puesto medio 18 de 25). Brasil tiene el mayor ejército, pero crecer contra su propio punto de partida le cuesta más que a nadie.
-- **Personalidades**: entre 0,4 (comercial) y 1,8 (aislacionista) veces las victorias esperables. Con 36 partidas, la cifra oscila bastante de una tanda a otra.
-- **Objetivos secretos**: se cumplen entre el 23 % y el 66 % de las veces. Los más fáciles son mantener alianzas y espiar sin huellas; los más difíciles, el ejército disuasorio y las investigaciones.
-- **Dificultad** (puesto medio, de 25, de un jugador que invierte sin plan y nunca ataca): Principiante 10,6 · Normal 14,9 · Experto 16,4 · Extremo 17,3. Uno que juega tan bien como la IA extrema gana 16 de 25 partidas en Principiante, 7 de 50 en Normal y 1 de 25 en Experto y en Extremo.
+- **Duración**: 19,6 turnos de media, entre 13 y 39: menos de media hora si se agota siempre el reloj de 90 s. Todas acabaron por hegemonía.
+- **Liderato**: el primer puesto cambia de manos 10 veces por partida y quien lo ocupa recibe 2,6 declaraciones de guerra. Hay 3,5 alertas de hegemonía y casi la mitad se frena. El ganador termina con 80 puntos y el segundo, con 70.
+- **Alianzas**: 37 favores y 7 promesas de entrar en guerra por partida; 3 negativas a devolver un favor. De 29 guerras, 11 se declaran por un aliado.
+- **Países**: ganan alguna vez 16 de 25; el máximo es Argentina, con el 19 %. Los más débiles son Nicaragua y El Salvador (puesto medio 20 y 18 de 25). Brasil tiene el mayor ejército, pero crecer contra su propio punto de partida le cuesta más que a nadie.
+- **Personalidades**: entre 0,4 (expansionista) y 2,5 (tecnológica) veces las victorias esperables. Con 36 partidas, la cifra oscila bastante de una tanda a otra, pero la tecnológica es hoy la más fuerte y la primera candidata a retocar.
+- **Objetivos secretos**: se cumplen entre el 13 % y el 61 % de las veces. Los más fáciles son mantener tres alianzas y el colchón de dinero; el más difícil, cerrar 14 negocios.
+- **Dificultad**: la tabla de victorias por nivel está en la sección 8.
 
 Una corrección de la Fase 1: las primeras simulaciones decían que Venezuela era la más débil, y era un error de medida. En las partidas sin jugador, el último país de la lista se quedaba siempre «neutral», y era ella.
 
@@ -276,6 +316,12 @@ Tres cambios nacieron de las mediciones de la Fase 1: Vanguardia e Influencia pa
 3. IA que juega partidas completas contra sí misma; ajuste de balance con simulaciones.
 4. Interfaz, reloj, avisos y guardado.
 5. Verificación en navegador de los ocho pasos obligatorios del sistema territorial y de partidas completas en ordenador y móvil (`npm run navegador`).
+
+## Versión 0.3: dificultad, obras e interfaz
+
+1. Obras por provincia y productos reales, usadas también por la IA.
+2. Dificultad medida con cuatro jugadores tipo y corregida; asesor en los niveles suaves.
+3. Interfaz nueva por ministerios, con las banderas de los 25 países.
 
 ## Fase 2 (completada)
 

@@ -1,11 +1,11 @@
 /* Estado de la partida: creación y consultas básicas. Sin DOM, sin reloj y sin azar. */
-import { B, PERSONALITY_ORDER } from '../datos/balance.js';
+import { B, DIFFICULTIES, PERSONALITY_ORDER } from '../datos/balance.js';
 import { COUNTRIES, COUNTRY_IDS, COUNTRY_LIST } from '../datos/paises.js';
 import { PROVINCES, PROVINCE_LIST, SEA_LINKS } from '../datos/provincias.js';
 import { LAND_LINKS, MAP } from '../datos/mapa.js';
 import { NATIONS } from '../datos/naciones.js';
 
-export const VERSION = 4;
+export const VERSION = 5;
 
 /* ───────── Vecindades (fijas) ───────── */
 export const NEIGHBORS = Object.fromEntries(PROVINCE_LIST.map(p => [p.id, []]));
@@ -115,10 +115,12 @@ export const personalityFor = (c, variant) => {
 
 export function createGame(cfg = {}) {
   const config = { ...DEFAULT_CONFIG, ...cfg };
+  const level = config.humans.length ? DIFFICULTIES[config.difficulty] : {};
+  config.margin ??= level.margin || 0; config.calm ??= level.calm || 0; config.foes ??= level.foes || 0;
   for (const h of config.humans) if (!COUNTRIES[h]) throw new Error('País desconocido: ' + h);
   const active = pickActive(config.humans, config.activeRivals), f = B.startFactor[config.start] ?? 1;
   const s = { v: VERSION, config, turn: 1, over: null, countries: {}, provinces: {}, relations: {}, proposals: [], calls: [], log: [], nextId: 1, scores: {}, claims: {}, market: { price: B.market.price, last: B.market.price } };
-  for (const p of PROVINCE_LIST) s.provinces[p.id] = { owner: p.origin, occupier: null, since: 1, troops: 0, fort: p.fort, entrench: 1, battleTurn: -9, resistance: 0, history: [] };
+  for (const p of PROVINCE_LIST) s.provinces[p.id] = { owner: p.origin, occupier: null, since: 1, troops: 0, fort: p.fort, entrench: 1, battleTurn: -9, resistance: 0, works: [], history: [] };
   invalidateHoldings(s);
   for (const c of COUNTRY_LIST) {
     const human = config.humans.includes(c.id);

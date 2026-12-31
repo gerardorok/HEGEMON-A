@@ -6,20 +6,35 @@ Estrategia geopolítica por turnos simultáneos sobre el mapa de América Latina
 
 ## Cómo se juega
 
-1. Elige país en el mapa o en la lista y pulsa «Gobernar».
+1. Elige país por su bandera o en el mapa, elige dificultad y pulsa «Gobernar».
 2. En cada turno todos planifican a la vez. Reparte dinero, recursos y capacidad industrial entre inversión, ciencia, tropas y diplomacia.
-3. Cada país tiene una virtud, un defecto y una habilidad propia. La virtud crece y el defecto se corrige con cada avance tecnológico; sin capital, se pierden la virtud y sus mejoras.
-4. En **Gobierno › Dinero** hay tres negocios distintos cada turno y puedes firmar uno. El mercado de recursos sube con las guerras y el comercio rinde más cuanto mayor es la confianza.
-5. En **País** ves el nivel de confianza con cada uno, por qué sube o baja y qué aceptaría. A un aliado puedes pedirle dinero, recursos, tropas o que entre en tu guerra. Cada ayuda es un favor que luego te reclamará.
-6. La **clasificación** está siempre a la vista. Quien va primero despierta recelo en todos los que no son sus aliados, y atacarlo cuesta menos reputación.
-7. Toca una provincia extranjera vecina para preparar un ataque: verás tu porcentaje de éxito y qué tendría que hacer el rival para arruinarlo. No hay dados: el porcentaje mide si llegan sus refuerzos a tiempo.
-8. Antes de atacar verás también si podrás **conservar** lo que tomes. Una provincia recién ocupada es frágil: cuando algo tuyo corre peligro, el mapa, los titulares y una franja junto a «Terminar turno» te lo dicen. Toca «Defender» y elige: traer refuerzos, pedir tropas a un aliado, cubrirte con aviación o flota, movilizar reservistas, resistir a toda costa, replegarte o negociar. Cada opción muestra en cuánto deja la provincia, y todo llega antes del combate.
-9. Lo conquistado queda **ocupado**: rinde poco y exige guarnición. Tras dos turnos sin combates puedes **anexionarlo**.
-10. Gana quien llegue a 70 puntos de hegemonía y los sostenga dos turnos, o quien controle el 40 % de la riqueza del mapa. Tu **objetivo secreto** vale 15 puntos. A partir del turno 31 la meta baja un punto por turno, así que siempre gana alguien. Cuando alguien llega a 70, una alerta detiene el reloj y explica cómo frenarlo.
+3. Abajo hay seis casas, una por ministerio: **Gabinete**, **Producción**, **Hacienda**, **Desarrollo**, **Defensa** y **Cancillería**. Empieza cada turno por Gabinete: reúne lo que espera tu respuesta y, en Principiante y Normal, los consejos de tus ministros, que se aplican de un toque.
+4. En **Producción** decides qué levantar en cada provincia. Una explotación saca el producto real de esa tierra (café, cobre, petróleo…), una fábrica convierte recursos en dinero y un polígono da industria para hacer más cosas por turno. Una provincia dedicada entera a lo mismo rinde un 20 % más, y quien la conquista destruye la última obra y se queda con el resto.
+5. Cada país tiene una virtud, un defecto y una habilidad propia. La virtud crece y el defecto se corrige con cada avance tecnológico; sin capital, se pierden la virtud y sus mejoras.
+6. En **Hacienda** hay tres negocios distintos cada turno y puedes firmar uno. El mercado de recursos sube con las guerras y el comercio rinde más cuanto mayor es la confianza.
+7. En **Cancillería** ves la confianza con cada país, qué tratado te firmaría hoy y, al entrar, por qué sube o baja. A un aliado puedes pedirle dinero, recursos, tropas o que entre en tu guerra. Cada ayuda es un favor que luego te reclamará.
+8. Arriba corre siempre la **carrera a la hegemonía**: cada bandera avanza hacia la meta según sus puntos. Quien va primero despierta recelo en todos los que no son sus aliados, y atacarlo cuesta menos reputación.
+9. Toca una provincia extranjera vecina para preparar un ataque: verás tu porcentaje de éxito y qué tendría que hacer el rival para arruinarlo. No hay dados: el porcentaje mide si llegan sus refuerzos a tiempo.
+10. Antes de atacar verás también si podrás **conservar** lo que tomes. Una provincia recién ocupada es frágil: cuando algo tuyo corre peligro, el mapa, Gabinete y el botón junto a «Terminar turno» te lo dicen. Tócalo y elige: traer refuerzos, pedir tropas a un aliado, cubrirte con aviación o flota, movilizar reservistas, resistir a toda costa, replegarte o negociar. Cada opción muestra en cuánto deja la provincia, y todo llega antes del combate.
+11. Lo conquistado queda **ocupado**: rinde poco y exige guarnición. Tras dos turnos sin combates puedes **anexionarlo**.
+12. Gana quien llegue a 70 puntos de hegemonía y los sostenga dos turnos, o quien controle el 40 % de la riqueza del mapa. Tu **objetivo secreto** vale 15 puntos. A partir del turno 31 la meta baja un punto por turno, así que siempre gana alguien. Cuando alguien llega a la meta, una alerta detiene el reloj y explica cómo frenarlo.
+
+### Dificultad
+
+La IA nunca recibe dinero, tropas ni información de más. Cambia lo bien que piensa y, en todos los niveles menos Extremo, tienes tres ventajas a la vista: tus rivales necesitan más puntos que tú para ganar, durante los primeros turnos no te declaran la guerra y hay un tope de enemigos a la vez.
+
+| Nivel | Para ganar, tus rivales necesitan | Calma inicial | ¿Se te suman enemigos? | Consejos | Victorias medidas |
+|---|---|---|---|---|---|
+| Principiante | 35 puntos más | 8 turnos | no, si ya tienes una guerra | sí | 80–88 % |
+| Normal | 20 puntos más | 4 turnos | no, si ya tienes dos guerras | sí | 28–48 % |
+| Experto | 15 puntos más | 3 turnos | no, si ya tienes tres guerras | no | 0–16 % |
+| Extremo | los mismos | ninguno | sí | no | 0–4 % |
+
+La última columna sale de simular 100 partidas por nivel: una con cada país y cuatro formas de jugar, desde quien solo invierte hasta quien juega como la mejor IA (`npm run dificultad`).
 
 Cada turno dura 1 minuto y 30 segundos (se puede cambiar o quitar el límite en las opciones) y termina antes si pulsas «Terminar turno».
 
-Atajos: `1`–`5` pestañas, `T` terminar turno, `espacio` pausa, `R` mapa de relaciones, `+`/`−` zoom, `Esc` quitar selección.
+Atajos: `1`–`6` ministerios, `7` clasificación, `T` terminar turno, `espacio` pausa, `R` mapa de relaciones, `+`/`−` zoom, `Esc` cerrar el panel.
 
 ## Desarrollo
 
@@ -27,12 +42,13 @@ Atajos: `1`–`5` pestañas, `T` terminar turno, `espacio` pausa, `R` mapa de re
 |---|---|
 | `npm install` | Instala las herramientas de construcción (el juego no usa dependencias) |
 | `npm run construir` | Genera `jugar.html` a partir de `index.html` y `src/` |
-| `npm test` | Pruebas del motor y de partidas completas |
-| `npm run navegador` | Los 8 pasos del control territorial, la defensa de provincias, la alerta de hegemonía, los aliados, los espías y la aviación, y partidas enteras en un navegador real (necesita Playwright) |
+| `npm test` | Pruebas del motor, de partidas completas y de todos los paneles dibujados sin navegador |
+| `npm run navegador` | Los 8 pasos del control territorial, las obras y las banderas, la defensa de provincias, la alerta de hegemonía, los aliados, los espías y la aviación, y partidas enteras en un navegador real (necesita Playwright) |
 | `npm run simular` | Equilibrio entre países y personalidades |
-| `npm run dificultad` | Comprueba la escala de dificultad |
+| `npm run dificultad` | Mide cuánto ganan en cada nivel un jugador pasivo, uno corriente, uno que sigue los consejos y uno experto |
 | `npm run calibrar` | Comprueba que los porcentajes anunciados, al atacar y al defender, se cumplen |
 | `npm run mapa` | Regenera la geometría desde Natural Earth |
+| `npm run banderas` | Regenera las banderas desde country-flag-icons |
 
 Las reglas y las decisiones de diseño están en [`docs/DISENO.md`](docs/DISENO.md). Todas las cifras de balance viven en [`src/datos/balance.js`](src/datos/balance.js).
 
@@ -44,4 +60,4 @@ Las reglas y las decisiones de diseño están en [`docs/DISENO.md`](docs/DISENO.
 
 ## Créditos
 
-Geometría: [Natural Earth](https://www.naturalearthdata.com/) (dominio público), agrupada en provincias de juego. División interior de la Guayana Francesa: IGN Admin Express 2018 ([Licence Ouverte](https://www.etalab.gouv.fr/licence-ouverte-open-licence/)), a través de [france-geojson](https://github.com/gregoiredavid/france-geojson). Tipografía: Archivo, de Omnibus-Type (SIL Open Font License 1.1, ver [`src/ui/ARCHIVO-OFL.txt`](src/ui/ARCHIVO-OFL.txt)).
+Geometría: [Natural Earth](https://www.naturalearthdata.com/) (dominio público), agrupada en provincias de juego. División interior de la Guayana Francesa: IGN Admin Express 2018 ([Licence Ouverte](https://www.etalab.gouv.fr/licence-ouverte-open-licence/)), a través de [france-geojson](https://github.com/gregoiredavid/france-geojson). Banderas: [country-flag-icons](https://gitlab.com/catamphetamine/country-flag-icons), de catamphetamine (licencia MIT). Tipografías: Londrina Solid, de Marcelo Magalhães, inspirada en los rótulos de las calles de São Paulo, y Asap, de Omnibus-Type (ambas SIL Open Font License 1.1, ver [`src/ui/LONDRINA-OFL.txt`](src/ui/LONDRINA-OFL.txt) y [`src/ui/ASAP-OFL.txt`](src/ui/ASAP-OFL.txt)).

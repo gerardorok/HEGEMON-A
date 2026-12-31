@@ -7,6 +7,7 @@ import {
 import { mod, factor, curse } from './modificadores.js';
 import { bond, pay } from './economia.js';
 import { conquer } from './territorio.js';
+import { wreck } from './obras.js';
 import { moveRange } from './ordenes.js';
 
 const E = B.effects;
@@ -223,8 +224,8 @@ export function bombardPower(s, c, to, n, idle = null) {
 export function bombard(s, c, to, n, idle) {
   const foe = controller(s, to), r = bombardPower(s, c, to, n, idle), p = s.provinces[to];
   s.countries[c].air = Math.max(0, s.countries[c].air - r.lossA); s.countries[foe].air = Math.max(0, s.countries[foe].air - r.lossD);
-  if (r.hit) { p.troops -= r.kill; p.fort = Math.max(0, p.fort - r.fort); p.battleTurn = s.turn; p.entrench = 0; }
-  emit(s, 'bombardeo', 'militar', 2, { who: [c, foe], prov: to, hit: r.hit, kill: r.kill, fort: r.fort, lost: r.lossA, foeLost: r.lossD });
+  if (r.hit) { p.troops -= r.kill; p.fort = Math.max(0, p.fort - r.fort); p.battleTurn = s.turn; p.entrench = 0; if (r.fort) r.work = wreck(s, to); }
+  emit(s, 'bombardeo', 'militar', 2, { who: [c, foe], prov: to, hit: r.hit, kill: r.kill, fort: r.fort, work: r.work || null, lost: r.lossA, foeLost: r.lossD });
 }
 /* Bloqueo naval: si la flota enviada supera a la que guarda los puertos, el comercio del rival se detiene este turno */
 export function blockadePower(s, c, x, n, idle = null) {

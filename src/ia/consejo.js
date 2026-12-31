@@ -40,6 +40,25 @@ export function research(ctx, purse) {
   const next = list.find(x => M.studyCheck(s, me, x.t.id)?.startsWith('Requiere')); return next && (!ready.length || next.v > ready[0].v) ? BRANCHES[next.t.branch].area : null;
 }
 
+/* Obras: la que antes se paga. El valor de un recurso depende de si faltan o sobran; el de la industria, de si se queda corta */
+export function works(ctx, purse, max) {
+  const { s, me, eco, D, foes, orders, give, provs, left } = ctx, size = M.sizeOf(me), war = foes.length > 0 || ctx.mem.plan;
+  /* Materia prima para cinco turnos y capacidad industrial para gastar los ingresos: lo que falta vale más que lo que sobra */
+  const use = 1.5 + eco.troops * 0.06 + (war ? 2.5 : 0), stock = ctx.st.res + (eco.res - use) * 5, res = stock < 4 ? 2.6 : stock < 14 ? 1.5 : 0.6;
+  const cap = Math.min(1.6, (war ? 1 : 0.75) * eco.gross / 3.2 / Math.max(1, M.capacity(s, me))), grow = M.factor(s, me, 'resources');
+  const growth = 3.2 * size * D.score * 10 / Math.max(1, ctx.st.baseIncome * 0.9);                    // lo que acerca cada moneda al milagro económico
+  for (let i = 0; i < max; i++) {
+    const made = orders.filter(o => o.t === 'construir').length; let best = null;
+    for (const p of provs) for (const w of M.WORKS) {
+      if (M.workCheck(s, me, p, w, orders)) continue;
+      const k = M.workCost(s, me, w), gain = M.workBase(p, w), risk = ctx.threat[p] > s.provinces[p].troops * 1.5 && foes.length ? 0.4 : 1, same = s.provinces[p].works.every(x => x === w) ? 1.06 : 0.94;
+      const v = (w === 'ext' ? gain * grow * res : w === 'fab' ? gain * (1 + growth / left) - B.works.fab.eats * res : gain * cap) * same * risk * left / (k.money + k.res * res + k.cap);
+      if (v > 1.5 && k.money <= purse() && (!best || v > best.v)) best = { v, p, w };
+    }
+    if (!best || made > max || !give({ t: 'construir', prov: best.p, work: best.w })) return;
+  }
+}
+
 /* Negocios: lo que deja cada uno, descontando el riesgo de no poder cumplir */
 export function trade(ctx, purse) {
   const { s, me, st, P, foes, give, mem } = ctx, u = M.dealUnit(s, me), rate = M.sellPrice(s, me) + 0.8;

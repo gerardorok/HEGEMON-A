@@ -5,6 +5,7 @@ import {
   HOME, HOME_CAP, controlled, controller, holdsCapital, legalStatus, isDisputed, others, rel, sizeOf, armyOf, clamp, round1, emit, CAPITAL, aliveIds, atWar, once
 } from './estado.js';
 import { mod, factor } from './modificadores.js';
+import { nationWorks } from './obras.js';
 
 const E = B.effects;
 export const provinceYield = (s, pid) => B.yields[legalStatus(s, pid)] * (isDisputed(s, pid) ? B.disputed : 1);
@@ -49,19 +50,27 @@ function report(s, c) {
   const war = others(c).some(x => s.countries[x].alive && atWar(s, c, x));
   const plain = provs.reduce((a, p) => a + PROVINCES[p].eco * provinceYield(s, p), 0) * dev * sf;
   const produce = plain * factor(s, c, 'income', war ? 'incomeWar' : 'incomePeace');
+  const w = nationWorks(s, c), growth = (1 + d.tec * E.tec.production + d.inf * E.inf.production) * factor(s, c, 'resources');
   const trade = tradePartners(s, c).reduce((a, x) => a + tradeValue(s, c, x), 0), toll = tolls(s, c);
   const troops = armyOf(s, c), upkeep = troops * upkeepPerTroop(s, c), arms = armsUpkeep(s, c);
   const occupation = occupiedBy(s, c).length * B.occupyCost;
-  const res = provs.reduce((a, p) => a + PROVINCES[p].res * provinceYield(s, p), 0) * B.resYield * (1 + d.tec * E.tec.production + d.inf * E.inf.production) * factor(s, c, 'resources');
-  const gross = produce + trade + toll;
+  const land = provs.reduce((a, p) => a + PROVINCES[p].res * provinceYield(s, p), 0) * B.resYield * growth, dug = w.ext * growth;
+  /* Las fábricas trabajan mientras haya materia prima */
+  const run = w.eats ? Math.min(1, Math.max(0, st.res + land + dug) / w.eats) : 1, eaten = w.eats * run, made = w.fab * run * sf * factor(s, c, 'income');
+  const res = land + dug - eaten, gross = produce + made + trade + toll;
   return {
-    plain: round1(plain), extra: round1(produce - plain), produce: round1(produce), trade: round1(trade), toll: round1(toll), gross: round1(gross), upkeep: round1(upkeep), arms: round1(arms), occupation: round1(occupation),
-    net: round1(gross - upkeep - arms - occupation), res: round1(res), troops, stability: stab
+    plain: round1(plain), extra: round1(produce - plain), produce: round1(produce), made: round1(made), run, trade: round1(trade), toll: round1(toll), gross: round1(gross), upkeep: round1(upkeep), arms: round1(arms), occupation: round1(occupation),
+    net: round1(gross - upkeep - arms - occupation), res: round1(res), land: round1(land), dug: round1(dug), eaten: round1(eaten), troops, stability: stab
   };
+}
+/* Lo que cambiaría cada turno con una obra más en esa provincia */
+export function workGain(s, c, pid, type) {
+  const v = s.provinces[pid], t = { ...s, provinces: { ...s.provinces, [pid]: { ...v, works: [...v.works, type] } } }, a = report(s, c), b = report(t, c);
+  return { res: round1(b.land + b.dug - b.eaten - a.land - a.dug + a.eaten), money: round1(b.made - a.made), cap: round1(nationWorks(t, c).pol - nationWorks(s, c).pol) };
 }
 export function capacity(s, c) {
   const ind = controlled(s, c).reduce((a, p) => a + PROVINCES[p].ind * provinceYield(s, p), 0);
-  return Math.floor((B.capacityBase + ind) * (1 + s.countries[c].dev.inf * E.inf.capacity) * factor(s, c, 'capacity'));
+  return Math.floor((B.capacityBase + ind + nationWorks(s, c).pol) * (1 + s.countries[c].dev.inf * E.inf.capacity) * factor(s, c, 'capacity'));
 }
 
 export function investCost(s, c, area) {
@@ -109,10 +118,11 @@ export function pay(s, c, n) { const st = s.countries[c], k = Math.max(-st.money
 
 /* ───────── Presión sobre quien va primero ───────── 0 si no lidera o aún no inquieta; 1 si ya está en la meta.
    Usa la clasificación con la que empezó el turno: la que todos ven. */
-export const goalOf = s => Math.max(Math.min(s.config.goal, B.fall.min), s.config.goal - Math.max(0, s.turn - B.fall.from) * B.fall.step);
+/* Meta de un país. En los niveles suaves los rivales de una persona necesitan más puntos que ella: config.margin */
+export const goalOf = (s, c = null) => (c && !s.countries[c].human ? s.config.margin || 0 : 0) + Math.max(Math.min(s.config.goal, B.fall.min), s.config.goal - Math.max(0, s.turn - B.fall.from) * B.fall.step);
 export function front(s) {
   const t = s.scores[s.turn - 1]; if (!t) return null;
   let best = null; for (const c of aliveIds(s)) if (t[c] !== undefined && (!best || t[c] > t[best])) best = c;
-  return best && { c: best, ph: t[best], heat: clamp((t[best] - B.pressure.from) / Math.max(1, goalOf(s) - B.pressure.from), 0, 1) };
+  return best && { c: best, ph: t[best], heat: clamp((t[best] - B.pressure.from) / Math.max(1, goalOf(s, best) - B.pressure.from), 0, 1) };
 }
 export const pressure = (s, c) => { const f = front(s); return f?.c === c ? f.heat : 0; };

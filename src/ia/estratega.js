@@ -5,7 +5,7 @@ import { COUNTRIES } from '../datos/paises.js';
 import * as M from '../motor/index.js';
 import { analyze, resistanceOf } from './analisis.js';
 import { answersCall } from './diplomatico.js';
-import { usePower, research, trade, spy, equip, armsFor, strategicStrikes } from './consejo.js';
+import { usePower, research, trade, works, spy, equip, armsFor, strategicStrikes } from './consejo.js';
 
 /* Devuelve { orders, memory }. No modifica el estado. */
 export function decide(state, me) {
@@ -210,6 +210,7 @@ function spend(ctx) {
   const awake = (s.turn + M.keyed(me) % D.cabinet) % D.cabinet === 0 || (st.secret.id === 'negocios' && D.cabinet < 4);
   if (awake) trade(ctx, purse);
   const unlock = awake ? research(ctx, purse) : null;
+  if (D.works && (awake || D.works > 1)) works(ctx, purse, D.works);
   if (D.score >= 0.6) spy(ctx, purse);
   equip(ctx, purse, war);
   const muralla = st.secret.id === 'muralla' && !st.secret.done && provs.filter(p => s.provinces[p].fort < B.fort.max).sort((a, b) => s.provinces[b].fort - s.provinces[a].fort || (a < b ? -1 : 1))[0];

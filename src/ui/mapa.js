@@ -5,9 +5,10 @@ import { PROVINCES, PROVINCE_LIST, KEYS } from '../datos/provincias.js';
 import { COUNTRIES } from '../datos/paises.js';
 import * as M from '../motor/index.js';
 
-const SEA = '#0f6473', INK = '#10272d', PAPER = '#ffffff', NEUTRAL = '#c9c8bb', WAR = '#e2231a', GOLD = '#ffcf24';
-export const REL_COLORS = { yo: GOLD, aliado: '#1f9d6b', pacto: '#8ed6b8', neutral: '#e8e6da', tension: '#f2b09b', guerra: WAR };
-const FONT = '"Archivo", "Arial Narrow", system-ui, sans-serif';
+const SEA = '#a9d8d3', INK = '#2b1a33', PAPER = '#ffffff', NEUTRAL = '#d9d3cf', WAR = '#c9302c', GOLD = '#ffc629';
+const WORKS = { ext: '#0f7a52', fab: '#b8480f', pol: '#5a2a66' };
+export const REL_COLORS = { yo: GOLD, aliado: '#1f9d6b', pacto: '#8ed6b8', neutral: '#f3efe6', tension: '#f2b09b', guerra: WAR };
+const FONT = 'Asap, system-ui, sans-serif', SIGN = 'Londrina, "Arial Narrow", Impact, sans-serif';
 const TAU = Math.PI * 2;
 
 /* ───────── Geometría ───────── */
@@ -25,7 +26,7 @@ for (const p of PROVINCE_LIST) {
 }
 const NEUTRAL_PATH = new Path2D(); for (const k in MAP.neutral) NEUTRAL_PATH.addPath(ringsPath(MAP.neutral[k]));
 const COAST = new Path2D(); MAP.sides.forEach((s, i) => { if (s.length === 1) trace(COAST, i, true); });
-const GRID = new Path2D(); for (let i = -8; i <= 32; i++) { GRID.moveTo(i * 120, -900); GRID.lineTo(i * 120, 3400); GRID.moveTo(-1200, i * 120); GRID.lineTo(3600, i * 120); }
+const GRID = new Path2D(); for (let i = -60; i <= 80; i++) { GRID.moveTo(i * 120, -7200); GRID.lineTo(i * 120, 9600); GRID.moveTo(-7200, i * 120); GRID.lineTo(9600, i * 120); }
 
 const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const luma = h => { const [r, g, b] = hex(h); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; };
@@ -38,7 +39,7 @@ export class MapView {
     this.scale = 0.3; this.x = 0; this.y = 0; this.pad = { l: 0, r: 0, t: 0, b: 0 };
     this.mode = 'politico'; this.sel = null; this.targets = null; this.orders = []; this.battles = []; this.flips = {}; this.anims = []; this.dirty = true;
     this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.patterns = {}; this.risks = {};
+    this.patterns = {}; this.risks = {}; this.flags = {}; this.works = false; this.pulses = []; this.last = 0;
     this.bindInput();
     new ResizeObserver(() => this.resize()).observe(canvas);
     this.resize();
@@ -104,8 +105,8 @@ export class MapView {
       let ang = best.length > 2 && l1 > 5 * Math.max(l2, 1) ? 0.5 * Math.atan2(2 * xy, xx - yy) : 0;
       if (ang > 1.45) ang -= Math.PI;
       const near = best.map(p => SHAPE[p]).sort((a, b) => Math.hypot(a.c[0] - cx, a.c[1] - cy) - a.r * 0.6 - Math.hypot(b.c[0] - cx, b.c[1] - cy) + b.r * 0.6)[0];
-      const long = 2 * Math.sqrt((ang ? l1 : Math.min(l1, xx)) / w) * 1.7 + near.r * 1.4;
-      this.names.push({ c, text: COUNTRIES[c].name, x: ang ? cx : (cx + near.c[0]) / 2, y: ang ? cy : (cy + near.c[1]) / 2, ang, long, size: Math.min(46, 7 + Math.sqrt(w) * 0.85) });
+      const long = 2 * Math.sqrt((ang ? l1 : Math.min(l1, xx)) / w) * 1.7 + near.r * 1.4, wide = Math.sqrt(Math.max(0, ang ? l2 : yy) / w) * 1.2 + near.r * 0.5;
+      this.names.push({ c, text: COUNTRIES[c].name, x: ang ? cx : (cx + near.c[0]) / 2, y: ang ? cy : (cy + near.c[1]) / 2, ang, long, wide, size: Math.min(46, 7 + Math.sqrt(w) * 0.85) });
     }
   }
 
@@ -136,6 +137,11 @@ export class MapView {
   fly(to, instant) {
     if (instant || this.calm) { Object.assign(this, to); this.cam = null; } else this.cam = { from: { scale: this.scale, x: this.x, y: this.y }, to, t: performance.now(), d: 480 };
     this.dirty = true;
+  }
+  /* Mueve la cámara lo justo para que una provincia no quede debajo de un panel */
+  reveal(id) {
+    const [x, y] = this.toScreen(SHAPE[id].c), [a, b, c, d] = this.view(), m = Math.min(60, (d - b) / 3); if (x > a + m && x < c - m && y > b + m && y < d - m) return;
+    this.fly({ scale: this.scale, x: this.x + (a + c) / 2 - x, y: this.y + (b + d) / 2 - y }); this.lastFocus = null;
   }
   clampScale(k) { return Math.max(0.12, Math.min(7, k)); }
   zoom(f, px, py) {
@@ -187,17 +193,21 @@ export class MapView {
   }
   frame(t) {
     if (this.cam) { const k = Math.min(1, (t - this.cam.t) / this.cam.d), e = ease(Math.max(0, k)), { from, to } = this.cam; for (const q of ['scale', 'x', 'y']) this[q] = from[q] + (to[q] - from[q]) * e; if (k >= 1) this.cam = null; this.dirty = true; }
-    if (this.anims.length || Object.keys(this.flips).length || ((this.alarm?.length || Object.keys(this.risks).length) && !this.calm)) this.dirty = true;
-    if (!this.dirty || !this.s || !this.w) return;
-    this.dirty = false; this.draw(t);
+    if (this.anims.length || Object.keys(this.flips).length) this.dirty = true;
+    if (!this.s || !this.w) return;
+    if (this.dirty) { this.dirty = false; this.last = t; return this.draw(t); }
+    /* Si lo único que se mueve son los avisos que laten, se laten sobre una copia del mapa ya pintado: 16 veces por segundo y sin gastar batería */
+    if (!this.pulses.length || this.calm || t - this.last < 60) return;
+    if (!this.still) { this.dirty = true; return; }
+    this.last = t; this.ctx.setTransform(1, 0, 0, 1, 0, 0); this.ctx.drawImage(this.still, 0, 0); this.beat(t);
   }
   draw(t) {
     const { ctx: g, s, scale: k, dpr } = this, px = 1 / k;
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = SEA; g.fillRect(0, 0, this.w, this.h);
     g.setTransform(dpr * k, 0, 0, dpr * k, dpr * this.x, dpr * this.y); g.lineJoin = 'round'; g.lineCap = 'round';
-    g.strokeStyle = 'rgba(255,255,255,.09)'; g.lineWidth = px; g.stroke(GRID);
-    /* Orla costera de mapa escolar */
-    for (const [w, a] of [[15, 0.1], [8, 0.16], [3.5, 0.3]]) { g.strokeStyle = `rgba(190,240,236,${a})`; g.lineWidth = w * Math.min(px, 4) * Math.min(1.6, Math.max(0.6, k * 1.6)); g.stroke(COAST); }
+    g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = px; g.stroke(GRID);
+    /* Espuma: tres orlas claras junto a la costa */
+    for (const [w, a] of [[17, 0.3], [9, 0.4], [4, 0.6]]) { g.strokeStyle = `rgba(255,255,255,${a})`; g.lineWidth = w * Math.min(px, 4) * Math.min(1.6, Math.max(0.6, k * 1.6)); g.stroke(COAST); }
     g.fillStyle = NEUTRAL; g.fill(NEUTRAL_PATH); 
 
     for (const id in SHAPE) {
@@ -221,8 +231,8 @@ export class MapView {
       /* En disputa: cerco rojo por dentro, para que se siga viendo quién manda y a quién pertenecía */
       if (M.isDisputed(s, p.id)) { g.save(); g.clip(SHAPE[p.id].path); g.strokeStyle = WAR; g.lineWidth = Math.min(16, SHAPE[p.id].r * k * 0.5) * px; g.globalAlpha = 0.8; g.stroke(SHAPE[p.id].path); g.restore(); }
     }
-    g.strokeStyle = 'rgba(16,39,45,.28)'; g.lineWidth = Math.min(1, 0.5 + k * 0.4) * px; g.stroke(this.lines.prov);
-    g.setLineDash([2.5 * px, 3.5 * px]); g.strokeStyle = 'rgba(16,39,45,.85)'; g.lineWidth = 1.4 * px; g.stroke(this.lines.old); g.setLineDash([]);
+    g.strokeStyle = 'rgba(43,26,51,.28)'; g.lineWidth = Math.min(1, 0.5 + k * 0.4) * px; g.stroke(this.lines.prov);
+    g.setLineDash([2.5 * px, 3.5 * px]); g.strokeStyle = 'rgba(43,26,51,.85)'; g.lineWidth = 1.4 * px; g.stroke(this.lines.old); g.setLineDash([]);
     g.strokeStyle = INK; g.lineWidth = 0.9 * px; g.stroke(COAST);
     g.strokeStyle = PAPER; g.lineWidth = Math.min(4.2, 1.8 + k * 1.6) * px; g.stroke(this.lines.nation); g.strokeStyle = INK; g.lineWidth = Math.min(2, 0.8 + k * 0.8) * px; g.stroke(this.lines.nation);
     g.strokeStyle = WAR; g.lineWidth = Math.min(6, 3 + k * 2) * px; g.stroke(this.lines.front); g.strokeStyle = PAPER; g.lineWidth = 1.2 * px; g.setLineDash([5 * px, 5 * px]); g.stroke(this.lines.front); g.setLineDash([]);
@@ -233,23 +243,37 @@ export class MapView {
 
     /* Desde aquí, en píxeles de pantalla */
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const marks = this.drawPlaces(g, t); this.drawNames(g); this.drawArrows(g, t); this.drawTroops(g, t, ...marks); this.drawAnims(g, t);
+    this.drawNames(g); const marks = this.drawPlaces(g, t); this.drawArrows(g, t); this.drawTroops(g, t, ...marks); this.drawAnims(g, t);
+    if (!this.pulses.length) return;
+    if (!this.calm && !this.cam && !this.anims.length && !Object.keys(this.flips).length) { const c = (this.still ??= document.createElement('canvas')); if (c.width !== this.cv.width || c.height !== this.cv.height) { c.width = this.cv.width; c.height = this.cv.height; } c.getContext('2d').drawImage(this.cv, 0, 0); }
+    this.beat(t);
+  }
+  /* Cercos que laten: capitales amenazadas y provincias que se pueden perder */
+  beat(t) {
+    const g = this.ctx, a = this.calm ? 0.4 : (t / 1200) % 1; g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); g.lineWidth = 3; g.strokeStyle = `rgba(201,48,44,${1 - a})`;
+    for (const [x, y, w, h] of this.pulses) { const e = 1 + a * 9; g.beginPath(); g.roundRect(x - w / 2 - e, y - h / 2 - e, w + 2 * e, h + 2 * e, 7 + a * 8); g.stroke(); }
   }
   drawNames(g) {
-    const k = this.scale; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const k = this.scale, fw = this.flagSize() + 6, fh = this.flagSize() * 2 / 3 + 6, flags = k > 0.14 ? M.aliveIds(this.s).map(c => this.toScreen(SHAPE[M.CAPITAL[c]].city)) : []; g.textAlign = 'center'; g.textBaseline = 'middle';
     for (const n of this.names) {
       const size = Math.min(38, n.size * k * 1.35); n.box = null; if (size < 8.5 || n.size * k > 62) continue;
-      const [x, y] = this.toScreen([n.x, n.y]); if (x < -200 || y < -100 || x > this.w + 200 || y > this.h + 100) continue;
-      let fs = Math.max(10, size); g.font = `700 ${fs}px ${FONT}`; g.fontStretch = 'expanded'; g.letterSpacing = fs * 0.09 + 'px';
-      const text = n.text.toUpperCase(); let w = g.measureText(text).width; const room = n.long * k * 1.05;
-      if (w > room) { g.fontStretch = 'condensed'; g.letterSpacing = '0px'; w = g.measureText(text).width; if (w > room) { fs *= room / w; g.font = `700 ${fs}px ${FONT}`; } }
-      if (fs >= 8.5) {
-        n.box = [x, y, Math.min(w, room) / 2, fs * 0.42];
+      let [x, y] = this.toScreen([n.x, n.y]); if (x < -200 || y < -100 || x > this.w + 200 || y > this.h + 100) continue;
+      let fs = Math.max(12, size * 1.2); g.font = `900 ${fs}px ${SIGN}`; g.letterSpacing = fs * 0.03 + 'px';
+      const text = n.text; let w = g.measureText(text).width; const room = n.long * k * 1.05;
+      if (w > room) { g.letterSpacing = '0px'; w = g.measureText(text).width; if (w > room) { fs *= room / w; g.font = `900 ${fs}px ${SIGN}`; } }
+      /* El nombre se aparta de las banderas. Si el país es tan pequeño que no hay sitio para los dos, basta la bandera */
+      const half = Math.min(w, room) / 2, c = Math.cos(n.ang), s = Math.sin(n.ang), hits = (X, Y) => flags.reduce((a, [fx, fy]) => { const dx = fx - X, dy = fy - Y, u = half + fw / 2 - Math.abs(dx * c + dy * s), v = fs * 0.42 + fh / 2 - Math.abs(dy * c - dx * s); return a + (u > 0 && v > 0 ? Math.min(u, v) : 0); }, 0);
+      if (hits(x, y) > 0) {
+        let best = null; for (const d of [0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6]) { const X = x - s * d * fs, Y = y + c * d * fs, h = hits(X, Y); if (h < 2 && (!best || Math.abs(d) < Math.abs(best[2]))) best = [X, Y, d]; }
+        if (best && Math.abs(best[2]) * fs < n.wide * k) [x, y] = best; else if (fs < 20) continue;
+      }
+      if (fs >= 10) {
+        n.box = [x, y, half, fs * 0.42];
         const base = this.colorOf(n.c), dark = luma(base) > 0.42;
         g.save(); g.translate(x, y); g.rotate(n.ang); g.lineJoin = 'round'; g.lineWidth = Math.max(2.5, fs * 0.2); g.strokeStyle = base; g.globalAlpha = 0.75; g.strokeText(text, 0, 0); g.globalAlpha = 1; g.fillStyle = dark ? INK : PAPER; g.fillText(text, 0, 0); g.restore();
       }
     }
-    g.letterSpacing = '0px'; g.fontStretch = 'normal';
+    g.letterSpacing = '0px';
   }
   /* Ofensivas del turno anterior (sólidas) y órdenes propias pendientes (discontinuas) */
   drawArrows(g, t) {
@@ -295,21 +319,21 @@ export class MapView {
   }
   /* Capitales y llaves. Devuelve qué fichas de tropas hay que pintar y qué huecos están ocupados */
   drawPlaces(g, t) {
-    const { s, scale: k, me } = this, taken = []; this.alarm = [];
+    const { s, scale: k, me } = this, taken = [], fw = this.flagSize(); this.pulses = [];
     g.textAlign = 'center'; g.textBaseline = 'middle';
     const seen = [];
     for (const p of PROVINCE_LIST) {
       const q = SHAPE[p.id], [x, y] = this.toScreen(q.c); if (x < -60 || y < -60 || x > this.w + 60 || y > this.h + 60) continue;
       const v = s.provinces[p.id], c = v.occupier || v.owner, r = q.r * k, rel = this.relation(c), hot = c === me || rel === 'guerra' || p.id === this.sel;
       const cap = p.tags.includes('capital'), [cx, cy] = this.toScreen(q.city);
-      if (cap && k > 0.16) {
+      if (cap && k > 0.14) {
         const danger = c === p.origin && M.NEIGHBORS[p.id].some(n => M.atWar(s, c, M.controller(s, n.id)));
-        if (danger) { this.alarm.push(p.id); const a = this.calm ? 0.5 : (t / 1100) % 1; g.beginPath(); g.arc(cx, cy, 6 + a * 13, 0, TAU); g.strokeStyle = `rgba(226,35,26,${1 - a})`; g.lineWidth = 3; g.stroke(); }
-        this.star(g, cx, cy, Math.min(8, 4 + k * 3), danger ? WAR : INK);
-      } else if (KEYS[p.id] && k > 0.16) this.gem(g, cx, cy, Math.min(7, 3.5 + k * 3));
-      if (cap && KEYS[p.id] && k > 0.3) this.gem(g, cx + 12, cy, 5);
-      if ((cap || KEYS[p.id]) && k > 0.16) taken.push([cx, cy, 16, 16]);
-      if (me && !s.past && (r > 12 || (hot && r > 5) || this.risks[p.id])) seen.push({ p, q, v, c, r, rel, hot: hot + !!this.risks[p.id] });
+        if (danger) this.pulses.push([cx, cy, fw + 4, fw * 2 / 3 + 4]);
+        this.banner(g, c, cx, cy, fw, danger);
+      } else if (KEYS[p.id] && k > 0.14) this.gem(g, cx, cy, Math.min(7, 3.5 + k * 3));
+      if (cap && KEYS[p.id] && k > 0.3) this.gem(g, cx + 20, cy, 5);
+      if ((cap || KEYS[p.id]) && k > 0.14) taken.push([cx, cy, cap ? 30 : 16, cap ? 21 : 16]);
+      if (me && !s.past && (!this.works || c === me) && (r > 12 || (hot && r > 5) || this.risks[p.id])) seen.push({ p, q, v, c, r, rel, hot: hot + !!this.risks[p.id] });
     }
     return [seen.sort((a, b) => b.hot - a.hot), taken];
   }
@@ -320,16 +344,24 @@ export class MapView {
       let [x, y] = this.spot(q, wide, tall, taken); taken.push([x, y, wide, tall]);
       /* En peligro: debajo de las tropas, la probabilidad de conservarla */
       if (risk) {
-        y -= 9; const a = this.calm ? 0.4 : (t / 1300) % 1; g.beginPath(); g.roundRect(x - 23 - a * 9, y - 9 - a * 9, 46 + a * 18, 37 + a * 18, 7 + a * 8); g.strokeStyle = `rgba(226,35,26,${1 - a})`; g.lineWidth = 3; g.stroke();
+        y -= 9; this.pulses.push([x, y + 9.5, 46, 37]);
         g.beginPath(); g.roundRect(x - 22, y + 10, 44, 17, 5); g.fillStyle = PAPER; g.fill(); g.lineWidth = 2; g.strokeStyle = WAR; g.stroke(); g.fillStyle = WAR; g.font = `800 12px ${FONT}`; g.fillText(risk, x, y + 19);
       }
       g.save(); g.translate(x, y); g.scale(big, big); g.beginPath(); g.roundRect(-w / 2, -8.5, w, 17, 4);
       g.fillStyle = c === me ? INK : rel === 'guerra' ? WAR : PAPER; g.fill(); g.lineWidth = 1.3; g.strokeStyle = mine ? PAPER : INK; g.stroke();
       g.fillStyle = mine ? PAPER : INK; g.font = `800 12px ${FONT}`; g.fillText(v.troops, 0, 0.5); g.restore();
+      if (this.works && this.scale > 0.45 && c === me && v.owner === me) { this.plots(g, p.id, x, y + 17); continue; }
       if (r > 40 && !risk) { g.font = `600 ${Math.min(15, 9 + r * 0.05)}px ${FONT}`; const tw = g.measureText(p.name).width; if (p.id !== this.sel && this.overName(x, y + 20, tw, 12) > 2) continue; g.lineWidth = 3; g.strokeStyle = this.fill[p.id]; const dark = luma(this.fill[p.id]) > 0.42; g.strokeText(p.name, x, y + 20); g.fillStyle = dark ? INK : PAPER; g.fillText(p.name, x, y + 20); }
     }
   }
-  star(g, x, y, r, color) { g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.45 : r; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); g.lineWidth = 2.5; g.strokeStyle = PAPER; g.lineJoin = 'round'; g.stroke(); g.fillStyle = color; g.fill(); }
+  flagSize() { return Math.min(27, 11 + this.scale * 13); }
+  /* Bandera de quien manda en esa capital: si cambia de manos, cambia la bandera */
+  banner(g, c, x, y, w, danger) { const h = w * 2 / 3, im = this.flags[c], b = danger ? 3 : 2; g.fillStyle = danger ? WAR : PAPER; g.fillRect(x - w / 2 - b, y - h / 2 - b, w + 2 * b, h + 2 * b); if (im) g.drawImage(im, x - w / 2, y - h / 2, w, h); else { g.fillStyle = COUNTRIES[c].color; g.fillRect(x - w / 2, y - h / 2, w, h); } g.lineWidth = 1; g.strokeStyle = INK; g.strokeRect(x - w / 2 - b, y - h / 2 - b, w + 2 * b, h + 2 * b); }
+  /* Con Producción abierta: un cuadro por hueco, lleno si ya hay obra, blanco si está libre y punteado si se ordenó ahora */
+  plots(g, id, x, y) {
+    const built = this.s.provinces[id].works, plan = this.orders.filter(o => o.t === 'construir' && o.prov === id).map(o => o.work), n = M.slotsOf(id), d = 11;
+    for (let i = 0; i < n; i++) { const X = x + (i - (n - 1) / 2) * (d + 3) - d / 2, w = built[i] ?? plan[i - built.length]; g.beginPath(); g.roundRect(X, y - d / 2, d, d, 3); g.fillStyle = w && i < built.length ? WORKS[w] : PAPER; g.fill(); g.lineWidth = w ? 2 : 1.3; g.strokeStyle = w ? (i < built.length ? PAPER : WORKS[w]) : INK; g.stroke(); }
+  }
   gem(g, x, y, r) { g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); g.lineWidth = 2; g.strokeStyle = INK; g.stroke(); g.fillStyle = GOLD; g.fill(); }
   drawAnims(g, t) {
     this.anims = this.anims.filter(a => t < a.t + a.d);

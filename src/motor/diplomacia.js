@@ -138,24 +138,30 @@ export function declareWar(s, c, x, { surprise = false } = {}) {
     s.countries[c].reputation = clamp(s.countries[c].reputation + 3, 0, 100);
   } else {
     /* Los aliados del agredido que pueden llegar hasta el agresor reciben una petición de auxilio con plazo */
-    for (const a of allies(s, x)) if (a !== c && !atWar(s, a, c) && inContact(s, a, c)) {
+    for (const a of allies(s, x)) if (a !== c && !warCheck(s, a, c) && inContact(s, a, c)) {
       s.calls.push({ by: x, to: a, against: c, until: s.turn + B.callTurns });
       emit(s, 'llamada', 'critica', 3, { who: [x, c], against: c, by: x, until: s.turn + B.callTurns }, [a]);
     }
   }
+}
+/* Protección de una persona frente a la IA en los niveles suaves: unos turnos de calma al empezar y un tope de guerras a la vez */
+function shield(s, c, x) {
+  if (!s.countries[x].human || s.countries[c].human) return null;
+  if (s.turn <= s.config.calm) return 'Todavía dura la calma inicial.';
+  return s.config.foes && others(x).filter(y => atWar(s, x, y)).length >= s.config.foes ? 'Ya tiene bastantes guerras abiertas.' : null;
 }
 export function warCheck(s, c, x) {
   if (c === x || !s.countries[x]?.alive) return 'Ese país no existe ya.';
   const r = rel(s, c, x);
   if (r.war) return 'Ya están en guerra.';
   if (s.turn < r.truceUntil) return `Hay tregua hasta el turno ${r.truceUntil}.`;
-  return null;
+  return shield(s, c, x);
 }
 
 /* Fin de turno: plazos, confianza, reputación e influencia */
 export function diplomacyTick(s) {
   for (const k of s.calls.filter(k => s.turn >= k.until)) {
-    if (!atWar(s, k.by, k.against) || !allied(s, k.by, k.to)) continue;
+    if (!atWar(s, k.by, k.against) || !allied(s, k.by, k.to) || warCheck(s, k.to, k.against)) continue;      // no se culpa a quien no podía declararla
     shame(s, k.to, B.penalties.abandon.reputation, k.by);
     addTrust(s, k.to, k.by, -B.penalties.abandon.trust);
     rel(s, k.to, k.by).treaty = null;

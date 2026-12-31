@@ -160,7 +160,7 @@ test('secretos: cada país tiene el suyo, se cumple solo una vez y queda ganado'
   n.countries.COL.money = 0; const t = turn(n); assert.equal(t.countries.COL.secret.done, 1); assert.equal(t.log.filter(e => e.kind === 'secreto' && e.who[0] === 'COL').length, 1);
 });
 test('líder: quien va primero pierde la confianza de los que no son sus aliados y atacarlo no mancha', () => {
-  const s = game(); s.turn = 6; s.scores[5] = Object.fromEntries(COUNTRY_IDS.map(c => [c, c === 'CHL' ? 66 : 10])); assert.equal(M.front(s).c, 'CHL'); assert.ok(M.pressure(s, 'CHL') > 0.8); assert.equal(M.pressure(s, 'COL'), 0);
+  const s = game(); s.config.margin = 0; s.turn = 6; s.scores[5] = Object.fromEntries(COUNTRY_IDS.map(c => [c, c === 'CHL' ? 66 : 10])); assert.equal(M.front(s).c, 'CHL'); assert.ok(M.pressure(s, 'CHL') > 0.8); assert.equal(M.pressure(s, 'COL'), 0);
   M.sign(s, 'CHL', 'ECU', 'alianza'); const goal = x => M.trustGoal(s, 'CHL', x).parts.find(p => p[0].startsWith('Recelo'))?.[1] ?? 0; assert.ok(goal('PER') < -15); assert.equal(goal('ECU'), 0, 'sus aliados no recelan');
   const a = M.clone(s), b = M.clone(s); M.declareWar(a, 'BOL', 'CHL'); M.declareWar(b, 'BOL', 'PER'); assert.ok(a.countries.BOL.reputation > b.countries.BOL.reputation + 3);
 });

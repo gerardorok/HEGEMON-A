@@ -1,6 +1,7 @@
 /* Partidas completas solo con IA para medir el balance. Usa todos los núcleos.
    node herramientas/simular.mjs [variantes por dificultad] [dificultad|todas] [--detalle]
    Para probar un cambio de reglas sin tocar el código: AJUSTE='{"hold":2}' node herramientas/simular.mjs */
+import './ajuste.mjs';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -9,7 +10,6 @@ import * as M from '../src/motor/index.js';
 import { COUNTRY_IDS, COUNTRIES } from '../src/datos/paises.js';
 import { B, DIFFICULTIES, PERSONALITY_ORDER } from '../src/datos/balance.js';
 
-if (process.env.AJUSTE) Object.assign(B, JSON.parse(process.env.AJUSTE));
 
 /* Nueve repartos de personalidades y, a partir de ahí, otros recursos iniciales: todas las partidas son distintas */
 function play({ difficulty, v }) {

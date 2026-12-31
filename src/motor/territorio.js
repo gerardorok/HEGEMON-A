@@ -1,6 +1,7 @@
 /* Sistema territorial: única vía por la que una provincia cambia de manos. Cada cambio queda en su historial. */
 import { B } from '../datos/balance.js';
 import { PROVINCES } from '../datos/provincias.js';
+import { wreck } from './obras.js';
 import { invalidateHoldings, NEIGHBORS, CAPITAL, controller, controlled, atWar, emit, rel, others, clamp } from './estado.js';
 
 export const garrisonNeed = pid => Math.ceil(B.garrison.base + B.garrison.perEco * PROVINCES[pid].eco);
@@ -23,7 +24,7 @@ export function conquer(s, pid, c) {
     s.countries[c].reputation = clamp(s.countries[c].reputation + 5, 0, 100);
     return 'liberada';
   }
-  p.fort = Math.max(0, p.fort - 1);                                // el asalto deja daños
+  p.fort = Math.max(0, p.fort - 1); wreck(s, pid);                  // el asalto deja daños
   setControl(s, pid, p.owner, c, 'ocupada', c);
   return 'ocupada';
 }

@@ -10,9 +10,9 @@ export function analyze(s, me) {
   const power = c => (memo[c] ??= M.armyOf(s, c) * M.quality(s, c) + arms(c) * 0.6);
   const foes = M.enemies(s, me), friends = M.allies(s, me);
   const scores = M.allScores(s), order = Object.keys(scores).sort((a, b) => scores[b] - scores[a] || (a < b ? -1 : 1));
-  const leader = order[0], leaderDanger = scores[leader] / M.goalOf(s);
+  const leader = order[0], leaderDanger = scores[leader] / M.goalOf(s, leader);
   /* Quien va primero inquieta a todos menos a sus aliados: 0 = tranquilidad, 1 = está a punto de ganar */
-  const heat = leader === me || M.allied(s, me, leader) ? 0 : Math.max(0, Math.min(1, (scores[leader] - B.pressure.from) / Math.max(1, M.goalOf(s) - B.pressure.from))) * D.contain;
+  const heat = leader === me || M.allied(s, me, leader) ? 0 : Math.max(0, Math.min(1, (scores[leader] - B.pressure.from) / Math.max(1, M.goalOf(s, leader) - B.pressure.from))) * D.contain;
 
   const hostility = c => {
     if (c === me || M.allied(s, me, c)) return 0;

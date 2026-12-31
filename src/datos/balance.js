@@ -30,6 +30,13 @@ export const B = {
   trade: { flat: 0.5, pair: 0.13, slots: 2 },   // por tratado: flat + pair·√(economía propia · economía del socio)
   /* Mercado de recursos: el precio lo mueven las compras y ventas de todos y sube con las guerras */
   market: { price: 1.5, buy: 2, sell: 0.7, limit: 10, min: 0.8, max: 4, flow: 0.012, swing: 0.3, pull: 0.25, war: 0.03 },
+  /* Obras por provincia. Lo que dan cada turno: base + per · (recurso, economía o industria de la provincia). eats = recursos que consume una fábrica */
+  works: {
+    slots: 2, capital: 1, crowd: 0.5, focus: 1.2,
+    ext: { money: 8, res: 0, cap: 2, base: 0.8, per: 0.5 },
+    fab: { money: 13, res: 3, cap: 2, base: 2, per: 0.3, eats: 1 },
+    pol: { money: 9, res: 2, cap: 1, base: 1, per: 0.35 }
+  },
   loot: 1.2,                 // dinero por punto económico que se lleva quien ocupa una provincia, de la caja del que la pierde
   /* Negocios: cifras en unidades u = parte de los ingresos brutos. invest = lo que se pone · pay = lo que se cobra · turns = plazo */
   deals: {
@@ -127,9 +134,9 @@ export const B = {
   hold: 2,                   // turnos que hay que sostenerlos
   domination: 0.4,           // parte del valor económico del mapa
   objectives: {
-    crecimiento: { tiers: [1.6, 2.5, 3.5], pts: [10, 20, 30] },
+    crecimiento: { tiers: [2, 3.4, 5], pts: [10, 20, 30] },
     vanguardia: { tiers: [0.8, 1.7, 2.7], pts: [10, 20, 30], tech: 0.4 },   // niveles por encima de la media; cada avance suma tech
-    expansion: { tiers: [0.12, 0.32, 0.6], pts: [12, 25, 40], occupied: 0.5 },
+    expansion: { tiers: [0.15, 0.4, 0.75], pts: [12, 25, 40], occupied: 0.5 },
     llaves: { tiers: [1, 2, 3], pts: [10, 20, 30] },                        // solo cuentan las que no eran tuyas
     influencia: { tiers: [1.2, 1.5, 1.9], pts: [8, 16, 25], pad: 10 },   // veces la media continental
     coalicion: { tiers: [1, 2, 3], pts: [3, 6, 10], minTurns: 4, level: 3 }   // solo cuentan los aliados con confianza alta
@@ -152,10 +159,12 @@ export const PERSONALITIES = {
 export const PERSONALITY_ORDER = Object.keys(PERSONALITIES);
 
 /* ── Dificultad: cambia cómo razona la IA, nunca lo que recibe ──
+   margin = puntos de más que necesitan los rivales de una persona para ganar · calm = primeros turnos sin que le declaren la guerra · foes = con tantas guerras abiertas, la IA no le declara otra: reglas a la vista en la pantalla de inicio
+   works = obras que ordena de una vez · advice = la persona tiene gabinete que le sugiere jugadas
    cabinet = cada cuántos turnos se acuerda de firmar negocios, usar su habilidad y elegir investigación */
 export const DIFFICULTIES = {
-  principiante: { name: 'Principiante', offers: 2, projects: 1, cabinet: 4, ratio: 1.9, maxAttacks: 1, flank: false, mass: false, reserve: 1.3, spend: 0.4, score: 0.2, contain: 0.4, coordinate: false, stand: 0, warDesire: 0.55, hint: 'Prudente y despistada: ataca poco, por un solo lado, y deja dinero sin gastar.' },
-  normal: { name: 'Normal', offers: 2, projects: 2, cabinet: 4, ratio: 1.4, maxAttacks: 2, flank: true, mass: false, reserve: 1, spend: 0.55, score: 0.6, contain: 0.8, coordinate: false, stand: 1, warDesire: 1, hint: 'Juega con sentido común y cumple lo que firma, casi siempre.' },
-  experto: { name: 'Experto', offers: 3, projects: 5, cabinet: 1, ratio: 1.22, maxAttacks: 4, flank: true, mass: true, reserve: 0.85, spend: 1, score: 1, contain: 1, coordinate: false, stand: 2, warDesire: 1.1, hint: 'Concentra tropas antes de atacar y frena a quien va ganando.' },
-  extremo: { name: 'Extremo', offers: 4, projects: 5, cabinet: 1, ratio: 1.12, maxAttacks: 8, flank: true, mass: true, reserve: 0.7, spend: 1, score: 1.3, contain: 1.3, coordinate: true, stand: 3, warDesire: 1.2, hint: 'Coordina a sus aliados y huele la debilidad a tres fronteras.' }
+  principiante: { name: 'Principiante', margin: 35, calm: 8, foes: 1, advice: true, offers: 2, projects: 1, cabinet: 4, works: 1, ratio: 1.9, maxAttacks: 1, flank: false, mass: false, reserve: 1.3, spend: 0.4, score: 0.2, contain: 0.4, coordinate: false, stand: 0, warDesire: 0.55, hint: 'Prudente y despistada: ataca poco, por un solo lado, y deja dinero sin gastar.', help: 'Tus rivales necesitan 35 puntos más que tú para ganar, no te declaran la guerra en los 8 primeros turnos y nunca te atacan si ya estás en otra guerra.' },
+  normal: { name: 'Normal', margin: 20, calm: 4, foes: 2, advice: true, offers: 2, projects: 2, cabinet: 4, works: 1, ratio: 1.4, maxAttacks: 2, flank: true, mass: false, reserve: 1, spend: 0.55, score: 0.6, contain: 0.8, coordinate: false, stand: 1, warDesire: 1, hint: 'Juega con sentido común y cumple lo que firma, casi siempre.', help: 'Tus rivales necesitan 20 puntos más que tú para ganar, no te declaran la guerra en los 4 primeros turnos y no la empiezan si ya tienes dos abiertas.' },
+  experto: { name: 'Experto', margin: 15, calm: 3, foes: 3, offers: 3, projects: 5, cabinet: 1, works: 2, ratio: 1.22, maxAttacks: 4, flank: true, mass: true, reserve: 0.85, spend: 1, score: 1, contain: 1, coordinate: false, stand: 2, warDesire: 1.1, hint: 'Concentra tropas antes de atacar y frena a quien va ganando.', help: 'Tus rivales necesitan 15 puntos más que tú para ganar, no te declaran la guerra en los 3 primeros turnos y no la empiezan si ya tienes tres abiertas.' },
+  extremo: { name: 'Extremo', margin: 0, calm: 0, foes: 0, offers: 4, projects: 5, cabinet: 1, works: 3, ratio: 1.12, maxAttacks: 8, flank: true, mass: true, reserve: 0.7, spend: 1, score: 1.3, contain: 1.3, coordinate: true, stand: 3, warDesire: 1.2, hint: 'Coordina a sus aliados y huele la debilidad a tres fronteras.', help: 'Sin ventajas: todos necesitan los mismos puntos y nadie espera a que estés listo.' }
 };

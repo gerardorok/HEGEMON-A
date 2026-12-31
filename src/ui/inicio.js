@@ -1,0 +1,28 @@
+/* Pantalla de inicio y pantalla final. */
+import { B, DIFFICULTIES } from '../datos/balance.js';
+import { COUNTRIES, COUNTRY_IDS, COUNTRY_LIST } from '../datos/paises.js';
+import { NATIONS } from '../datos/naciones.js';
+import { KEYS } from '../datos/provincias.js';
+import { N, AREA, ENDING, describe, powerText } from '../datos/textos.js';
+import * as M from '../motor/index.js';
+import { bar, flag, icon, nf, pips } from './piezas.js';
+
+export const flagGrid = me => [...COUNTRY_IDS].sort((a, b) => N(a).localeCompare(N(b))).map(c => `<button data-act="choose" data-c="${c}" class="${c === me ? 'on' : ''}" aria-pressed="${c === me}" aria-label="${N(c)}" title="${N(c)}">${flag(c)}</button>`).join('');
+export const levels = now => Object.entries(DIFFICULTIES).map(([k, d]) => `<button role="radio" data-act="level" data-k="${k}" class="${k === now ? 'on' : ''}" aria-checked="${k === now}">${d.name}</button>`).join('');
+export const levelText = k => { const d = DIFFICULTIES[k]; return `<b>La IA:</b> ${d.hint[0].toLowerCase() + d.hint.slice(1)} <b>Tú:</b> ${d.help[0].toLowerCase() + d.help.slice(1)}${d.advice ? ' Además, tus ministros te sugieren jugadas.' : ''}`; };
+
+export function pickCard(s, c) {
+  const k = COUNTRIES[c], r = M.economyReport(s, c), max = f => Math.max(...COUNTRY_LIST.map(x => f(x.id))), n = NATIONS[c], fx = m => describe(m).map(x => x.text).join(', ');
+  const meter = (t, v, m, x) => `<div class="mt"><span>${t}</span>${bar(100 * v / m)}<b>${x}</b></div>`, touch = M.TOUCH[c].length, sea = M.HOME[c].some(p => M.NEIGHBORS[p].some(q => q.sea)), keys = M.HOME[c].filter(p => KEYS[p]).map(p => KEYS[p]);
+  return `<header>${flag(c, 'xxl')}<div><h2>${k.name}</h2><p>${n.spec}</p></div></header><p class="motto">«${k.motto}»</p>
+  ${meter('Ingresos', r.gross, max(x => M.economyReport(s, x).gross), nf(r.gross))}${meter('Ejército', M.mightOf(s, c), max(x => M.mightOf(s, x)), nf(M.mightOf(s, c)))}${meter('Provincias', M.HOME[c].length, 14, M.HOME[c].length)}
+  <ul class="kit"><li class="ok"><b>${n.good.name}.</b> ${fx(n.good.mods)}</li><li class="bad"><b>${n.bad.name}.</b> ${fx(n.bad.mods)}</li><li class="ab"><b>${n.power.name}.</b> ${powerText(c)}</li></ul>
+  <details><summary>Más sobre ${k.name}</summary><p>${k.blurb}</p><div class="devs">${B.areas.map(a => `<div>${icon(a)}<span>${AREA[a].name}</span>${pips(k.dev[a] ?? 0, B.maxLevel)}</div>`).join('')}</div><p class="note">${touch} ${touch === 1 ? 'país' : 'países'} al alcance · ${sea ? 'con rutas marítimas' : 'sin salida al mar'}${keys.length ? ` · guarda la llave «${keys.join('», «')}»` : ''}</p></details>`;
+}
+export function ending(s, me) {
+  const o = s.over, won = o.winner === me, table = M.ranking(s), pos = table.findIndex(r => r.c === me) + 1, wars = s.log.filter(e => e.kind === 'batalla' && e.win && e.attacker === me).length, works = M.controlled(s, me).reduce((a, p) => a + s.provinces[p].works.length, 0);
+  const podium = [table[1], table[0], table[2]].filter(Boolean);
+  return `<header>${flag(o.winner, 'giant')}<h1>${won ? `${N(me)} alcanza la hegemonía` : o.how === 'derrota' ? `${N(me)} sale del mapa` : `Gana ${N(o.winner)}`}</h1><p>${ENDING[o.how]} ${won ? 'Se decreta feriado continental.' : pos ? `Terminaste ${pos}.º, con ${table[pos - 1].ph} puntos.` : ''}</p></header>
+  <div class="podium">${podium.map(r => `<div class="p${table.indexOf(r) + 1}">${flag(r.c, 'xl')}<b>${N(r.c)}</b><i>${r.ph}</i></div>`).join('')}</div>
+  <div class="tally"><span><b>${o.turn}</b>turnos</span><span><b>${wars}</b>${wars === 1 ? 'conquista tuya' : 'conquistas tuyas'}</span><span><b>${works}</b>${works === 1 ? 'obra en pie' : 'obras en pie'}</span></div>`;
+}

@@ -2,107 +2,116 @@
 import { B, DIFFICULTIES } from '../datos/balance.js';
 import { COUNTRIES, COUNTRY_IDS } from '../datos/paises.js';
 import { PROVINCES } from '../datos/provincias.js';
-import { N, ENDING, REQUEST, TREATY, headline } from '../datos/textos.js';
+import { flagURL } from '../datos/banderas.js';
+import { N, REQUEST, TREATY, headline } from '../datos/textos.js';
 import * as M from '../motor/index.js';
 import { Host } from '../partida/anfitrion.js';
-import { evaluate } from '../ia/diplomatico.js';
-import { decide } from '../ia/estratega.js';
+import { advise } from '../ia/asesor.js';
 import { MapView, mapAt, radius } from './mapa.js';
-import { icon } from './iconos.js';
-import * as V from './paneles.js';
+import { SEGMENTS, session } from './sesion.js';
+import { WALL, icon, inkOn, flag, pc, wallOf } from './piezas.js';
+import { cabinetTitle, cabinetView, advice } from './gabinete.js';
+import { productionView } from './produccion.js';
+import { treasuryView } from './hacienda.js';
+import { growthView } from './desarrollo.js';
+import { defenseView } from './defensa.js';
+import { countryOf, countryTitle, countryView, foreignView } from './cancilleria.js';
+import { hegemonyView, claimAlert, claimBanner } from './hegemonia.js';
+import { nationView } from './nacion.js';
+import { provinceTitle, provinceView, dangerAlert, holdText, reachArms } from './provincia.js';
+import { nextMatter, race, street, topBar } from './marcador.js';
+import { ending, flagGrid, levels, levelText, pickCard } from './inicio.js';
 
 const $ = id => document.getElementById(id);
 const SAVE = 'hegemonia.partida.v1', PREFS = 'hegemonia.opciones.v2', LEARNT = 'hegemonia.defensa.v1', PLAYED = 'hegemonia.partidas.v1';
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); } catch { /* sin almacenamiento: se juega igual */ } }, del(k) { try { localStorage.removeItem(k); } catch { /* nada */ } } };
 
-const u = { s: null, me: 'COL', host: null, sel: null, country: null, tab: 'provincia', draft: { kind: null, parts: {}, arms: {} }, allNews: false, tips: true, seen: 0, orders: [],
-  seg: { gobierno: 'desarrollo', mundo: 'tabla', pais: 'trato' }, folds: new Set(), target: null,
-  opinion: (c, kind, terms) => evaluate(u.s, c, { from: u.me, to: c, kind, terms }),
-  /* Lo que una IA haría este turno si nada cambia. Solo lo enseña un informe vigente */
-  plan: c => { if (!u.s.countries[c].ai) return []; const s = M.clone(u.s); return M.reading(s, () => decide(s, c).orders); },
-  /* Provincias desde las que pueden salir tropas hacia la seleccionada */
-  sources(kind) {
-    const { s, me, sel } = u, used = M.budget(s, me, u.orders).used, free = p => s.provinces[p].troops - (used[p] || 0);
-    const list = kind === 'atacar' ? M.NEIGHBORS[sel].filter(n => M.controller(s, n.id) === me).map(n => ({ from: n.id, sea: n.sea })) : Object.keys(M.reach(s, me, sel, M.moveRange(s, me))).filter(p => p !== sel).map(p => ({ from: p }));
-    return list.map(x => ({ ...x, free: free(x.from) })).filter(x => x.free > 0).sort((a, b) => b.free - a.free || (a.from < b.from ? -1 : 1));
-  } };
-const opt = { difficulty: 'normal', seconds: B.seconds, activeRivals: COUNTRY_IDS.length, start: 'normales', variant: 0, goal: B.goal, ...store.get(PREFS) };
+const u = session();
+const opt = { difficulty: 'principiante', seconds: B.seconds, activeRivals: COUNTRY_IDS.length, start: 'normales', variant: 0, goal: B.goal, ...store.get(PREFS) };
 if (opt.activeRivals > 10) opt.activeRivals = COUNTRY_IDS.length;      // «Todos», aunque se guardara con menos países
 let preview = M.newGame({ humans: ['COL'] }), screen = 'inicio', timer = { left: 0, last: 0, paused: false, hold: false };
 
-const map = new MapView($('mapa'), { onTap: pid => (screen === 'inicio' ? pid && choose(PROVINCES[pid].origin) : screen === 'juego' && select(pid)) });
+/* Banderas: un solo dibujo por país, que comparten la interfaz (por CSS) y el mapa (como imagen) */
+document.head.append(Object.assign(document.createElement('style'), { textContent: COUNTRY_IDS.map(c => `.f-${c}{background-image:url("${flagURL(c)}")}`).join('') }));
+const map = new MapView($('mapa'), { onTap: tap });
+for (const c of COUNTRY_IDS) { const im = new Image(); im.onload = () => { map.flags[c] = im; map.dirty = true; }; im.src = flagURL(c); }
 window.HEGEMONIA = { u, map, M, radius, get timer() { return timer; } };   // para inspección y pruebas de navegador
 
 /* ───────── Inicio ───────── */
 const OPTIONS = [
-  ['difficulty', 'Dificultad', Object.entries(DIFFICULTIES).map(([k, d]) => [k, d.name])],
   ['seconds', 'Tiempo por turno', [[60, '1 minuto'], [90, '1 min 30 s'], [120, '2 minutos'], [180, '3 minutos'], [0, 'Sin límite']]],
   ['activeRivals', 'Rivales con ambición', [[5, '5 vecinos'], [10, '10'], [COUNTRY_IDS.length, 'Todos']]],
   ['start', 'Recursos iniciales', [['escasos', 'Escasos'], ['normales', 'Normales'], ['abundantes', 'Abundantes']]],
-  ['goal', 'Meta de hegemonía', [[55, '55 PH, corta'], [70, '70 PH'], [85, '85 PH, larga']]],
+  ['goal', 'Tu meta', [[55, '55 puntos, corta'], [70, '70 puntos'], [85, '85 puntos, larga']]],
   ['variant', 'Personalidades de la IA', [[0, 'Clásicas'], ...Array.from({ length: 8 }, (_, i) => [i + 1, 'Reparto ' + (i + 1)])]]
 ];
-function choose(c) { u.me = c; $('ficha').innerHTML = V.pickCard(preview, c); $('jugar').firstChild.textContent = `Gobernar ${N(c)}`; map.outline = M.HOME[c]; map.dirty = true; $('pais').value = c; }
+function choose(c) { u.me = c; $('ficha').innerHTML = pickCard(preview, c); $('jugar').firstElementChild.textContent = `Gobernar ${N(c)}`; map.outline = M.HOME[c]; map.dirty = true; $('banderas').innerHTML = flagGrid(c); }
+function level(k) { opt.difficulty = k; $('niveles').innerHTML = levels(k); $('nivel-nota').innerHTML = levelText(k); store.set(PREFS, opt); }
 function showStart() {
-  screen = 'inicio'; document.body.dataset.screen = 'inicio'; map.outline = null; map.sel = null; map.targets = null; map.orders = [];
-  $('final').hidden = true; $('inicio').hidden = false;
-  $('pais').innerHTML = COUNTRY_IDS.map(c => `<option value="${c}">${N(c)}</option>`).join('');
-  $('opciones').innerHTML = OPTIONS.map(([k, n, list]) => `<label><span>${n}</span><select id="op-${k}">${list.map(([v, t]) => `<option value="${v}" ${String(opt[k]) === String(v) ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`).join('') + `<p class="note" id="op-nota"></p>`;
-  $('op-nota').textContent = DIFFICULTIES[opt.difficulty].hint;
-  const sv = loadSaved(); $('seguir').hidden = !sv; if (sv) $('seguir').textContent = `Continuar con ${N(sv.state.config.humans[0])}, turno ${sv.state.turn}`;
+  screen = 'inicio'; document.body.dataset.screen = 'inicio'; map.outline = null; map.sel = null; map.targets = null; map.orders = []; map.works = false; map.risks = {};
+  $('final').hidden = true; $('inicio').hidden = false; $('eleccion').scrollTop = 0;
+  $('opciones').innerHTML = OPTIONS.map(([k, n, list]) => `<label><span>${n}</span><select id="op-${k}">${list.map(([v, t]) => `<option value="${v}" ${String(opt[k]) === String(v) ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`).join('');
+  level(opt.difficulty);
+  const sv = loadSaved(); $('seguir').hidden = !sv; if (sv) $('seguir').innerHTML = `${flag(sv.state.config.humans[0])}<span>Continuar, turno ${sv.state.turn}</span>`;
   map.setMode('politico'); map.setState(preview, null); choose(u.me); pads(); map.focus(Object.keys(PROVINCES), 1.04, true);
 }
 function loadSaved() { const t = store.get(SAVE); if (!t) return null; try { return Host.load(JSON.stringify(t)); } catch { return null; } }
 function begin(host) {
-  u.host = host; u.s = host.state; u.me = host.state.config.humans[0]; u.orders = host.orders[u.me]; u.sel = M.CAPITAL[u.me]; u.country = null; u.tab = 'gobierno'; u.draft = { kind: null, parts: {}, arms: {} }; u.seen = 0; u.seg = { gobierno: 'desarrollo', mundo: 'tabla', pais: 'trato' }; u.folds = new Set(); u.target = null;
+  u.host = host; u.s = host.state; u.me = host.state.config.humans[0]; u.orders = host.orders[u.me]; Object.assign(u, { sel: null, country: null, tab: 'gabinete', back: null, build: null, seg: { ...SEGMENTS }, folds: new Set(), target: null, draft: { kind: null, parts: {}, arms: {} } });
   screen = 'juego'; document.body.dataset.screen = 'juego'; $('inicio').hidden = true; $('final').hidden = true;
-  map.outline = null; map.setMode('politico'); map.setState(u.s, u.me); sheet(innerWidth >= 900);
-  timer = { left: u.s.config.seconds, last: performance.now(), paused: false, hold: false }; alerts = []; u.taught = false; showAlert();
-  render();
+  map.outline = null; map.setMode('politico'); map.setState(u.s, u.me); counsel(); render(); sheet(innerWidth >= 900);
+  timer = { left: u.s.config.seconds, last: performance.now(), paused: false, hold: false }; alerts = []; u.taught = false; showAlert(); render();
   /* Encuadre inicial: tu país y los vecinos pequeños con frontera terrestre. Una isla se ve sola, con algo de mar alrededor */
   const next = [...new Set(M.HOME[u.me].flatMap(p => M.NEIGHBORS[p].filter(n => !n.sea).map(n => PROVINCES[n.id].origin)))].filter(c => c !== u.me && M.HOME[c].length < 9);
   map.focus([u.me, ...next].flatMap(c => M.HOME[c]), next.length ? 1.1 : 2);
   if (u.s.over) showEnd();
 }
+/* Los ministros opinan una vez por situación; lo ya hecho se descarta al pintar */
+function counsel() { u.memo = {}; u.tips = !u.s.over && u.s.countries[u.me].alive && DIFFICULTIES[u.s.config.difficulty].advice ? advise(u.s, u.me) : []; }
 
 /* ───────── Selección y pintado ───────── */
-function resetDraft() {
-  u.more = false;  u.draft = { kind: null, parts: {}, arms: {} }; if (!u.sel) return;
-  const mine = M.controller(u.s, u.sel) === u.me; u.draft.kind = mine ? 'mover' : 'atacar';
-  if (!mine) { const src = u.sources('atacar'), landed = src.some(x => !x.sea); for (const x of src) u.draft.parts[x.from] = x.sea && landed ? 0 : Math.max(0, x.free - (x.from === M.CAPITAL[u.me] ? Math.ceil(x.free / 2) : 1)); }
+const resetDraft = () => u.resetDraft();
+/* Un toque en el mapa. Con Producción abierta, tocar una provincia propia es elegir dónde construir */
+function tap(pid) {
+  if (screen === 'inicio') return pid && choose(PROVINCES[pid].origin); if (screen !== 'juego') return;
+  if (u.open && u.tab === 'produccion' && pid && M.controller(u.s, pid) === u.me) { u.build = pid; render(); return $('cuerpo').querySelector('.sites .open')?.scrollIntoView({ block: 'nearest' }); }
+  if (pid) select(pid); else if (innerWidth < 900) { sheet(false); render(); } else if (u.tab === 'provincia') ACT.tab({ tab: 'gabinete' });
 }
-function select(pid, { tab = null, fly = false } = {}) {
-  u.sel = pid; u.country = null; $('cuerpo').dataset.key = ''; resetDraft();
-  if (pid) { u.tab = tab || 'provincia'; sheet(true); }
-  render(); if (pid && fly) { pads(); map.focus([pid, ...M.NEIGHBORS[pid].filter(n => !n.sea).map(n => n.id)], 1.3); }
+/* Al entrar en una provincia o un país se recuerda de dónde se venía */
+const enter = tab => { if (!['provincia', 'pais'].includes(u.tab) && u.open) u.back = u.tab; u.tab = tab; };
+function select(pid, { fly = false } = {}) {
+  u.sel = pid; u.country = null; $('cuerpo').dataset.key = ''; resetDraft(); enter('provincia'); if (!fly) map.lastFocus = null; sheet(true); render();
+  if (!fly) map.reveal(pid); else { pads(); map.focus([pid, ...M.NEIGHBORS[pid].filter(n => !n.sea).map(n => n.id)], 1.3); }
 }
-const VIEWS = { provincia: V.provinceView, pais: V.countryView, gobierno: V.governmentView, mundo: V.worldView, ordenes: V.ordersView };
+const VIEWS = {
+  gabinete: [cabinetTitle, cabinetView], produccion: [() => ({ title: 'Producción', sub: 'Obras y mercado de recursos' }), productionView], hacienda: [() => ({ title: 'Hacienda', sub: 'Negocios y balance' }), treasuryView],
+  desarrollo: [() => ({ title: 'Desarrollo', sub: 'Inversión e investigación' }), growthView], defensa: [() => ({ title: 'Defensa', sub: 'Ejército, aviación y flota' }), defenseView], cancilleria: [() => ({ title: 'Cancillería', sub: 'Tratados, favores y espías' }), foreignView],
+  hegemonia: [() => ({ title: 'Hegemonía', sub: 'Quién va ganando y por qué' }), hegemonyView], nacion: [() => ({ title: N(u.me), flag: u.me, sub: 'Tu carácter, tu habilidad y tu secreto' }), nationView], provincia: [provinceTitle, provinceView], pais: [countryTitle, countryView]
+};
+const paintOf = () => (u.tab === 'provincia' && u.sel ? wallOf(M.controller(u.s, u.sel)) : u.tab === 'pais' ? wallOf(countryOf(u)) : u.tab === 'nacion' ? wallOf(u.me) : WALL[u.tab]);
 function render() {
   if (screen !== 'juego') return;
-  u.orders = u.host.orders[u.me] ?? []; const s = u.s, body = $('cuerpo'), key = u.tab + (u.seg[u.tab] ?? '') + (u.tab === 'provincia' || u.tab === 'pais' ? (u.country ?? u.sel) : ''), top = body.dataset.key === key ? body.scrollTop : 0;
-  u.dangers = s.over ? [] : M.dangers(s, u.me, u.orders);
-  $('recursos').innerHTML = V.topBar(u); $('podio').innerHTML = V.podium(u);
-  body.innerHTML = VIEWS[u.tab](u); body.dataset.key = key; body.scrollTop = top;
-  for (const b of $('pestanas').children) { b.classList.toggle('on', b.dataset.tab === u.tab); b.setAttribute('aria-selected', b.dataset.tab === u.tab); }
-  $('n-ordenes').textContent = u.orders.length || '';
-  const news = $('avisos-lista'); news.innerHTML = V.newsView(u); $('todo').textContent = u.allNews ? 'Solo lo relevante' : 'Todo el continente';
-  const pend = s.proposals.filter(p => p.to === u.me).length + s.calls.filter(k => k.to === u.me).length; $('n-avisos').textContent = pend || '';
-  const urgent = s.log.filter(e => e.turn >= s.turn - 1 && V.relevant(s, u.me, e)).sort((a, b) => (b.kind === 'oferta' || b.kind === 'llamada') - (a.kind === 'oferta' || a.kind === 'llamada') || b.who?.includes(u.me) - a.who?.includes(u.me) || b.imp - a.imp || b.id - a.id)[0];
-  $('ultimo').textContent = urgent ? headline(urgent, u.me).title : 'Sin novedades en el frente';
-  map.sel = u.sel; map.orders = u.orders; map.targets = null;
-  if (u.sel && u.tab === 'provincia' && M.controller(s, u.sel) === u.me) map.targets = Object.fromEntries(M.NEIGHBORS[u.sel].filter(n => M.atWar(s, u.me, M.controller(s, n.id))).map(n => [n.id, 'ataque']));
-  map.risks = Object.fromEntries(u.dangers.map(m => [m.pid, V.holdText(m.hold)]));
-  /* Franja de peligro: lleva a la peor provincia que no se esté viendo ya */
-  const open = document.body.classList.contains('abierto') && u.tab === 'provincia', worst = u.dangers.find(m => !open || m.pid !== u.sel), strip = $('peligro');
-  strip.hidden = !worst; if (worst) { strip.innerHTML = V.dangerStrip(u, worst); strip.dataset.p = worst.pid; }
+  if (u.tab === 'provincia' && !u.sel) u.tab = 'gabinete';
+  u.orders = u.host.orders[u.me] ?? []; delete u.memo.asuntos; delete u.memo.consejos; u.dangers = u.s.over ? [] : M.dangers(u.s, u.me, u.orders);
+  const s = u.s, body = $('cuerpo'), key = u.tab + (u.seg[u.tab] ?? '') + (u.tab === 'provincia' || u.tab === 'pais' ? (u.country ?? u.sel) : ''), top = body.dataset.key === key ? body.scrollTop : 0, [title, view] = VIEWS[u.tab], t = title(u), wall = paintOf(), panel = $('hoja');
+  $('caja').innerHTML = topBar(u); $('carrera').innerHTML = race(u, $('carrera').clientWidth);
+  panel.style.setProperty('--wall', wall); panel.style.setProperty('--on', inkOn(wall)); panel.dataset.tab = u.tab;
+  $('cabeza').innerHTML = `${(u.tab === 'provincia' || u.tab === 'pais') && u.back ? `<button data-act="goback" aria-label="Volver">${icon('volver')}</button>` : ''}${t.flag ? flag(t.flag, 'xl') : ''}<div><h2>${t.title}</h2><p>${t.sub}</p>${t.tags?.length ? `<span class="tags">${t.tags.map(x => `<i>${x}</i>`).join('')}</span>` : ''}</div><button data-act="close" aria-label="Cerrar el panel">${icon('cerrar')}</button>`;
+  body.innerHTML = view(u); body.dataset.key = key; body.scrollTop = top;
+  $('calle').innerHTML = street(u);
+  const n = nextMatter(u), b = $('siguiente'); b.innerHTML = n.html; b.className = n.hot ? 'hot' : ''; for (const k of Object.keys(b.dataset)) delete b.dataset[k]; Object.assign(b.dataset, n.data);
+  map.sel = u.open && u.tab === 'provincia' ? u.sel : u.open && u.tab === 'produccion' ? u.build : null; map.orders = u.orders; map.targets = null; map.works = u.open && u.tab === 'produccion';
+  if (map.sel && u.tab === 'provincia' && M.controller(s, u.sel) === u.me) map.targets = Object.fromEntries(M.NEIGHBORS[u.sel].filter(n => M.atWar(s, u.me, M.controller(s, n.id))).map(n => [n.id, 'ataque']));
+  map.risks = Object.fromEntries(u.dangers.map(m => [m.pid, holdText(m.hold)]));
   map.dirty = true; banner();
 }
-function sheet(open) { document.body.classList.toggle('abierto', open); pads(); }
+/* En móvil la hoja tapa medio mapa: al abrirla o cerrarla se vuelve a encuadrar lo que se estaba mirando, salvo que el jugador haya movido la cámara */
+function sheet(open) { const was = u.open; u.open = open; document.body.classList.toggle('abierto', open); pads(); if (was !== open && innerWidth < 900 && map.lastFocus) map.focus(...map.lastFocus); }
 /* Espacio del mapa que tapan los paneles: la cámara centra en lo que queda libre */
 function pads() {
   const wide = innerWidth >= 900, r = id => $(id).getBoundingClientRect();
   if (screen === 'inicio') map.pad = wide ? { l: r('inicio').width + 10, r: 10, t: 10, b: 10 } : { l: 6, r: 6, t: r('portada').bottom + 4, b: Math.max(0, innerHeight - r('eleccion').top) + 4 };
-  else map.pad = wide ? { l: r('avisos').right + 10, r: innerWidth - r('panel').left + 10, t: Math.max(r('barra').bottom, r('aviso-meta').bottom) + 8, b: 14 } : { l: 8, r: 8, t: Math.max(r('ticker').bottom, r('podio').bottom, r('aviso-meta').bottom) + 6, b: innerHeight - r('panel').top + 6 };
+  else { const top = Math.max(r('barra').bottom, $('aviso-meta').hidden ? 0 : r('aviso-meta').bottom) + 8; map.pad = wide ? { l: 64, r: u.open ? innerWidth - r('hoja').left + 10 : 14, t: top, b: innerHeight - r('calle').top + 6 } : { l: 8, r: 8, t: top, b: innerHeight - (u.open ? r('hoja').top : r('pie').top) + 6 }; }
 }
 let toastId; function toast(t, bad = false) { const e = $('toast'); e.textContent = t; e.className = bad ? 'bad on' : 'on'; clearTimeout(toastId); toastId = setTimeout(() => (e.className = ''), 3200); }
 const save = () => (u.s.over ? store.del(SAVE) : store.set(SAVE, u.host.save()));
@@ -129,7 +138,7 @@ function endTurn() {
   if (!u.host.finish(u.me)) return;
   const { events } = u.host.resolve(); u.s = u.host.state; u.orders = u.host.orders[u.me] ?? [];
   timer.left = u.s.config.seconds; timer.last = performance.now(); save();
-  map.setState(u.s, u.me, { events }); resetDraft(); render();
+  map.setState(u.s, u.me, { events }); counsel(); resetDraft(); u.back = null; u.build = null; u.tab = 'gabinete'; u.seg.gabinete = 'asuntos'; if (innerWidth < 900) sheet(false); render();
   if (u.s.over) return setTimeout(showEnd, map.calm ? 0 : 1900);
   /* Alguien está por ganar: el reloj espera a que se lea la alerta. Se avisa al llegar a la meta y otra vez en el último turno */
   alerts = M.claimants(u.s).filter(k => k.left === 1 || events.some(e => e.kind === 'aspirante' && e.who[0] === k.c)).map(k => k.c).sort((a, b) => (a === u.me) - (b === u.me));
@@ -139,42 +148,43 @@ function endTurn() {
   if (alerts.length) { timer.hold = true; setTimeout(showAlert, map.calm ? 0 : 900); }
   const fell = events.filter(e => e.kind === 'aspirante_cae').map(e => headline(e, u.me).title);
   const mine = events.filter(e => e.kind === 'batalla' && e.who.includes(u.me)), lost = mine.filter(e => e.defender === u.me && e.win).length, won = mine.filter(e => e.attacker === u.me && e.win).length;
-  if (lost || won || fell.length) toast([...fell, won && `Conquistas: ${won}`, lost && `Provincias perdidas: ${lost}`].filter(Boolean).join(' · '), !!lost);
+  const said = lost || won || fell.length ? [[...fell, won && (won === 1 ? 'Conquistaste una provincia' : `Conquistaste ${won} provincias`), lost && (lost === 1 ? 'Perdiste una provincia' : `Perdiste ${lost} provincias`)].filter(Boolean).join(' · '), !!lost] : null;
+  if (alerts.length) later = said; else if (said) toast(...said);      // con una alerta delante, el aviso espera
 }
 setInterval(() => {
   const now = performance.now(), dt = (now - timer.last) / 1000; timer.last = now;
   if (screen !== 'juego' || !u.s || u.s.over) return;
-  const free = !u.s.config.seconds, el = $('reloj');
+  const free = !u.s.config.seconds, el = $('pausa');
   if (!free && !timer.paused && !timer.hold && !document.hidden) timer.left -= Math.min(dt, 1.5);
   el.querySelector('b').textContent = free ? '∞' : clock(Math.max(0, Math.ceil(timer.left))); el.classList.toggle('prisa', !free && timer.left <= 10 && !timer.paused);
   $('gasto').style.width = free ? '100%' : Math.max(0, 100 * timer.left / u.s.config.seconds) + '%';
   if (!free && timer.left <= 0) { toast('Se acabó el tiempo: el turno termina con tus órdenes.'); endTurn(); }
 }, 200);
 const clock = t => (t < 60 ? String(t) : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`);
-function pause(v = !timer.paused) { timer.paused = v; $('pausa').innerHTML = icon(v ? 'sigue' : 'pausa'); $('pausa').setAttribute('aria-label', v ? 'Reanudar el reloj' : 'Pausar el reloj'); document.body.classList.toggle('pausa', v); }
+function pause(v = !timer.paused) { timer.paused = v; $('pausa').firstElementChild.outerHTML = icon(v ? 'sigue' : 'reloj'); $('pausa').setAttribute('aria-label', v ? 'Reanudar el reloj' : 'Pausar el reloj'); document.body.classList.toggle('pausa', v); }
 
 /* ───────── Alerta de hegemonía ───────── */
-let alerts = [];
+let alerts = [], later = null;
 function showAlert() {
   const c = alerts[0], el = $('alerta'), pid = c?.pid, open = !!c && screen === 'juego' && (pid ? !!M.menace(u.s, u.me, pid, u.orders) : c in u.s.claims);
   el.hidden = !open; timer.hold = open; timer.last = performance.now(); document.body.classList.toggle('espera', open);
   for (const x of document.body.children) if (x !== el && x.id !== 'toast') x.inert = open;       // solo se puede tocar la alerta
-  if (!open) return;
-  $('alerta-caja').innerHTML = pid ? V.dangerAlert(u, pid) : V.claimAlert(u, c); el.classList.toggle('mia', c === u.me); $('alerta-caja').scrollTop = 0; el.querySelector('footer button').focus({ preventScroll: true });
+  if (!open) { if (later && screen === 'juego') toast(...later); later = null; return; }
+  $('toast').className = '';
+  $('alerta-caja').innerHTML = pid ? dangerAlert(u, pid) : claimAlert(u, c); el.classList.toggle('mia', c === u.me); $('alerta-caja').scrollTop = 0; el.querySelector('footer button').focus({ preventScroll: true });
 }
 function banner() {
-  const b = V.claimBanner(u), el = $('aviso-meta'); el.hidden = !b; document.body.classList.toggle('meta', !!b);
+  const b = claimBanner(u), el = $('aviso-meta'); el.hidden = !b; document.body.classList.toggle('meta', !!b);
   if (b) { el.innerHTML = b.html; el.dataset.c = b.c; el.className = b.mine ? 'mia' : b.last ? 'ultima' : ''; }
 }
 
 /* ───────── Final: la historia de la partida sobre el mapa ───────── */
 let replay = null;
+function finalPads() { const box = $('final').getBoundingClientRect(); map.pad = innerWidth >= 900 ? { l: box.right + 8, r: 10, t: 10, b: 10 } : { l: 8, r: 8, t: 10, b: innerHeight - box.top + 6 }; }
 function showEnd() {
-  const s = u.s, o = s.over, won = o.winner === u.me, table = M.ranking(s); screen = 'final'; document.body.dataset.screen = 'final'; store.del(SAVE);
-  $('final').hidden = false; map.pad = { l: innerWidth >= 900 ? 420 : 8, r: 10, t: 10, b: innerWidth >= 900 ? 10 : innerHeight * 0.52 };
-  const pos = table.findIndex(r => r.c === u.me) + 1, wars = s.log.filter(e => e.kind === 'batalla' && e.win && e.attacker === u.me).length;
-  $('final-texto').innerHTML = `<h1>${won ? `${N(u.me)} alcanza la hegemonía` : o.how === 'derrota' ? `${N(u.me)} sale del mapa` : `Gana ${N(o.winner)}`}</h1><p>${ENDING[o.how]} ${won ? 'Se decreta feriado continental.' : pos ? `Terminaste en el puesto ${pos} con ${table[pos - 1].ph} PH y ${wars} ${wars === 1 ? 'conquista' : 'conquistas'}.` : ''}</p>
-    <div class="rank">${table.slice(0, 6).map((r, i) => `<div class="${r.c === u.me ? 'me' : ''}"><span>${i + 1}</span><i class="sw" style="background:${COUNTRIES[r.c].color}"></i><b>${N(r.c)}</b><i>${r.ph} PH</i></div>`).join('')}</div>`;
+  const s = u.s, o = s.over; screen = 'final'; document.body.dataset.screen = 'final'; store.del(SAVE);
+  $('toast').className = ''; $('final').hidden = false; $('final-texto').innerHTML = ending(s, u.me); map.risks = {}; map.works = false;
+  finalPads();
   const sl = $('linea'); sl.max = o.turn; sl.value = 0; map.sel = null; map.targets = null; map.orders = []; map.setMode('politico'); map.focus(Object.keys(PROVINCES), 1.04); playHistory();
 }
 function historyAt(t) { $('linea').value = t; $('linea-n').textContent = t ? `Turno ${t}` : 'Inicio'; map.battles = []; map.setState(mapAt(u.s, +t), u.me, { events: u.s.log.filter(e => e.turn === +t) }); }
@@ -183,21 +193,24 @@ function playHistory() { clearInterval(replay); let t = 0; historyAt(0); replay 
 /* ───────── Eventos ───────── */
 let armed = null;
 const ACT = {
-  tab(d) { if (innerWidth < 900 && u.tab === d.tab && document.body.classList.contains('abierto')) sheet(false); else { u.tab = d.tab; sheet(true); } document.body.classList.remove('leyendo'); render(); },
-  sel(d) { document.body.classList.remove('leyendo'); select(d.p, { fly: true }); },
-  country(d) { document.body.classList.remove('leyendo'); u.sel = M.controlled(u.s, d.c)[0] ? (M.holdsCapital(u.s, d.c) ? M.CAPITAL[d.c] : M.controlled(u.s, d.c)[0]) : u.sel; u.country = d.c; u.tab = 'pais'; resetDraft(); sheet(true); render(); const l = M.controlled(u.s, d.c); if (l.length) map.focus(l, 1.5); },
+  tab(d) { if (u.open && u.tab === d.tab && innerWidth < 900) sheet(false); else { u.tab = d.tab; u.back = null; sheet(true); } render(); },
+  open(d) { if (d.k) u.seg[d.view] = d.k; u.tab = d.view; u.back = null; sheet(true); render(); },      // abre un panel por la sección indicada
+  close() { sheet(false); render(); }, goback() { u.tab = u.back; u.back = null; render(); },
+  sel(d) { select(d.p, { fly: true }); },
+  country(d) { const l = M.controlled(u.s, d.c); u.country = d.c; if (u.tab === 'pais' && u.back === null && u.open) u.back = 'cancilleria'; enter('pais'); resetDraft(); sheet(true); render(); if (l.length) { pads(); map.focus(l, 1.5); } },
+  site(d) { u.build = u.build === d.p ? null : d.p; render(); $('cuerpo').querySelector('.sites .open')?.scrollIntoView({ block: 'nearest' }); if (u.build) map.reveal(u.build); },
   home() { const l = M.controlled(u.s, u.me); if (l.length) { pads(); map.focus(l, 1.3); } },
   order(d) { if (order(JSON.parse(decodeURIComponent(d.o)))) { resetDraft(); render(); } },
   cancel(d) { const bad = u.host.removeOrder(u.me, +d.i); if (bad.length) toast('También se cancelaron órdenes que dependían de esa.'); save(); resetDraft(); render(); },
   step(d) {
-    if (M.ARMS.includes(d.from)) { const a = u.draft.arms, free = V.reachArms(u.s, u.me, u.sel, u.orders).find(x => x.arm === d.from)?.free || 0; a[d.from] = Math.max(0, Math.min(free, (a[d.from] || 0) + +d.d)); return render(); }
+    if (M.ARMS.includes(d.from)) { const a = u.draft.arms, free = reachArms(u.s, u.me, u.sel, u.orders).find(x => x.arm === d.from)?.free || 0; a[d.from] = Math.max(0, Math.min(free, (a[d.from] || 0) + +d.d)); return render(); }
     const x = u.sources(u.draft.kind).find(k => k.from === d.from), n = u.draft.parts; n[d.from] = Math.max(0, Math.min(x.free, (n[d.from] || 0) + +d.d)); render(); },
   commit(d) { commit(d.kind); },
   defend(d) {
-    const o = M.defenseOptions(u.s, u.me, u.sel, u.orders).find(x => x.k === d.k), before = [...u.orders]; if (!o) return;
+    const pid = d.p || u.sel, o = M.defenseOptions(u.s, u.me, pid, u.orders).find(x => x.k === d.k), before = [...u.orders]; if (!o) return;
     for (const x of o.orders) if (!order(x)) { u.host.orders[u.me] = before; render(); return; }
-    store.set(LEARNT, true); resetDraft(); render(); $('cuerpo').querySelector('.def')?.scrollIntoView({ block: 'start' });
-    const m = M.menace(u.s, u.me, u.sel, u.orders); toast(d.k === 'replegar' ? 'Repliegue ordenado.' : `${PROVINCES[u.sel].name}: ${!m || m.hold >= 1 ? 'a salvo este turno' : `${V.pc(m.hold)} de conservarla`}.`);
+    store.set(LEARNT, true); resetDraft(); render(); if (!d.p) $('cuerpo').querySelector('.def')?.scrollIntoView({ block: 'start' });
+    const m = M.menace(u.s, u.me, pid, u.orders); toast(d.k === 'replegar' ? 'Repliegue ordenado.' : `${PROVINCES[pid].name}: ${!m || m.hold >= 1 ? 'a salvo este turno' : `${pc(m.hold)} de conservarla`}.`);
   }, more() { u.more = true; render(); },
   propose(d) {
     const r = u.host.command(u.me, { t: 'proponer', to: d.to, kind: d.kind, terms: d.kind === 'paz' ? { winner: d.w || null } : d.kind === 'guerra' ? { against: d.a } : d.p ? { prov: d.p } : {} });
@@ -209,35 +222,41 @@ const ACT = {
   answer(d) { const r = u.host.command(u.me, { t: 'responder', id: +d.id, accept: !!d.yes }); if (!r.ok) toast(r.error, true); else toast(d.yes ? 'Aceptado.' : 'Rechazado.'); refresh(); },
   aid(d) { const r = u.host.command(u.me, { t: 'ayuda', to: d.to }); toast(r.ok ? `Ayuda enviada a ${N(d.to)}.` : r.error, !r.ok); refresh(); },
   seg(d) { u.seg[d.view] = d.k; render(); }, fold(d) { u.folds.has(d.k) ? u.folds.delete(d.k) : u.folds.add(d.k); render(); },
-  /* Abre una pestaña por la sección indicada */
-  open(d) { document.body.classList.remove('leyendo'); if (d.k) u.seg[d.view] = d.k; u.tab = d.view; sheet(true); render(); },
+  /* Consejos de los ministros: cada uno se ordena entero o nada */
+  tip(d) { if (heed(u.tips[+d.i])) toast('Ordenado. Está en Órdenes.'); render(); },
+  alltips() { let n = 0; for (const t of [...advice(u)]) n += heed(t, true); resetDraft(); render(); toast(n === 1 ? 'Una orden dada.' : `${n} consejos ordenados. Revísalos en Órdenes.`); },
   talk(d) { u.seg.pais = 'trato'; ACT.country(d); },
   end: endTurn, pause: () => pause(), zoomin: () => map.zoom(1.5), zoomout: () => map.zoom(1 / 1.5),
   layer() { const m = map.mode === 'politico' ? 'relaciones' : 'politico'; map.setMode(m); $('leyenda').hidden = m === 'politico'; $('capas').classList.toggle('on', m !== 'politico'); },
-  news() { document.body.classList.toggle('leyendo'); }, allnews() { u.allNews = !u.allNews; render(); }, notips() { u.tips = false; render(); },
+  allnews() { u.allNews = !u.allNews; render(); }, notips() { u.lessons = false; render(); },
   alert(d) { alerts = [d.c]; showAlert(); }, alertok() { alerts.shift(); showAlert(); }, alertgo(d) { alerts.shift(); showAlert(); if (!alerts.length) ACT.country(d); },
   alertdef(d) { alerts.shift(); showAlert(); select(d.p, { fly: true }); },
   play() { store.set(PREFS, opt); const seed = store.get(PLAYED) || 0; store.set(PLAYED, seed + 1); begin(Host.create({ humans: [u.me], ...opt, seed })); save(); },   // cada partida reparte otros secretos y negocios
+  choose(d) { choose(d.c); map.focus(M.HOME[d.c], 3); }, level(d) { level(d.k); },
   resume() { const h = loadSaved(); if (h) begin(h); }, again() { clearInterval(replay); showStart(); }, replay: playHistory,
   menu() { $('menu').hidden = !$('menu').hidden; }, quit() { $('menu').hidden = true; showStart(); }
 };
-function refresh() { u.s = u.host.state; map.setState(u.s, u.me); save(); resetDraft(); render(); }
+function refresh() { u.s = u.host.state; map.setState(u.s, u.me); counsel(); save(); resetDraft(); render(); }
+function heed(t, quiet = false) {
+  const before = [...u.orders]; if (!t) return false;
+  for (const o of t.orders) { if (u.host.orders[u.me].some(x => JSON.stringify(x) === JSON.stringify(o))) continue; const r = u.host.addOrder(u.me, o); if (!r.ok) { u.host.orders[u.me] = before; u.orders = before; if (!quiet) toast(r.error, true); return false; } }
+  u.orders = u.host.orders[u.me]; delete u.memo.consejos; save(); return true;
+}
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) { if (!$('menu').hidden) $('menu').hidden = true; return; }
   if (b.disabled) return;
   if (b.dataset.confirm && armed !== b) { armed = b; b.classList.add('armed'); b.firstElementChild.textContent = b.dataset.confirm; setTimeout(() => { if (armed === b) { armed = null; if (b.isConnected) render(); } }, 4000); return; }
   armed = null; ACT[b.dataset.act]?.(b.dataset);
 });
-$('opciones').addEventListener('change', e => { const k = e.target.id.slice(3), v = e.target.value; opt[k] = isNaN(v) ? v : +v; store.set(PREFS, opt); $('op-nota').textContent = DIFFICULTIES[opt.difficulty].hint; });
+$('opciones').addEventListener('change', e => { const k = e.target.id.slice(3), v = e.target.value; opt[k] = isNaN(v) ? v : +v; store.set(PREFS, opt); });
 $('cuerpo').addEventListener('change', e => { if (e.target.id === 'blanco') { u.target = e.target.value; render(); } });
-$('pais').addEventListener('change', e => choose(e.target.value));
 $('linea').addEventListener('input', e => { clearInterval(replay); historyAt(+e.target.value); });
-addEventListener('resize', () => { pads(); if (screen === 'inicio') map.focus(Object.keys(PROVINCES), 1.04, true); });
+addEventListener('resize', () => { screen === 'final' ? finalPads() : pads(); if (screen !== 'juego') map.focus(Object.keys(PROVINCES), 1.04, true); else if (screen === 'juego') render(); });
 addEventListener('keydown', e => {
   if (timer.hold) { if (e.key === 'Escape' && !$('alerta').hidden) ACT.alertok(); return; }
   if (e.target.matches('input,select') || screen !== 'juego' || e.ctrlKey || e.metaKey) return;
-  const tabs = ['provincia', 'pais', 'gobierno', 'mundo', 'ordenes'];
-  if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); pause(); } else if (e.key === 'Escape') select(null); else if (e.key === '+') map.zoom(1.4); else if (e.key === '-') map.zoom(1 / 1.4);
+  const tabs = ['gabinete', 'produccion', 'hacienda', 'desarrollo', 'defensa', 'cancilleria', 'hegemonia'];
+  if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); pause(); } else if (e.key === 'Escape') ACT.close(); else if (e.key === '+') map.zoom(1.4); else if (e.key === '-') map.zoom(1 / 1.4);
   else if (tabs[+e.key - 1]) ACT.tab({ tab: tabs[+e.key - 1] }); else if (e.key.toLowerCase() === 't') endTurn(); else if (e.key.toLowerCase() === 'r') ACT.layer();
 });
 for (const el of document.querySelectorAll('[data-i]')) if (!el.dataset.act || el.dataset.i.length > 2) el.insertAdjacentHTML('afterbegin', icon(el.dataset.i));

@@ -11,6 +11,7 @@ import { opCheck, opCost } from './inteligencia.js';
 import { dealOffers, dealCheck } from './negocios.js';
 import { annexCheck } from './territorio.js';
 import { warCheck } from './diplomacia.js';
+import { workCheck, workCost } from './obras.js';
 
 export const attackSupply = n => Math.ceil(n / B.attackSupply);
 export const moveRange = (s, c) => Math.max(1, B.range + s.countries[c].dev.inf * B.effects.inf.range + Math.round(mod(s, c, 'range')));
@@ -23,6 +24,7 @@ export function orderCost(s, c, o) {
     case 'movilizar': return { money: o.n * B.levy.money, res: o.n * B.levy.res, cap: o.n * B.levy.cap };
     case 'resistir': return { money: 0, res: attackSupply(s.provinces[o.prov]?.troops || 0), cap: 0 };
     case 'fortificar': return { money: B.fort.money, res: B.fort.res, cap: B.fort.cap };
+    case 'construir': return workCost(s, c, o.work);
     case 'comprar': return { money: round1(o.n * buyPrice(s)), res: -o.n, cap: 0 };
     case 'vender': return { money: -round1(o.n * sellPrice(s, c)), res: o.n, cap: 0 };
     case 'atacar': return { money: 0, res: attackSupply(o.n), cap: 0 };
@@ -96,6 +98,7 @@ export function checkOrder(s, c, o, orders = []) {
       if (s.provinces[o.prov].fort >= B.fort.max) return 'Fortificación máxima.';
       if (orders.some(q => q.t === 'fortificar' && q.prov === o.prov)) return 'Ya hay una obra en marcha ahí.';
       break;
+    case 'construir': { const e = workCheck(s, c, o.prov, o.work, orders); if (e) return e; break; }
     case 'comprar': case 'vender': {
       if (!int(o.n)) return 'Cantidad no válida.';
       const done = orders.filter(q => q.t === o.t).reduce((a, q) => a + q.n, 0);

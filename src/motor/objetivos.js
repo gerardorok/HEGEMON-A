@@ -79,7 +79,7 @@ export function checkVictory(s) {
   const dom = aliveIds(s).find(c => mapShare(s, c) >= B.domination);
   if (dom) return end(dom, 'dominacion');
   /* Cada país que llega a la meta lleva su propia cuenta: que otro lo adelante no se la reinicia */
-  const goal = goalOf(s), above = table.filter(r => r.ph >= goal);
+  const goal = goalOf(s), above = table.filter(r => r.ph >= goalOf(s, r.c));
   const done = above.find(r => s.turn - s.claims[r.c] >= B.hold);
   if (done) return end(done.c, 'hegemonia');
   for (const c of Object.keys(s.claims)) if (!above.some(r => r.c === c)) { delete s.claims[c]; emit(s, 'aspirante_cae', 'critica', 2, { who: [c] }); }

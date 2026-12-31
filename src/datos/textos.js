@@ -2,6 +2,7 @@
 import { B } from './balance.js';
 import { COUNTRIES } from './paises.js';
 import { PROVINCES } from './provincias.js';
+import { PRODUCT } from './productos.js';
 import { NATIONS } from './naciones.js';
 import { TECHS } from './tecnologias.js';
 import { SECRETS } from './secretos.js';
@@ -68,7 +69,7 @@ export const DEAL = {
   mina: { name: o => `Concesión en ${P(o.prov)}`, does: o => `${cash(o)}, si sigue siendo tuya y nadie combate allí.`, joke: 'La maquinaria llega mañana. El permiso, algún día.' },
   turismo: { name: () => 'Temporada turística', does: o => `${cash(o)}, si para entonces estás en paz.`, joke: 'Playa, sombrilla y ningún misil a la vista.' },
   contrato: { name: o => `Contrato de exportación con ${N(o.with)}`, does: o => `Entregas ${o.res} recursos y cobras ${o.pay} en ${o.turns} turnos, si el tratado comercial sigue en pie.`, joke: 'Firmado en una servilleta, con testigos.' },
-  obra: { name: o => `Obra binacional con ${N(o.with)}`, does: o => `${cash(o)}, si os tenéis confianza al inaugurarla. Tu socio cobra la mitad.`, joke: 'Un puente con dos primeras piedras.' },
+  obra: { name: o => `Obra binacional con ${N(o.with)}`, does: o => `${cash(o)}, si hay confianza entre los dos al inaugurarla. Tu socio cobra la mitad.`, joke: 'Un puente con dos primeras piedras.' },
   armas: { name: o => `Vender armas a ${N(o.with)}`, does: o => `Entregas ${o.res} recursos y cobras ${o.now} ahora. ${o.against ? `${N(o.against)} se enfada: −12 de confianza.` : ''}`, joke: 'Usadas, pero con cariño.' },
   contrabando: { name: () => 'Aduana distraída', does: o => `Cobras ${o.now} ahora y pierdes ${o.reputation} de reputación.`, joke: 'El inspector miraba un pájaro muy bonito.' },
   bonos: { name: () => 'Emitir deuda', does: o => `Cobras ${o.now} ahora y pagas ${-o.pay} en ${o.turns} turnos. Si no alcanza, −${o.reputation} de reputación.`, joke: 'Dinero de hoy, dolor de cabeza del próximo ministro.' },
@@ -77,6 +78,12 @@ export const DEAL = {
   privatizar: { name: () => 'Privatizar el correo', does: o => `Cobras ${o.now} ahora y pierdes ${-o.stability} de estabilidad durante ${o.turns} turnos.`, joke: 'Las cartas llegarán igual de tarde, pero con logotipo.' }
 };
 export const secretText = x => (x ? SECRETS[x.id].does({ ...x, t: N(x.t), p: P(x.p) }) : '');
+/* Obras de provincia. La explotación toma el nombre de lo que da la tierra */
+export const WORK = {
+  ext: { name: 'Explotación', of: p => PRODUCT[p].works, gives: 'recursos', does: 'Saca más recursos de la tierra' },
+  fab: { name: 'Fábrica', of: () => 'Fábrica', gives: 'dinero', does: 'Convierte 1 recurso en dinero cada turno' },
+  pol: { name: 'Polígono industrial', of: () => 'Polígono industrial', gives: 'industria', does: 'Más capacidad para construir, invertir y reclutar' }
+};
 export const TERRAIN = { llano: 'Llanura', desierto: 'Desierto', selva: 'Selva', montana: 'Montaña', urbano: 'Urbano' };
 export const TAG = { capital: 'Capital', puerto: 'Puerto', industria: 'Centro industrial', mina: 'Zona minera', corredor: 'Corredor de transporte' };
 export const STATUS = {
@@ -174,10 +181,10 @@ export function headline(e, me) {
 }
 /* Consejos del primer gobierno: aparecen como avisos en los primeros turnos */
 export const TIPS = [
-  { title: 'Primer paso: reparte el presupuesto', body: 'Abre Gobierno e invierte en un área. No alcanza para todas: ahí empieza la estrategia.', go: 'gobierno', k: 'desarrollo' },
-  { title: 'Nadie gobierna solo', body: 'Toca un país y proponle comercio o una alianza. Cada turno que cumplan sube la confianza, y con ella lo que rinde el acuerdo. A un aliado puedes pedirle tropas, dinero o que entre en tu guerra.', go: 'mundo', k: 'tabla' },
-  { title: 'Tres negocios nuevos cada turno', body: 'En Gobierno, Dinero. Casi todos cobran más tarde y con una condición: el turismo, por ejemplo, exige paz.', go: 'gobierno', k: 'dinero' },
-  { title: 'Tu país no es como los demás', body: 'Mira tu ventaja, tu desventaja, tu habilidad y tu objetivo secreto en Gobierno, Nación. Investigar refuerza la ventaja y suaviza la desventaja.', go: 'gobierno', k: 'nacion' },
-  { title: '¿Guerra? Primero la cuenta', body: 'Toca una provincia extranjera junto a tu frontera. Verás tu porcentaje de éxito y si podrías conservarla el turno siguiente.', go: 'provincia' },
-  { title: 'Elige dos o tres objetivos', body: 'Nadie llega a la meta haciendo de todo. En Mundo ves qué puntúa y cuánto te falta para el siguiente nivel. Y ojo: a quien va primero le llueven las desconfianzas.', go: 'mundo', k: 'objetivos' }
+  { title: 'Tu primer turno', body: 'Construye algo en Producción e invierte en Desarrollo. No alcanza para todo: ahí empieza la estrategia.', go: 'produccion' },
+  { title: 'Nadie gobierna solo', body: 'En Cancillería ves qué países aceptarían un trato hoy. Cada turno que lo cumplan sube la confianza, y con ella lo que rinde.', go: 'cancilleria' },
+  { title: 'Tres negocios nuevos cada turno', body: 'Están en Hacienda. Casi todos cobran más tarde y con una condición: el turismo, por ejemplo, exige paz.', go: 'hacienda' },
+  { title: 'Tu país no es como los demás', body: 'Toca tu bandera: ahí están tu ventaja, tu desventaja, tu habilidad y tu objetivo secreto.', go: 'nacion' },
+  { title: '¿Guerra? Primero la cuenta', body: 'Toca una provincia extranjera junto a tu frontera. Verás tu porcentaje de éxito y si podrías conservarla el turno siguiente.', go: 'defensa' },
+  { title: 'Elige dos o tres objetivos', body: 'Nadie llega a la meta haciendo de todo. Toca la carrera de banderas para ver qué puntúa y cuánto te falta.', go: 'hegemonia', k: 'puntos' }
 ];

@@ -14,6 +14,7 @@ import { dealSecrets, secretsTick } from './secretos.js';
 import { annex, annexCheck, resistance, census, evacuate } from './territorio.js';
 import { checkVictory } from './objetivos.js';
 import { rel, atWar } from './estado.js';
+import { build } from './obras.js';
 
 export function newGame(cfg) {
   const s = createGame(cfg);
@@ -74,6 +75,7 @@ export function resolveTurn(prev, ordersBy) {
   each('anexionar', (c, o) => { if (!annexCheck(s, c, o.prov)) annex(s, c, o.prov); });
   resistance(s);
   each('fortificar', (c, o) => { if (controller(s, o.prov) === c) s.provinces[o.prov].fort = Math.min(B.fort.max, s.provinces[o.prov].fort + 1); });
+  each('construir', (c, o) => { if (controller(s, o.prov) === c) build(s, o.prov, o.work); });
   each('reclutar', (c, o) => {
     if (controller(s, o.prov) === c) s.provinces[o.prov].troops += o.n;
     else { const p = s.provinces[o.prov], keep = p.troops; p.troops = o.n; evacuate(s, o.prov, c); p.troops = keep; }   // cayó en combate: se incorporan en la provincia más cercana
