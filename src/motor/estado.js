@@ -5,7 +5,7 @@ import { PROVINCES, PROVINCE_LIST, SEA_LINKS } from '../datos/provincias.js';
 import { LAND_LINKS, MAP } from '../datos/mapa.js';
 import { NATIONS } from '../datos/naciones.js';
 
-export const VERSION = 5;
+export const VERSION = 6;
 
 /* ───────── Vecindades (fijas) ───────── */
 export const NEIGHBORS = Object.fromEntries(PROVINCE_LIST.map(p => [p.id, []]));
@@ -58,8 +58,10 @@ let still = null;
 export function reading(s, fn) { const before = still; still = { s, memo: new Map() }; try { return fn(); } finally { still = before; } }
 export function once(s, key, fn) { if (still?.s !== s) return fn(); let v = still.memo.get(key); if (v === undefined) still.memo.set(key, v = fn()); return v; }
 export const aliveIds = s => COUNTRY_IDS.filter(c => s.countries[c].alive);
-export const enemies = (s, c) => others(c).filter(x => s.countries[x].alive && atWar(s, c, x));
-export const allies = (s, c) => others(c).filter(x => s.countries[x].alive && allied(s, c, x));
+/* Listas de países que se consultan sin parar: una vez por lectura, y congeladas para que nadie las toque */
+export const listed = (s, key, fn) => once(s, key, () => Object.freeze(fn()));
+export const enemies = (s, c) => listed(s, 'foe' + c, () => others(c).filter(x => s.countries[x].alive && atWar(s, c, x)));
+export const allies = (s, c) => listed(s, 'pal' + c, () => others(c).filter(x => s.countries[x].alive && allied(s, c, x)));
 export const armyOf = (s, c) => { let n = 0; for (const p of controlled(s, c)) n += s.provinces[p].troops; return n; };
 
 /* Situación territorial: se calcula siempre, nunca se guarda */
@@ -116,10 +118,10 @@ export const personalityFor = (c, variant) => {
 export function createGame(cfg = {}) {
   const config = { ...DEFAULT_CONFIG, ...cfg };
   const level = config.humans.length ? DIFFICULTIES[config.difficulty] : {};
-  config.margin ??= level.margin || 0; config.calm ??= level.calm || 0; config.foes ??= level.foes || 0; config.rally ??= level.rally || null;
+  config.margin ??= level.margin || 0; config.calm ??= level.calm || 0; config.foes ??= level.foes || 0; config.rally ??= level.rally || null; config.wary ??= level.wary || 0;
   for (const h of config.humans) if (!COUNTRIES[h]) throw new Error('País desconocido: ' + h);
   const active = pickActive(config.humans, config.activeRivals), f = B.startFactor[config.start] ?? 1;
-  const s = { v: VERSION, config, turn: 1, over: null, countries: {}, provinces: {}, relations: {}, proposals: [], calls: [], log: [], nextId: 1, scores: {}, claims: {}, market: { price: B.market.price, last: B.market.price } };
+  const s = { v: VERSION, config, turn: 1, over: null, countries: {}, provinces: {}, relations: {}, proposals: [], calls: [], log: [], nextId: 1, scores: {}, claims: {}, ...FRESH(), market: { price: B.market.price, last: B.market.price } };
   for (const p of PROVINCE_LIST) s.provinces[p.id] = { owner: p.origin, occupier: null, since: 1, troops: 0, fort: p.fort, entrench: 1, battleTurn: -9, resistance: 0, works: [], history: [] };
   invalidateHoldings(s);
   for (const c of COUNTRY_LIST) {
@@ -128,7 +130,7 @@ export function createGame(cfg = {}) {
       id: c.id, alive: true, human, money: Math.round(c.money * f), res: Math.round(c.res * f), dev: { ...c.dev, int: NATIONS[c.id].int },
       air: NATIONS[c.id].air, navy: NATIONS[c.id].navy, techs: [], study: null, boost: 0, ready: 1, curses: [], intel: {}, alert: 0, deals: [], secret: null,
       stats: { deals: 0, clean: 0, aid: 0, peace: 0, calm: 0 },
-      reputation: B.reputation.start, influence: 0, warTurns: 0, aidSent: 0, baseIncome: 0,
+      reputation: B.reputation.start, influence: 0, warTurns: 0, aidSent: 0, baseIncome: 0, bluffs: 0, mediated: 0,
       ai: human ? null : { personality: personalityFor(c.id, config.variant), difficulty: config.perCountry[c.id] || config.difficulty, active: active.has(c.id), memory: {} }
     };
     const w = {};
@@ -140,8 +142,17 @@ export function createGame(cfg = {}) {
     const rival = COUNTRIES[a].rivals.includes(b) || COUNTRIES[b].rivals.includes(a);
     const friend = COUNTRIES[a].friends.includes(b) || COUNTRIES[b].friends.includes(a);
     const base = B.trust.start + (rival ? B.trust.rival : 0) + (friend ? B.trust.friend : 0);
-    s.relations[relKey(a, b)] = { trust: base, base, treaty: null, since: 0, trade: false, war: null, truceUntil: 0, favor: 0, asked: {} };
+    s.relations[relKey(a, b)] = { trust: base, base, treaty: null, since: 0, trade: false, war: null, truceUntil: 0, favor: 0, asked: {}, sanc: {}, threat: {}, past: [] };
   }
+  return s;
+}
+
+/* Lo que añadió la diplomacia avanzada: coaliciones, ultimátums rechazados, préstamos, reparaciones, acuerdos secretos, cumbre y feria de aranceles */
+export const FRESH = () => ({ blocs: [], threats: [], loans: [], tributes: [], plots: [], summit: null, fair: 0 });
+/* Partidas guardadas con versiones anteriores */
+export function upgrade(s) {
+  if (s.v === 4) { s.v = 5; for (const p in s.provinces) s.provinces[p].works ??= []; }      // de antes de las obras
+  if (s.v === 5) { Object.assign(s, { ...FRESH(), ...s }); for (const k in s.relations) { const r = s.relations[k]; r.sanc ??= {}; r.threat ??= {}; r.past ??= []; } for (const c in s.countries) { s.countries[c].bluffs ??= 0; s.countries[c].mediated ??= 0; } s.v = 6; }
   return s;
 }
 
@@ -159,6 +170,10 @@ export const round1 = v => Math.round(v * 10) / 10;
 
 /* Elección fija a partir de un texto: reparte variedad sin azar. La misma clave da siempre lo mismo. */
 export const keyed = text => { let h = 0x811c9dc5; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193); } h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); return (h ^ (h >>> 13)) >>> 0; };
+
+/* Historial entre dos países: las últimas cosas que pasaron, y quién las hizo */
+export const PAST = 8;
+export function remember(s, a, b, k, by) { const r = rel(s, a, b); r.past.push({ turn: s.turn, k, by }); if (r.past.length > PAST) r.past.shift(); }
 
 /* Registro de acontecimientos. El texto lo redacta datos/textos.js a partir de kind y data. */
 export function emit(s, kind, cat, imp, data = {}, to = null) {

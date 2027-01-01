@@ -126,7 +126,7 @@ export function census(s) {
       st.alive = false; st.deals = []; st.curses = []; st.study = null;                         // si vuelve al mapa, empieza limpio
       for (const o of others(c)) { const r = rel(s, c, o); r.war = null; r.treaty = null; r.trade = false; }
       s.proposals = s.proposals.filter(p => p.from !== c && p.to !== c);
-      s.calls = s.calls.filter(k => k.by !== c && k.to !== c && k.against !== c);
+      s.calls = s.calls.filter(k => k.by !== c && k.to !== c && k.against !== c); for (const o of others(c)) rel(s, c, o).sanc = {};
       emit(s, 'colapso', 'critica', 3, { who: [c], prov: CAPITAL[c] });
     } else if (!st.alive && has) {
       st.alive = true;

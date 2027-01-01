@@ -24,7 +24,7 @@ export function secretBox(s, c) {
   const x = s.countries[c].secret, k = M.secretProgress(s, c);
   return `<div class="secret"><h4>${icon('int')}${secretText(x)}</h4>${k ? `${bar(100 * Math.min(1, k[0] / k[1]))}<small>Llevas ${nd(k[0])} de ${nd(k[1])}. Vale ${B.secret} puntos y nadie te los puede quitar.</small>` : `<small>Cumplido en el turno ${x.done}: +${B.secret} puntos para siempre.</small>`}</div>`;
 }
-const CURSE = { sabotaje: 'Sabotaje', bloqueo: 'Bloqueo naval', privatizar: 'Correo privatizado' };
+const CURSE = { sabotaje: 'Sabotaje', bloqueo: 'Bloqueo naval', privatizar: 'Correo privatizado', cumbre: 'Sanción de la cumbre' };
 export function nationView(u) {
   const { s, me } = u, st = s.countries[me], stab = M.stability(s, me), T = M.territory(s, me, M.HOME[me], M.km2), lvl = M.pride(s, me), P = B.pride, next = P.need[lvl + 1], more = next && next - st.techs.length;
   return `<section><h3>Tu objetivo secreto</h3>${secretBox(s, me)}</section>

@@ -3,13 +3,13 @@ import { B, DIFFICULTIES } from '../datos/balance.js';
 import { COUNTRIES, COUNTRY_IDS, COUNTRY_LIST } from '../datos/paises.js';
 import { NATIONS } from '../datos/naciones.js';
 import { KEYS } from '../datos/provincias.js';
-import { N, AREA, ENDING, describe, powerText } from '../datos/textos.js';
+import { N, AREA, ENDING, describe, powerText, levelHelp } from '../datos/textos.js';
 import * as M from '../motor/index.js';
 import { bar, flag, icon, nf, pips } from './piezas.js';
 
 export const flagGrid = me => [...COUNTRY_IDS].sort((a, b) => N(a).localeCompare(N(b))).map(c => `<button data-act="choose" data-c="${c}" class="${c === me ? 'on' : ''}" aria-pressed="${c === me}" aria-label="${N(c)}" title="${N(c)}">${flag(c)}</button>`).join('');
 export const levels = now => Object.entries(DIFFICULTIES).map(([k, d]) => `<button role="radio" data-act="level" data-k="${k}" class="${k === now ? 'on' : ''}" aria-checked="${k === now}">${d.name}</button>`).join('');
-export const levelText = k => { const d = DIFFICULTIES[k]; return `<b>La IA:</b> ${d.hint[0].toLowerCase() + d.hint.slice(1)} <b>Tú:</b> ${d.help[0].toLowerCase() + d.help.slice(1)}${d.advice ? ' Además, tus ministros te sugieren jugadas.' : ''}`; };
+export const levelText = k => { const d = DIFFICULTIES[k]; return `<b>La IA:</b> ${d.hint[0].toLowerCase() + d.hint.slice(1)} <b>Tú:</b> ${levelHelp(d)}${d.advice ? ' Además, tus ministros te sugieren jugadas.' : ''}`; };
 
 export function pickCard(s, c) {
   const k = COUNTRIES[c], r = M.economyReport(s, c), max = f => Math.max(...COUNTRY_LIST.map(x => f(x.id))), n = NATIONS[c], fx = m => describe(m).map(x => x.text).join(', ');

@@ -4,8 +4,10 @@ import { PROVINCES, KEYS } from '../datos/provincias.js';
 import { COUNTRIES } from '../datos/paises.js';
 import * as M from '../motor/index.js';
 import { analyze, resistanceOf } from './analisis.js';
-import { answersCall } from './diplomatico.js';
-import { rallyOf, volunteers } from './coalicion.js';
+import { answersCall, ballotOrder } from './diplomatico.js';
+import { covet, rethink } from './postura.js';
+import { volunteers, zeal } from './coalicion.js';
+import { temperOf } from '../datos/temperamentos.js';
 import { usePower, research, trade, works, spy, equip, armsFor, strategicStrikes } from './consejo.js';
 
 /* Devuelve { orders, memory }. No modifica el estado. */
@@ -17,7 +19,8 @@ export function decide(state, me) {
 
   for (const k of s.calls) if (k.to === me && answersCall(ctx, k)) give({ t: 'guerra', target: k.against });
   annexations(ctx);
-  if (ctx.st.ai.active) { rally(ctx); warPlan(ctx); coldShoulder(ctx); }
+  const vote = s.summit && ballotOrder(s, me, ctx); if (vote) give(vote);
+  if (ctx.st.ai.active) { mem.stance = rethink(ctx, resistanceOf); keepWord(ctx); squeeze(ctx); rally(ctx); warPlan(ctx); coldShoulder(ctx); }
   usePower(ctx);
   offensives(ctx);
   redeploy(ctx);
@@ -29,6 +32,25 @@ export function decide(state, me) {
 
 /* Nadie engorda a quien está por ganar: los que no son sus aliados le cortan el comercio */
 function coldShoulder({ s, me, leader, heat, rush, give }) { for (const x of new Set([...(heat > 0.75 ? [leader] : []), ...rush])) if (M.rel(s, me, x).trade && !M.rel(s, me, x).treaty) give({ t: 'romper', target: x, kind: 'comercio' }); }
+
+/* Promesas: la amenaza rechazada y el acuerdo secreto. Quien tiene poca palabra espera a ver si el otro cumple, y solo va si le conviene */
+function keepWord(ctx) {
+  const { s, me, P, power, give } = ctx;
+  for (const t of s.threats) if (t.from === me && !M.warCheck(s, me, t.to) && power(me) > power(t.to) * 1.1) give({ t: 'guerra', target: t.to });
+  for (const p of M.plotsOf(s, me)) {
+    const x = p.target; if (M.atWar(s, me, x) || M.warCheck(s, me, x)) continue;
+    const pal = M.atWar(s, M.partner(p, me), x), firm = P.loyalty >= 0.8;
+    if ((pal || (firm && s.turn >= p.until - 1)) && (firm || power(me) + power(M.partner(p, me)) > power(x) * 1.3)) give({ t: 'guerra', target: x });
+  }
+}
+/* Sanciones: contra quien asusta, contra quien le hace la guerra y contra quien tiene muy mala fama. Una nueva por turno, y se retiran cuando pasa el motivo */
+function squeeze(ctx) {
+  const { s, me, D, heat, leader, foes, give, eco } = ctx; if (!D.guile) return;
+  for (const x of M.others(me)) if (M.rel(s, me, x).sanc[me] && !M.grievance(s, me, x)) give({ t: 'levantar', target: x });
+  if (eco.net < 2) return;
+  const want = x => (x === leader && heat > 0.5 ? heat : 0) + (foes.includes(x) ? 0.3 : 0) + Math.max(0, 40 - s.countries[x].reputation) / 50 - M.rel(s, me, x).trust / 160 - (M.rel(s, me, x).trade ? 0.3 : 0) + (temperOf(me).sancion || 0) / 30;
+  const x = M.others(me).filter(x => s.countries[x].alive && M.grievance(s, me, x)).map(x => [x, want(x)]).filter(k => k[1] > 0.42).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0]; if (x) give({ t: 'sancionar', target: x[0] });
+}
 
 /* Alguien está por ganar: se le declara la guerra si hay por dónde atacarlo o si, entre todos, pueden con él */
 function rally(ctx) {
@@ -62,6 +84,7 @@ export function warDesire(ctx, x) {
   const aim = st.secret.done ? null : st.secret;
   if (aim && D.score >= 0.6) { if (aim.id === 'siesta' || aim.id === 'cuartel') v -= 0.25; if (aim.t === x && aim.id === 'rival') v += 0.2; if (aim.id === 'llave' && ctx.contact[x].has(aim.p)) v += 0.4; }
   if (D.coordinate && ctx.friends.some(a => M.atWar(s, a, x))) v += 0.22;
+  if (M.joined(s, me, x)) v += 0.06 + 0.04 * D.guile; if (M.loanBetween(s, me, x)?.to === x) v -= 0.1;      // no se ataca a quien debe dinero
   v += Math.min(0.15, Math.max(0, ctx.wealth - 1.5) * 0.06);                   // el dinero parado busca destino
   v -= r.treaty === 'alianza' ? 1.3 * P.loyalty : r.treaty === 'pacto' ? 0.62 * P.loyalty : 0;
   v -= r.trade ? 0.12 : 0;
@@ -89,12 +112,12 @@ function warPlan(ctx) {
 /* Ataques viables contra una lista de países, ordenados por provecho */
 function bestAttacks(ctx, targets, hypothetical = false) {
   const { s, me, P, D, provs, free, need, threat } = ctx, out = [];
-  const base = D.ratio * P.risk, dare = rallyOf(s, me).dare, set = new Set(targets), seen = new Set();
+  const wish = covet(me), base = D.ratio * P.risk, set = new Set(targets), seen = new Set();
   for (const p of provs) for (const n of M.NEIGHBORS[p]) {
     const x = M.controller(s, n.id);
     if (!set.has(x) || seen.has(n.id)) continue;
     seen.add(n.id);
-    const now = ctx.rush.has(x), min = now ? Math.min(base, Math.max(1.02, base * dare)) : base;      // con la partida en juego se arriesga más
+    const now = ctx.rush.has(x), dare = now ? zeal(s, me, x).dare : 1, min = now ? Math.min(base, Math.max(1.02, base * dare)) : base;      // con la partida en juego se arriesga más
     let parts = M.NEIGHBORS[n.id].filter(k => M.controller(s, k.id) === me).map(k => {
       /* La guarnición necesaria baja si el propio ataque elimina la amenaza */
       const relief = threat[k.id] ? Math.min(1, s.provinces[n.id].troops * M.quality(s, x) / threat[k.id]) : 0;
@@ -114,7 +137,7 @@ function bestAttacks(ctx, targets, hypothetical = false) {
       for (const k of parts) if (k.n > 1) { k.n--; if (test(parts) >= min * 1.18) cut = true; else k.n++; }
     }
     const info = PROVINCES[n.id];
-    let value = info.eco + info.res * 0.4 + (info.origin === me ? 5 : 0) + (n.id === M.CAPITAL[x] ? 5 : 0) + (KEYS[n.id] ? 5 * D.score : 0) + (s.provinces[n.id].occupier === x && info.origin !== x ? 1 : 0) + (now ? bite(s, x, n.id) : 0);
+    let value = info.eco + info.res * 0.4 + (info.origin === me ? 5 : 0) + (n.id === M.CAPITAL[x] ? 5 : 0) + (KEYS[n.id] ? 5 * D.score : 0) + (s.provinces[n.id].occupier === x && info.origin !== x ? 1 : 0) + (now ? bite(s, x, n.id) : 0) + (n.id === wish ? 2 : 0);
     if (M.link(p, n.id).sea) value *= 0.7;
     const total = parts.reduce((a, k) => a + k.n, 0);
     out.push({ to: n.id, parts, arms, value: value * Math.min(1.6, test(parts)) / Math.pow(total + 2, 0.45) });

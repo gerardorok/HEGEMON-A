@@ -71,7 +71,7 @@ export const claimText = (s, me, k) => { const l = turnsLeft(s, k), when = l ===
 export function claimBanner(u) {
   const l = M.claimants(u.s), rivals = l.filter(k => k.c !== u.me), k = rivals[0] ?? l[0];
   if (!k || u.s.over) return null;
-  return { c: k.c, mine: k.c === u.me, last: turnsLeft(u.s, k) === 1, html: `${flag(k.c, 'l')}<b>${claimText(u.s, u.me, k)}</b>${l.length > 1 ? `<small>${l.length - 1 === 1 ? 'y otro más está en la meta' : `y ${l.length - 1} más están en la meta`}</small>` : ''}<span>${k.c === u.me ? 'Qué te sostiene' : 'Cómo frenarlo'}</span>` };
+  return { c: k.c, mine: k.c === u.me, last: turnsLeft(u.s, k) === 1, html: `${flag(k.c, 'l')}<div><b>${claimText(u.s, u.me, k)}</b>${l.length > 1 ? `<small>${l.length - 1 === 1 ? 'y otro más está en la meta' : `y ${l.length - 1} más están en la meta`}</small>` : ''}</div><span>${k.c === u.me ? 'Qué te sostiene' : 'Cómo frenarlo'}</span>` };
 }
 export function claimAlert(u, c) {
   const { s, me } = u, goal = M.goalOf(s, c), k = M.claimants(s).find(x => x.c === c), sc = M.scoreOf(s, c), mine = c === me, name = N(c), last = turnsLeft(s, k) === 1, over = sc.total - goal + 1;
@@ -80,7 +80,7 @@ export function claimAlert(u, c) {
   const drop = p => (p.tier ? p.pts - (B.objectives[p.k].pts[p.tier - 2] ?? 0) : p.pts);
   return `<header>${flag(c, 'xl')}<h2 id="alerta-t">${mine ? (last ? 'Aguanta este turno y ganas' : `Llegaste a ${sc.total} puntos`) : last ? `Último turno para frenar a ${name}` : `${name} llegó a ${sc.total} puntos`}</h2>
     <p>${mine ? (last ? `Tienes ${pts(sc.total)}. Si terminas este turno con ${goal} o más, la partida es tuya.` : `Si terminas este turno y el siguiente con ${goal} o más, ganas la partida.`) : last ? `Tiene ${pts(sc.total)}. Si termina este turno con ${goal} o más, gana la partida.` : `Si termina este turno y el siguiente con ${goal} o más, gana la partida.`}</p></header>
-  <div class="txt"><p>${mine ? `Te sobran ${pts(over - 1)} sobre la meta. Perder una provincia tuya cuesta ${B.lost.province}; la capital, ${B.lost.province + B.lost.capital}.` : `Hay que quitarle <b>${pts(over)}</b>. Ocuparle una provincia suya le resta ${B.lost.province}; la capital, ${B.lost.province + B.lost.capital}. Como va primero, declararle la guerra apenas mancha tu reputación, y puedes pedir a tus aliados que entren contigo.`}</p>
+  <div class="txt"><p>${mine ? `Te sobran ${pts(over - 1)} sobre la meta. Perder una provincia tuya cuesta ${B.lost.province}; la capital, ${B.lost.province + B.lost.capital}.` : `Hay que quitarle <b>${pts(over)}</b>. Ocuparle una provincia suya le resta ${B.lost.province}; la capital, ${B.lost.province + B.lost.capital}. Como va primero, declararle la guerra apenas mancha tu reputación, y puedes pedir a tus aliados que entren contigo. Desde su pestaña Presión también puedes sancionarlo o convocar una coalición.`}</p>
   ${hunt(u, c)}<h3>${mine ? 'Lo que te sostiene' : 'De dónde salen sus puntos'}</h3>
   <ul>${src.map(p => `<li><b>${OBJECTIVE[p.k].name}</b><i class="${p.pts < 0 ? 'bad' : ''}">${nf(p.pts)}</i>${mine || p.pts < 0 ? '' : `<small>${STOP[p.k]}${drop(p) >= over ? ` <em>Basta con esto.</em>` : ''}</small>`}</li>`).join('')}</ul></div>
   <footer>${mine ? '' : btn('alertgo', `Ver ${name}`, { cls: 'main', data: { c } })}${btn('alertok', 'Entendido', { cls: mine ? 'main' : '' })}</footer>`;

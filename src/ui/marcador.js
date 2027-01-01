@@ -28,7 +28,7 @@ export function race(u, width) {
 /* Calle de ministerios. El número avisa de lo que espera dentro */
 export const HOUSES = [['gabinete', 'Gabinete', 'ordenes'], ['produccion', 'Producción', 'fabrica'], ['hacienda', 'Hacienda', 'dinero'], ['desarrollo', 'Desarrollo', 'ciencia'], ['defensa', 'Defensa', 'escudo'], ['cancilleria', 'Cancillería', 'tratado']];
 export function street(u) {
-  const { s, me } = u, n = { gabinete: matters(u).length + advice(u).length, defensa: u.dangers.length, cancilleria: s.proposals.filter(p => p.to === me).length };
+  const { s, me } = u, n = { gabinete: matters(u).length + advice(u).length, defensa: u.dangers.length, cancilleria: s.proposals.filter(p => p.to === me).length + (s.summit && !s.over && s.countries[me].alive && !u.orders.some(o => o.t === 'votar') ? 1 : 0) };
   return HOUSES.map(([k, name, i]) => `<button class="house ${k} ${u.tab === k && u.open ? 'on' : ''}" data-act="tab" data-tab="${k}" aria-pressed="${u.tab === k && u.open}"><span class="wall">${icon(i)}${n[k] ? `<em class="${k === 'defensa' ? 'hot' : ''}">${n[k]}</em>` : ''}</span><span class="name">${name}</span></button>`).join('');
 }
 /* Junto a «Terminar turno»: lo primero que conviene mirar */

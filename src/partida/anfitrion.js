@@ -3,7 +3,7 @@
 import * as M from '../motor/index.js';
 import { DIFFICULTIES } from '../datos/balance.js';
 import { decide } from '../ia/estratega.js';
-import { initiatives, evaluate } from '../ia/diplomatico.js';
+import { initiatives, evaluate, recruits } from '../ia/diplomatico.js';
 
 const MAX_HUMAN_OFFERS = 3;   // ofertas nuevas de la IA que recibe un humano por turno
 
@@ -26,9 +26,10 @@ export class Host {
       const c = ids[(i + s.turn) % ids.length], st = s.countries[c];
       if (!st.ai) continue;
       for (const cmd of M.reading(s, () => initiatives(s, c))) {
-        if (cmd.t === 'ayuda') { this.command(c, cmd); continue; }
+        if (cmd.t !== 'proponer') { this.command(c, cmd); continue; }
         const human = s.countries[cmd.to].human;
-        if (human && cmd.kind !== 'paz' && (offers[cmd.to] = (offers[cmd.to] || 0) + 1) > MAX_HUMAN_OFFERS) continue;
+        if (human && cmd.kind === 'ultimatum' && s.proposals.some(p => p.to === cmd.to && p.kind === 'ultimatum')) continue;      // de uno en uno
+        if (human && cmd.kind !== 'paz' && cmd.kind !== 'ultimatum' && (offers[cmd.to] = (offers[cmd.to] || 0) + 1) > MAX_HUMAN_OFFERS) continue;
         (st.ai.memory.asked ??= {})[cmd.to + cmd.kind] = s.turn;
         this.command(c, { t: cmd.t, to: cmd.to, kind: cmd.kind, terms: cmd.terms });
       }
@@ -38,7 +39,8 @@ export class Host {
   /* Mando diplomático inmediato. Si el destinatario es una IA, contesta en el acto. */
   command(c, cmd) {
     const s = this.state;
-    if (cmd.t === 'ayuda') cmd = { ...cmd, reserved: s.countries[c].money - M.budget(s, c, this.orders[c] || []).money };
+    if (cmd.t === 'ayuda') { const b = M.budget(s, c, this.orders[c] || []); cmd = { ...cmd, reserved: s.countries[c].money - b.money, reservedRes: s.countries[c].res - b.res }; }
+    const list = cmd.t === 'coalicion' ? M.reading(s, () => recruits(s, c, cmd.target)) : null;
     const r = M.applyCommand(s, c, cmd);
     if (r.ok && cmd.t === 'proponer') {
       if (s.countries[cmd.to].ai) {
@@ -48,8 +50,23 @@ export class Host {
         r.accepted = reply.accepted; r.verdict = v;
       } else M.emit(s, 'oferta', 'diplomatica', 2, { who: [c, cmd.to], proposal: r.proposal.id, treaty: cmd.kind, terms: cmd.terms || {} }, [cmd.to]);
     }
+    /* Convocatoria: cada gobierno decide en el acto; a las personas les llega la invitación */
+    if (r.ok && cmd.t === 'coalicion') {
+      r.joined = list.filter(x => !M.joinCheck(s, x, r.bloc)); for (const x of r.joined) M.enter(s, x, r.bloc);
+      const guests = s.config.humans.filter(h => h !== c && !M.joinCheck(s, h, r.bloc)); for (const h of guests) this.command(c, { t: 'proponer', to: h, kind: 'coalicion', terms: { bloc: r.bloc.id } });
+      if (!r.joined.length && !guests.length) { M.unfound(s, r.bloc); return { ok: false, error: 'Nadie quiso sumarse.' }; }
+    }
+    if (r.ok && cmd.t === 'mediar') this.mediate(c, cmd, r);
     if (r.ok) this.prune();
     return r;
+  }
+
+  /* Mediación: cada parte dice si firmaría una paz blanca propuesta por c. Si una es una persona, le llega como oferta */
+  mediate(c, { a, b }, r) {
+    const s = this.state, terms = { winner: null, by: c }, says = [[a, b], [b, a]].filter(([x]) => s.countries[x].ai).map(([x, y]) => ({ c: x, ...M.reading(s, () => evaluate(s, x, { from: y, to: x, kind: 'paz', terms })) }));
+    const no = says.find(v => v.score < 0), person = [a, b].find(x => !s.countries[x].ai); r.accepted = !no; r.no = no?.c || null; r.verdict = no || null; if (no) return;
+    if (!person) return M.sign(s, a, b, 'paz', terms);
+    const from = person === a ? b : a, k = M.applyCommand(s, from, { t: 'proponer', to: person, kind: 'paz', terms }); if (k.ok) M.emit(s, 'oferta', 'diplomatica', 2, { who: [from, person], proposal: k.proposal.id, treaty: 'paz', terms }, [person]);
   }
 
   /* Órdenes planificadas del turno */
@@ -63,7 +80,7 @@ export class Host {
   /* Un cambio puede invalidar órdenes que dependían de él */
   prune() {
     const dropped = [];
-    for (const c in this.orders) { const r = M.sanitize(this.state, c, this.orders[c]); this.orders[c] = r.ok; dropped.push(...r.bad); }
+    for (const c in this.orders) { const r = M.reading(this.state, () => M.sanitize(this.state, c, this.orders[c])); this.orders[c] = r.ok; dropped.push(...r.bad); }
     return dropped;
   }
 
@@ -85,9 +102,8 @@ export class Host {
   save() { return JSON.stringify({ state: this.state, orders: this.orders }); }
   static load(text) {
     const d = JSON.parse(text);
-    if (d.state?.v === 4) { d.state.v = M.VERSION; for (const p in d.state.provinces) d.state.provinces[p].works ??= []; }      // partidas de antes de las obras
-    if (d.state?.v !== M.VERSION) return null;
-    d.state.config.rally ??= DIFFICULTIES[d.state.config.difficulty]?.rally ?? null;      // partidas de antes de las coaliciones
+    if (d.state) M.upgrade(d.state); if (d.state?.v !== M.VERSION) return null;
+    d.state.config.rally ??= DIFFICULTIES[d.state.config.difficulty]?.rally ?? null; d.state.config.wary ??= DIFFICULTIES[d.state.config.difficulty]?.wary ?? 0;      // partidas de antes de las coaliciones
     const h = new Host(d.state); h.orders = d.orders; h.prune();
     return h;
   }

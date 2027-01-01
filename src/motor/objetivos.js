@@ -1,7 +1,7 @@
 /* Objetivos y victoria. Todo se recalcula desde el estado: los puntos se ganan y se pierden. */
 import { B } from '../datos/balance.js';
 import { PROVINCES, KEYS } from '../datos/provincias.js';
-import { HOME, HOME_ECO, CAPITAL, controlled, controller, aliveIds, allies, rel, emit, once, clone } from './estado.js';
+import { HOME, HOME_ECO, CAPITAL, controlled, controller, aliveIds, allies, rel, emit, once, clone, reading } from './estado.js';
 import { bond, economyReport, goalOf, mapShare } from './economia.js';
 import { mightOf } from './militar.js';
 
@@ -71,7 +71,7 @@ export function ranking(s) {
 export const claimants = s => Object.keys(s.claims).map(c => ({ c, left: B.hold - (s.turn - 1 - s.claims[c]) })).sort((a, b) => a.left - b.left || (a.c < b.c ? -1 : 1));
 
 export function checkVictory(s) {
-  const table = ranking(s), top = table[0];
+  const table = reading(s, () => ranking(s)), top = table[0];
   s.scores[s.turn] = Object.fromEntries(table.map(r => [r.c, r.ph]));
   const end = (winner, how) => { s.over = { winner, how, turn: s.turn }; emit(s, 'final', 'critica', 3, { who: [winner], how }); };
   if (table.length === 1) return end(top.c, 'ultimo');

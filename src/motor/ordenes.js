@@ -12,6 +12,8 @@ import { dealOffers, dealCheck } from './negocios.js';
 import { annexCheck } from './territorio.js';
 import { warCheck } from './diplomacia.js';
 import { workCheck, workCost } from './obras.js';
+import { leaveCheck, liftCheck, sanctionCheck } from './presion.js';
+import { voteCheck } from './cumbre.js';
 
 export const attackSupply = n => Math.ceil(n / B.attackSupply);
 export const moveRange = (s, c) => Math.max(1, B.range + s.countries[c].dev.inf * B.effects.inf.range + Math.round(mod(s, c, 'range')));
@@ -172,6 +174,13 @@ export function checkOrder(s, c, o, orders = []) {
       const e = dealCheck(s, c, o.id); if (e) return e;
       break;
     }
+    case 'sancionar': case 'levantar': {
+      if (orders.some(q => q.t === o.t && q.target === o.target)) return 'Ya está en tus órdenes.';
+      const e = o.t === 'sancionar' ? sanctionCheck(s, c, o.target, orders) : liftCheck(s, c, o.target); if (e) return e;
+      break;
+    }
+    case 'salir': { const e = orders.some(q => q.t === 'salir') ? 'Ya está en tus órdenes.' : leaveCheck(s, c); if (e) return e; break; }
+    case 'votar': { const e = orders.some(q => q.t === 'votar') ? 'Ya votaste.' : voteCheck(s, c, o); if (e) return e; break; }
     default: return 'Orden desconocida.';
   }
   const b = budget(s, c, orders), k = orderCost(s, c, o);

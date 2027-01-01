@@ -1,4 +1,4 @@
-# HEGEMONÍA · Diseño, Fases 1 y 2, versión 0.3
+# HEGEMONÍA · Diseño, Fases 1, 2 y 3, versión 0.5
 
 > No gana necesariamente el país más fuerte. Gana el que mejor entiende el tablero.
 
@@ -21,8 +21,8 @@ Este documento responde a los diez puntos del prompt maestro (sección 24). Se e
 ## 1. Arquitectura técnica
 
 ```
-src/datos/     países, banderas, carácter nacional, tecnologías, objetivos secretos, provincias, productos, geometría, balance, textos   (solo datos)
-src/motor/     reglas: turno, economía, obras, negocios, militar, territorio, diplomacia, habilidades, investigación, inteligencia, objetivos   (sin DOM, sin reloj, sin azar)
+src/datos/     países, banderas, carácter nacional, temperamentos, tecnologías, objetivos secretos, provincias, productos, geometría, balance, textos   (solo datos)
+src/motor/     reglas: turno, economía, obras, negocios, militar, territorio, diplomacia, sanciones y ultimátums, coaliciones, compromisos, cumbre, habilidades, investigación, inteligencia, objetivos   (sin DOM, sin reloj, sin azar)
 src/ia/        decide órdenes leyendo el mismo estado que un humano; usa las mismas órdenes. El asesor propone jugadas a la persona con ese mismo criterio
 src/partida/   anfitrión: reúne órdenes, llama a la IA, resuelve, guarda. En multijugador, esto es el servidor
 src/ui/        mapa en canvas y un archivo por ministerio. Lee el estado y envía órdenes; nunca calcula resultados
@@ -64,9 +64,13 @@ estado
  ├ turn, over
  ├ countries[id] money, res, dev{eco,mil,tec,inf,dip,int}, air, navy, techs[], study, deals[], curses[], intel{}, secret, reputation, influence, ai{…}
  ├ provinces[id] owner, occupier, troops, works[], fort, entrench, battleTurn, resistance, history[]
- ├ relations[a|b] trust, base, treaty (alianza | pacto | nada), since, trade, favor, asked, war, truceUntil
+ ├ relations[a|b] trust, base, treaty (alianza | pacto | nada), since, trade, favor, asked, war, truceUntil, sanc{}, past[]
  ├ proposals[]   ofertas y peticiones pendientes de respuesta
  ├ calls[]       llamadas a los aliados y promesas de entrar en guerra
+ ├ blocs[]       coaliciones con nombre: miembros, señalado, turno
+ ├ threats[]     ultimátums rechazados, con su plazo
+ ├ loans[], tributes[], plots[]   préstamos, reparaciones de guerra y acuerdos secretos
+ ├ summit        propuesta que se vota este turno, si hay cumbre
  ├ market        precio de los recursos
  ├ claims[id]    turno en que cada país llegó a la meta y desde entonces la sostiene
  └ log[]         acontecimientos (categoría, importancia, país, provincia, respuestas)
@@ -80,13 +84,14 @@ Lo fijo de cada provincia (nombre, geometría, país de origen, terreno, valores
 
 Durante el turno se planifican órdenes (se pueden cancelar) y se negocia (con efecto inmediato). Al pulsar «Terminar turno» o agotarse el reloj, el motor resuelve en este orden fijo:
 
-1. Rupturas de tratados y declaraciones de guerra. Habilidades nacionales.
+1. Rupturas de tratados, sanciones, salidas de coaliciones y declaraciones de guerra. Habilidades nacionales.
 2. Mercado, negocios, investigación, inversiones, fortificaciones y pago de reclutas.
 3. Movimientos propios, reservistas y órdenes de resistir (todo llega **antes** del combate).
 4. Combates, de mayor a menor fuerza atacante, con la aviación y la flota asignadas. Si dos ejércitos se atacan mutuamente, avanza solo el más fuerte. Después, bombardeos y bloqueos.
 5. Anexiones, resistencia en zonas ocupadas, llegada de reclutas, obras terminadas y operaciones secretas.
 6. Cobro de negocios, ingresos, mantenimiento y deserciones por impago.
-7. Confianza, objetivos, puntos de hegemonía y final de partida.
+7. Préstamos y reparaciones que vencen, amenazas y acuerdos secretos sin cumplir, votación de la cumbre.
+8. Confianza, objetivos, puntos de hegemonía y final de partida.
 
 Los empates se deshacen por identificador, nunca por azar.
 
@@ -141,7 +146,7 @@ Tres fuerzas: terrestre (divisiones en el mapa), aviación y flota (cuerpos naci
 
 Gana el mayor. Las bajas siguen la ley cuadrática de Lanchester: concentrar fuerzas sale mucho mejor que repartirlas. El defensor vencido se retira si tiene adónde; si está rodeado, se rinde.
 
-**Porcentaje de éxito.** Antes de invadir se ve un porcentaje, y no es un dado: el combate no lo usa. Lo incierto es qué hará el rival en ese mismo turno. El motor calcula cuántas divisiones más tendría que llevar a la provincia para salvarla y cuántas tiene a su alcance; de ahí sale el riesgo, mayor en plena guerra que por sorpresa y mayor en la frontera que más se le aprieta. La interfaz lo explica con esas cifras: «Falla si Guatemala lleva ahí 3 divisiones o más».
+**Porcentaje de éxito.** Antes de invadir se ve un porcentaje, y no es un dado: el combate no lo usa. Lo incierto es qué hará el rival en ese mismo turno. El motor calcula cuántas divisiones más tendría que llevar a la provincia para salvarla y cuántas tiene a su alcance; de ahí sale el riesgo, mayor en plena guerra que por sorpresa y mayor en la frontera que más se le aprieta. También cuenta la posibilidad de que ordene resistir a toda costa cuando esa orden, sola o sumada a los refuerzos, salvaría la provincia. La interfaz lo explica con esas cifras: «Falla si Guatemala lleva ahí 3 divisiones o más».
 
 La fórmula se ajustó con miles de ataques ensayados en partidas de IA y se comprobó en otras distintas (`npm run calibrar`). Por tramos, lo anunciado y lo ocurrido en estas últimas:
 
@@ -211,39 +216,68 @@ Entrar en la guerra se le puede pedir a cualquier aliado; que acepte es otra cos
 
 **Reputación** mundial: atacar sin declarar guerra antes, romper un pacto o traicionar a un aliado cuestan cada vez más, y todos los testigos toman nota. Hay un máximo de tres alianzas y tres pactos por país, para que no se formen bloques invencibles.
 
-**Contra quien va primero.** La carrera de banderas está siempre en pantalla. Desde los 30 puntos, el líder despierta un recelo creciente en todos los que no son sus aliados: la confianza se enfría, la IA le declara más guerras, lo espía, lo bloquea y evita venderle armas, y atacarlo se perdona más. Sus aliados no participan: tenerlos es la mejor defensa de un líder.
+**Contra quien va primero.** La carrera de banderas está siempre en pantalla. Desde el 43 % de su meta, el líder despierta un recelo creciente en todos los que no son sus aliados: la confianza se enfría, la IA le declara más guerras, lo espía, lo bloquea y evita venderle armas, y atacarlo se perdona más. Sus aliados no participan: tenerlos es la mejor defensa de un líder.
 
-**Contra quien está por ganar.** El recelo no bastaba: varios vecinos veían ganar a otro sin moverse. Ahora, cuando un país está a un paso de la victoria, sea una persona o la IA, los que desconfían de él y pueden alcanzarlo le declaran la guerra y atacan de verdad, buscando lo que más puntos le quita: la capital, las provincias conquistadas y las clave. Se quedan en casa los aliados y quienes superan cierto nivel de confianza; un pacto también frena. Todos calculan la misma lista con lo que está a la vista (`src/ia/coalicion.js`), así que el tope se respeta sin azar ni acuerdos ocultos. Cada nivel lo modera (`rally` en `balance.js`):
+**Contra quien está por ganar.** El recelo no bastaba: varios vecinos veían ganar a otro sin moverse. Ahora, cuando un país está a un paso de la victoria, sea una persona o la IA, los que desconfían de él y pueden alcanzarlo le declaran la guerra y atacan de verdad, buscando lo que más puntos le quita: la capital, las provincias conquistadas y las clave. Se quedan en casa los aliados y quienes superan cierto nivel de confianza; un pacto también frena. Todos calculan la misma lista con lo que está a la vista (`src/ia/coalicion.js`), así que el tope se respeta sin azar ni acuerdos ocultos. Si quien va a ganar es una IA, las demás reaccionan siempre a fondo (`rivalry` en `balance.js`). Si es una persona, cada nivel lo modera (`rally`):
 
 | Nivel | Reaccionan desde | Se suman, por encima del tope normal | Guerras que pueden tener ya | Se quedan en casa si confían |
 |---|---|---|---|---|
 | Principiante | la meta alcanzada | 1 | ninguna | 40 o más |
-| Normal | el 95 % de la meta | 2 | 1 | 50 o más |
-| Experto | el 90 % | 3 | 1 | 60 o más |
-| Extremo | el 85 % | todos | 2 | 70 o más |
+| Normal | el 97 % de la meta | 2 | ninguna | 45 o más |
+| Experto | el 94 % | 3 | ninguna | 48 o más |
+| Extremo | el 90 % | 4 | 1 | 52 o más |
 
 La personalidad mueve esa línea de confianza algunos puntos. Declarar la guerra a quien ya está en la meta no cuesta reputación. Desde el 85 % de tu meta, Gabinete dice quién podría venir a por ti, y la alerta de hegemonía lo repite con la confianza de cada uno.
 
+### Presión: doblar a un país sin invadirlo
+
+Todo está en la pestaña Presión del país, con su coste y su efecto antes de pulsar.
+
+- **Sanciones.** Cada una le quita parte de lo que valdría comerciar contigo, corta el comercio entre los dos y a ti te cuesta alrededor de un tercio de ese daño. Entre todas no pasan del 30 % de sus ingresos. Se justifican si tiene mala reputación, si ocupa tierra ajena, si pelea contra ti o contra un aliado tuyo, o si está cerca de ganar; sin motivo, manchan la tuya. Duran tres turnos como mínimo y cada país puede imponer tres.
+- **Ultimátum.** Exige un pago, que haga las paces con alguien o que rompa un tratado. Quien se niega abre un plazo: o le declaras la guerra, y entonces atacarlo mancha menos, o quedas como un fanfarrón. Cada farol resta peso a tu siguiente amenaza.
+- **Coalición con nombre.** Cuesta influencia y reúne a quienes desconfían del mismo país: lo sancionan todos a mitad de coste, apoyan la defensa de los miembros, comparten informes y no pueden atacarse entre sí. Si él ataca a uno, los demás reciben la llamada. Se disuelve sola cuando deja de ser un peligro. Salirse antes mancha la reputación. Cada país bautiza la suya con un plato propio: *Pacto del Tinto*, *Liga del Asado*.
+
+### Compromisos con fecha
+
+- **Préstamos.** Se recibe hoy y se devuelve a los cinco turnos, con un interés que baja con la confianza. No pagar cuesta reputación y ese país lo recuerda. Una guerra entre los dos borra la deuda.
+- **Paz con condiciones.** Además de la paz blanca o de quedarse con lo ocupado, el vencedor puede pedir reparaciones: devuelve la tierra y cobra el 15 % de los ingresos del otro durante seis turnos.
+- **Acuerdos secretos.** Dos países se comprometen a atacar a un tercero en tres turnos. Solo ellos lo saben. Cumplirlo une; dejar plantado al otro cuesta la mayor parte de la confianza. Si la víctima espía a uno de los dos, lo destapa ante todo el continente.
+- **Mediación.** Un país neutral en quien confían los dos puede proponerles la paz. Si firman, gana influencia, reputación y dos amigos.
+- **Regalos.** Dinero, recursos y, a un aliado, tropas.
+
+### Cumbre del continente
+
+Cada ocho turnos se vota una propuesta. Si alguien se escapa, se vota sancionarlo. Si no, una cumbre trata de castigar a quien tiene peor fama o de una tregua general, y la siguiente, de dinero: una feria de comercio o un fondo común que va a los más pobres. El voto pesa 10 más la influencia, y gastando influencia se puede presionar a los indecisos. El panel Mundo enseña qué votaría hoy cada gobierno: es la misma cuenta que hará al votar, así que solo cambia si cambia algo antes.
+
 ### Inteligencia y espionaje
 
-Cuatro operaciones: informe secreto (caja, investigación, objetivo secreto y planes para el turno), sembrar discordia, sabotaje y robo. **No hay azar**: se compara tu servicio con la vigilancia del otro, y antes de dar la orden se sabe si saldrá sin huellas, si saldrá pero se sabrá, o si fallará. Cada operación pone en guardia a la víctima durante dos turnos.
+Cinco operaciones: informe secreto (caja, investigación, objetivo secreto, acuerdos ocultos y planes para el turno), sembrar discordia, sabotaje, robo y armar rebeldes en una provincia ocupada. **No hay azar**: se compara tu servicio con la vigilancia del otro, y antes de dar la orden se sabe si saldrá sin huellas, si saldrá pero se sabrá, o si fallará. Cada operación pone en guardia a la víctima durante dos turnos.
 
 ## 8. Inteligencia artificial
 
 Cada IA repite cuatro pasos: **leer** el tablero (amenazas, debilidades, líder), **elegir postura** (desarrollar, defender, expandir, contener al líder), **repartir** el presupuesto y **dar órdenes**. Las ocho personalidades cambian los pesos de todos los pasos. La memoria (plan de guerra, agravios) viaja en el estado.
 
-La dificultad cambia **cómo razona**, no cuánto recibe: umbral de riesgo, ofensivas e inversiones por turno, dinero que deja parado, flanqueo, concentración previa de tropas, búsqueda de puntos, frecuencia con que atiende el gabinete (negocios, ciencia y habilidad) y coordinación contra el líder. Ninguna recibe recursos extra.
+**Temperamento, postura y memoria.** Cada país trae un temperamento (orgulloso, memorioso, mercader…) que cambia cómo negocia gobierne quien gobierne. Encima lleva una postura que revisa cada turno: crecer, modernizar, defenderse, conquistar, frenar a alguien o rematar la partida. Un país que pierde batallas se vuelve prudente y uno al que le roban tierra se defiende. Los agravios y favores quedan escritos con su turno y su autor, y pesan al negociar. La Ficha enseña el temperamento y la historia siempre, y la postura solo si confía en ti o lo espiaste.
 
-**Calibrar el nivel fácil.** El director perdió en Principiante y tenía razón: al medirlo, un jugador que invertía y firmaba tratados sin atacar no ganaba ninguna de 25 partidas. Había dos causas. Con 24 rivales corriendo a la vez, alguno llegaba siempre a la meta. Y varios vecinos atacaban al mismo tiempo: Brasil recibió 12 declaraciones de guerra en una sola partida. Empeorar más a la IA la volvía absurda, así que todos los niveles menos Extremo dan a la persona tres ventajas declaradas en la pantalla de inicio: los rivales necesitan más puntos, hay unos turnos de calma al empezar y con cierto número de guerras abiertas nadie le declara otra.
+La dificultad cambia **cómo razona contra una persona**, no cuánto recibe: umbral de riesgo, ofensivas e inversiones por turno, dinero que deja parado, flanqueo, concentración previa de tropas, búsqueda de puntos, frecuencia con que atiende el gabinete (negocios, ciencia y habilidad) y coordinación contra el líder. Ninguna recibe recursos extra.
 
-| Nivel | margin | calm | foes | Pasivo | Corriente | Aconsejado | Experto |
-|---|---|---|---|---|---|---|---|
-| Principiante | 40 | 8 | 1 | 68 % | 88 % | 80 % | 84 % |
-| Normal | 28 | 4 | 2 | 20 % | 40 % | 28 % | 44 % |
-| Experto | 20 | 3 | 3 | 4 % | 0 % | 0 % | 8 % |
-| Extremo | 0 | 0 | sin tope | 0 % | 0 % | 0 % | 0 % |
+**Calibrar la escalera.** El director avisó dos veces, y las dos tenía razón. En la versión 0.3, Principiante no se podía ganar sin atacar. En la 0.4 había un abismo entre niveles: de ganar cuatro de cada cinco partidas en Principiante se pasaba a una de cada tres en Normal y a casi ninguna en Experto.
 
-Porcentaje de victorias en 25 partidas, una por país (`npm run dificultad`). `margin` son los puntos de más que necesitan los rivales, `calm` los turnos iniciales sin declaraciones de guerra contra la persona y `foes` las guerras abiertas a partir de las que nadie le declara otra. *Pasivo* invierte y firma tratados sin atacar, *corriente* además negocia, se defiende cuando le avisan y ataca con un 80 % de éxito o más, *aconsejado* se defiende y negocia igual pero gobierna aplicando todo lo que sugiere el gabinete, y *experto* es la IA del nivel Extremo en el lugar de la persona. Con 25 partidas, cada cifra puede variar unos 8 puntos. Al llegar la coalición contra quien está por ganar, los márgenes subieron (de 35, 20 y 15 puntos) para que ganar costara más nervios pero no más partidas; quien no se prepara es quien más lo nota.
+Medir qué acababa con cada partida explicó el salto. Subir de nivel cambiaba tres cosas a la vez: cada IA gobernaba mejor, las ventajas de la persona desaparecían y, sobre todo, las IA dejaban de frenarse entre ellas del mismo modo, así que alguna se escapaba antes. Bajar solo los márgenes no arreglaba los niveles altos. Lo que funcionó:
+
+- Frenar a una IA que va a ganar se hace **siempre a fondo**, sea cual sea el nivel (`rivalry`). Ya no se pierde por una carrera en la que nadie intervino.
+- Cada número del nivel sube **un peldaño** y ninguno da la mitad de la escalera de golpe (lo vigila `pruebas/fase3.test.mjs`).
+- Las tres ventajas declaradas existen en los cuatro niveles y se reducen poco a poco.
+- El recelo contra la persona empieza en una parte de su meta (`wary`) que también baja por peldaños.
+
+| Nivel | margin | calm | foes | wary | Pasivo | Corriente | Aconsejado | Experto | Media | En la 0.4 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Principiante | 36 | 6 | 1 | 85 % | 70 % | 66 % | 66 % | 84 % | 72 % | 80 % |
+| Normal | 32 | 4 | 2 | 80 % | 54 % | 44 % | 48 % | 54 % | 50 % | 33 % |
+| Experto | 30 | 3 | 2 | 72 % | 28 % | 30 % | 34 % | 30 % | 31 % | 3 % |
+| Extremo | 29 | 2 | 3 | 67 % | 18 % | 16 % | 12 % | 20 % | 17 % | 0 % |
+
+Porcentaje de victorias en 50 partidas, dos por país (`npm run dificultad`). `margin` son los puntos de más que necesitan los rivales, `calm` los turnos iniciales sin declaraciones de guerra contra la persona, `foes` las guerras abiertas a partir de las que nadie le declara otra y `wary` la parte de su meta desde la que empieza el recelo. *Pasivo* invierte y firma tratados sin atacar, *corriente* además negocia, se defiende cuando le avisan y ataca con un 80 % de éxito o más, *aconsejado* se defiende y negocia igual pero gobierna aplicando todo lo que sugiere el gabinete, y *experto* es la mejor IA en el lugar de la persona. Con 50 partidas, cada cifra puede variar unos 7 puntos; la media, unos 3. Ninguno de los cuatro usa la diplomacia de la Fase 3 como lo haría una persona.
 
 El **asesor** (`src/ia/asesor.js`) propone en Principiante y Normal qué construir, investigar, firmar, reclutar o atacar. Cada consejo se aplica de un toque y se puede cancelar. Nunca empieza una guerra por su cuenta.
 
@@ -309,12 +343,13 @@ Gana quien alcance la meta de 70 PH **y la sostenga dos turnos más** (cada paí
 
 32 partidas solo con IA (ocho repartos de personalidades en las cuatro dificultades):
 
-- **Duración**: 20,8 turnos de media, entre 13 y 40: menos de media hora si se agota siempre el reloj de 90 s. Todas acabaron por hegemonía.
-- **Liderato**: el primer puesto cambia de manos 12 veces por partida y quien lo ocupa recibe 5,3 declaraciones de guerra, el doble que antes de la coalición. Hay 4,4 alertas de hegemonía y más de la mitad se frena. El ganador termina con 82 puntos y el segundo, con 69.
-- **Alianzas**: 45 favores y 8 promesas de entrar en guerra por partida; 4 negativas a devolver un favor. De 37 guerras, 13 se declaran por un aliado.
-- **Países**: ganan alguna vez 12 de 25; el máximo es Argentina, con el 22 %. Los más débiles son El Salvador y Nicaragua (puesto medio 19 de 25). Brasil tiene el mayor ejército, pero crecer contra su propio punto de partida le cuesta más que a nadie.
-- **Personalidades**: entre 0,2 (oportunista) y 2,0 (tecnológica) veces las victorias esperables. Con 32 partidas, la cifra oscila bastante de una tanda a otra, pero la tecnológica es hoy la más fuerte y la primera candidata a retocar.
-- **Objetivos secretos**: se cumplen entre el 17 % y el 60 % de las veces. Los más fáciles son el colchón de dinero y mantener tres alianzas.
+- **Duración**: 23 turnos de media, entre 15 y 35: 35 minutos si se agota siempre el reloj de 90 s. Todas acabaron por hegemonía.
+- **Liderato**: el primer puesto cambia de manos 15 veces por partida y quien lo ocupa recibe 4,8 declaraciones de guerra. Hay 4,5 alertas de hegemonía y se frenan 2,6. El ganador termina con 81 puntos y el segundo, con 70.
+- **Alianzas**: 60 favores y 8 promesas de entrar en guerra por partida; 5 negativas a devolver un favor. De 46 guerras, 15 se declaran por un aliado.
+- **Diplomacia de la Fase 3**, por partida: 61 sanciones, de las que se levantan 19; 5 coaliciones, con 19 adhesiones; 7 acuerdos secretos, casi todos cumplidos; 10 préstamos; 1,8 mediaciones con éxito y 4 ultimátums, más de la mitad aceptados. De cada dos propuestas que aprueba la cumbre, algo más de una es una sanción; el resto son fondos comunes y ferias.
+- **Países**: ganan alguna vez 16 de 25; el máximo son Argentina, Ecuador y Uruguay, con el 13 % cada uno. Los más débiles son Nicaragua (puesto medio 20 de 25) y Honduras (18). Brasil tiene el mayor ejército, pero crecer contra su propio punto de partida le cuesta más que a nadie.
+- **Personalidades**: entre 0,3 (militarista) y 2,5 (tecnológica) veces las victorias esperables. Con 32 partidas la cifra oscila bastante de una tanda a otra, pero la tecnológica sale siempre arriba: es la primera candidata a retocar.
+- **Objetivos secretos**: se cumplen entre el 21 % y el 86 % de las veces. Los más fáciles son firmar negocios y mantener tres alianzas.
 - **Dificultad**: la tabla de victorias por nivel está en la sección 8.
 
 Una corrección de la Fase 1: las primeras simulaciones decían que Venezuela era la más débil, y era un error de medida. En las partidas sin jugador, el último país de la lista se quedaba siempre «neutral», y era ella.
@@ -351,3 +386,13 @@ Tres cambios nacieron de las mediciones de la Fase 1: Vanguardia e Influencia pa
 5. Negocios, mercado vivo, comercio según la confianza y botín.
 6. Partidas sin límite de turnos y clasificación siempre visible.
 7. IA que usa todo lo anterior con las mismas reglas que el jugador.
+
+## Fase 3 (completada, versión 0.5)
+
+1. Sanciones, ultimátums y coaliciones con nombre.
+2. Préstamos, reparaciones de guerra, regalos y acuerdos secretos.
+3. Mediación y cumbre del continente.
+4. Armar rebeldes en provincias ocupadas.
+5. IA con temperamento nacional, posturas que cambian y memoria de agravios y favores.
+6. Escalera de dificultad pareja, medida con 800 partidas, 200 por nivel.
+7. Porcentaje de éxito más honesto: ya cuenta con que el rival ordene resistir a toda costa.

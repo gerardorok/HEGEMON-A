@@ -47,8 +47,8 @@ test('productos: las provincias tienen un producto y su obra tiene nombre', () =
 });
 
 test('dificultad: los rivales necesitan más puntos que la persona, sin tocar lo que reciben', () => {
-  const margins = Object.values(DIFFICULTIES).map(d => d.margin); assert.deepEqual([...margins].sort((a, b) => b - a), margins); assert.equal(margins.at(-1), 0);
-  const s = game({ difficulty: 'principiante' }), e = game({ difficulty: 'extremo' }); assert.equal(M.goalOf(s, 'COL'), B.goal); assert.equal(M.goalOf(s, 'PER'), B.goal + DIFFICULTIES.principiante.margin); assert.equal(M.goalOf(e, 'PER'), B.goal);
+  const margins = Object.values(DIFFICULTIES).map(d => d.margin); assert.deepEqual([...margins].sort((a, b) => b - a), margins); assert.ok(margins.at(-1) > 0);
+  const s = game({ difficulty: 'principiante' }), e = game({ difficulty: 'extremo' }); assert.equal(M.goalOf(s, 'COL'), B.goal); assert.equal(M.goalOf(s, 'PER'), B.goal + DIFFICULTIES.principiante.margin); assert.equal(M.goalOf(e, 'PER'), B.goal + DIFFICULTIES.extremo.margin);
   for (const c in s.countries) for (const k of ['money', 'res', 'dev', 'air', 'navy']) assert.deepEqual(s.countries[c][k], e.countries[c][k]);
   assert.equal(M.goalOf(M.newGame({ humans: [], difficulty: 'principiante' }), 'PER'), B.goal, 'entre máquinas no hay ventaja');
 });

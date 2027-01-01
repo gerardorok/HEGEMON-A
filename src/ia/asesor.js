@@ -6,7 +6,7 @@ import { decide } from './estratega.js';
 /* Consejos del turno, del más al menos urgente: [{ k, orders, prov?, foe?, odds? }]. Cada uno se aplica entero */
 export function advise(state, me) {
   const s = M.clone(state);
-  s.countries[me].ai = { personality: COUNTRIES[me].personality, difficulty: 'experto', active: true, memory: {} };
+  s.countries[me].ai = { personality: COUNTRIES[me].personality, difficulty: 'gabinete', active: true, memory: {} };
   const all = M.reading(s, () => decide(s, me).orders), out = [], pick = t => all.filter(o => o.t === t);
   for (const o of pick('anexionar')) out.push({ k: 'anexionar', prov: o.prov, orders: [o] });
   /* Ofensivas solo contra quien ya es enemigo y si pintan bien */

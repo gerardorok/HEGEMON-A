@@ -2,10 +2,11 @@
 import { B } from '../datos/balance.js';
 import { PROVINCES } from '../datos/provincias.js';
 import {
-  NEIGHBORS, CAPITAL, coastal, link, controller, controlled, atWar, allied, allies, holdsCapital, reach, emit, legalStatus, round1
+  NEIGHBORS, CAPITAL, coastal, link, controller, controlled, atWar, allied, others, holdsCapital, reach, emit, legalStatus, round1
 } from './estado.js';
 import { mod, factor, curse } from './modificadores.js';
 import { bond, pay } from './economia.js';
+import { sworn } from './bloques.js';
 import { conquer } from './territorio.js';
 import { wreck } from './obras.js';
 import { moveRange } from './ordenes.js';
@@ -71,10 +72,10 @@ export function defensePower(s, target, { surprise = false, troops = null, again
   const ent = surprise ? 1 : 1 + p.entrench * B.entrench.bonus, hold = (stand ?? p.stand) ? 1 + B.stand : 1;
   let support = 0;
   const helpers = [];
-  if (against) for (const a of allies(s, c)) {
-    if (!atWar(s, a, against)) continue;
+  if (against) for (const a of others(c)) {
+    const ally = allied(s, a, c); if (!(ally || sworn(s, a, c, against)) || !atWar(s, a, against)) continue;
     const near = NEIGHBORS[target].filter(x => controller(s, x.id) === a).reduce((t, x) => t + s.provinces[x.id].troops, 0);
-    const share = B.bond.support[bond(s, a, c)] * factor(s, a, 'support') * factor(s, c, 'support');
+    const share = Math.max(ally ? B.bond.support[bond(s, a, c)] : 0, sworn(s, a, c, against) ? B.bloc.support : 0) * factor(s, a, 'support') * factor(s, c, 'support');
     if (near && share) { support += near * share * quality(s, a); helpers.push(a); }
   }
   return { power: (n + mil) * q * terrain * fort * inf * ent * hold * own + support, troops: n, militia: mil, helpers,
@@ -103,24 +104,27 @@ export function forecast(s, c, target, parts, { surprise = null, arms = null, aw
    need = divisiones de más (o de menos, si es negativo) con las que cambiaría el resultado; max = las que el rival tiene a su alcance. */
 export function odds(s, c, target, parts, arms = null) {
   const f = forecast(s, c, target, parts, { arms }), landing = f.attack.landing, foe = controller(s, target), O = B.odds, n0 = s.provinces[target].troops;
-  const holds = n => f.attack.power <= defensePower(s, target, { surprise: f.surprise, against: c, troops: n, landing }).power;
+  const holds = (n, stand = false) => f.attack.power <= defensePower(s, target, { surprise: f.surprise, against: c, troops: n, stand, landing }).power;
   let max = 0;
   for (const p of Object.keys(reach(s, foe, target, moveRange(s, foe)))) if (p !== target) max += s.provinces[p].troops;
   /* Quien defiende refuerza antes la provincia con más tropas tuyas enfrente */
   const press = p => NEIGHBORS[p].reduce((t, x) => t + (controller(s, x.id) === c ? s.provinces[x.id].troops : 0), 0) - s.provinces[p].troops;
   const own = press(target), first = !controlled(s, foe).some(p => p !== target && NEIGHBORS[p].some(x => controller(s, x.id) === c) && press(p) > own);
   let need = 0, p, away = false;
-  const stands = f.win && f.attack.power <= defensePower(s, target, { surprise: f.surprise, against: c, stand: true, landing }).power;
+  /* hold = lo mismo que need, pero si además ordena resistir a toda costa (0: le basta con la orden) */
+  let hold = 0; if (f.win) while (hold <= max && !holds(n0 + hold, true)) hold++;
+  const stands = f.win && hold === 0;
   if (f.win) {
     do need++; while (need <= max && !holds(n0 + need));
-    p = need > max ? O.max : 1 - O[f.surprise ? 'peace' : 'war'][first ? 'first' : 'other'] * (1 - (need - 1) / max) ** O.curve;
+    const turf = first ? 'first' : 'other', moves = need > max ? 0 : O[f.surprise ? 'peace' : 'war'][turf] * (1 - (need - 1) / max) ** O.curve;
+    p = (1 - moves) * (1 - (f.surprise || hold > max ? 0 : O.stand[turf] * (hold ? 1 - (hold - 1) / max : 1)));
   } else {
     do need--; while (n0 + need >= 0 && holds(n0 + need));
     p = n0 + need < 0 ? 0 : O.luck * Math.exp(O.fade * (need + 1));
     /* Si su aviación o su flota sale a otra misión este turno, deja de cubrir la provincia */
     away = !!arms && forecast(s, c, target, parts, { arms, away: true }).win; if (away) p = Math.max(p, O.away);
   }
-  return { ...f, foe, need, max, first, stands, away, hopeless: n0 + need < 0 && !away, odds: Math.max(O.min, Math.min(O.max, p)) };
+  return { ...f, foe, need, hold, max, first, stands, away, hopeless: n0 + need < 0 && !away, odds: Math.max(O.min, Math.min(O.max, p)) };
 }
 
 /* Reparte supervivientes entre las provincias de salida */

@@ -1,7 +1,7 @@
 /* Motor de turnos: resuelve a la vez las órdenes de todos en un orden fijo. Función pura: no modifica el estado recibido. */
 import { B } from '../datos/balance.js';
 import { COUNTRY_IDS, } from '../datos/paises.js';
-import { clone, createGame, controller, emit, aliveIds, round1 } from './estado.js';
+import { clone, createGame, controller, emit, aliveIds, reading, round1 } from './estado.js';
 import { economyReport, collect, marketTick } from './economia.js';
 import { sanitize, orderCost } from './ordenes.js';
 import { declareWar, breakTreaty, diplomacyTick } from './diplomacia.js';
@@ -15,6 +15,8 @@ import { annex, annexCheck, resistance, census, evacuate } from './territorio.js
 import { checkVictory } from './objetivos.js';
 import { rel, atWar } from './estado.js';
 import { build } from './obras.js';
+import { leave, lift, sanction, sanctionCheck } from './presion.js';
+import { closeSummit, openSummit } from './cumbre.js';
 
 export function newGame(cfg) {
   const s = createGame(cfg);
@@ -29,11 +31,13 @@ export function resolveTurn(prev, ordersBy) {
   if (prev.over) return { state: prev, events: [], rejected: {} };
   const s = clone(prev), first = s.nextId, plan = {}, rejected = {};
   const ids = aliveIds(s);
-  for (const c of ids) { const r = sanitize(s, c, ordersBy[c]); plan[c] = r.ok; if (r.bad.length) rejected[c] = r.bad; }
+  reading(s, () => { for (const c of ids) { const r = sanitize(s, c, ordersBy[c]); plan[c] = r.ok; if (r.bad.length) rejected[c] = r.bad; } });
   const each = (t, fn) => { for (const c of ids) for (const o of plan[c]) if (o.t === t) fn(c, o); };
 
-  /* 1 · Rupturas y declaraciones de guerra */
+  /* 1 · Rupturas, sanciones y declaraciones de guerra */
+  each('salir', c => { leave(s, c); }); each('levantar', (c, o) => { lift(s, c, o.target); });
   each('romper', (c, o) => { const r = rel(s, c, o.target); if (o.kind === 'comercio' ? r.trade : r.treaty === o.kind) breakTreaty(s, c, o.target, o.kind); });
+  each('sancionar', (c, o) => { if (!sanctionCheck(s, c, o.target)) sanction(s, c, o.target); });
   const surprises = new Set();
   each('guerra', (c, o) => {
     if (atWar(s, c, o.target)) return;
@@ -90,13 +94,14 @@ export function resolveTurn(prev, ordersBy) {
   for (const c of aliveIds(s)) { dealsTick(s, c); studyTick(s, c); collect(s, c); }
   marketTick(s, flow);
 
-  /* 7 · Diplomacia, objetivos y final */
+  /* 7 · Cumbre, diplomacia, objetivos y final */
+  const votes = {}; each('votar', (c, o) => { votes[c] = { v: o.v, push: !!o.push }; }); closeSummit(s, votes);
   diplomacyTick(s);
   secretsTick(s);
   checkVictory(s);
   const events = s.log.filter(e => e.id >= first);
   /* Una partida sin final no puede crecer sin fin: de lo antiguo se guardan las batallas y lo importante */
   if (s.log.length > B.archive * 1.5) { const cut = s.log.length - B.archive; s.log = s.log.filter((e, i) => i >= cut || e.kind === 'batalla' || e.imp === 3); }
-  if (!s.over) s.turn++;
+  if (!s.over) { s.turn++; openSummit(s); }
   return { state: s, events, rejected };
 }

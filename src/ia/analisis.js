@@ -1,19 +1,21 @@
 /* IA · lectura del tablero: poder, amenazas, debilidades y líder. */
-import { B, PERSONALITIES, DIFFICULTIES } from '../datos/balance.js';
+import { B, LEVELS } from '../datos/balance.js';
 import { PROVINCES } from '../datos/provincias.js';
 import * as M from '../motor/index.js';
-import { resents } from './coalicion.js';
+import { resents, zeal } from './coalicion.js';
+import { humor } from './postura.js';
 
 export function analyze(s, me) {
-  const st = s.countries[me], P = PERSONALITIES[st.ai.personality], D = DIFFICULTIES[st.ai.difficulty];
+  const st = s.countries[me], P = humor(s, me), D = LEVELS[st.ai.difficulty];
   const provs = M.controlled(s, me), memo = {};
   const arms = c => M.ARMS.reduce((a, k) => a + s.countries[c][k] * B.arms[k].power * M.armQuality(s, c, k), 0);
   const power = c => (memo[c] ??= M.armyOf(s, c) * M.quality(s, c) + arms(c) * 0.6);
   const foes = M.enemies(s, me), friends = M.allies(s, me);
-  const scores = M.allScores(s), share = c => M.lead(s, c, scores[c]), order = Object.keys(scores).sort((a, b) => share(b) - share(a) || (a < b ? -1 : 1));      // va primero quien está más cerca de su meta
+  /* La clasificación con la que empezó el turno: la que ven todos */
+  const scores = s.scores[s.turn - 1] ?? M.allScores(s), share = c => M.lead(s, c, scores[c]), order = Object.keys(scores).filter(c => s.countries[c].alive).sort((a, b) => share(b) - share(a) || (a < b ? -1 : 1));      // va primero quien está más cerca de su meta
   const leader = order[0], leaderDanger = share(leader);
   /* Quien va primero inquieta a todos menos a sus aliados: 0 = tranquilidad, 1 = está a punto de ganar */
-  const heat = leader === me || M.allied(s, me, leader) ? 0 : M.worry(s, leader, scores[leader]) * D.contain;
+  const heat = leader === me || M.allied(s, me, leader) ? 0 : M.worry(s, leader, scores[leader]) * zeal(s, me, leader).contain;
 
   /* A quién quiere impedir que gane, cueste lo que cueste */
   const rush = new Set(M.aliveIds(s).filter(x => resents(s, me, x)));

@@ -33,12 +33,12 @@ function everything(u, part) {
   const { s, me } = u, where = `${me} turno ${s.turn}`;
   cabinet(u, where); clean(topBar(u), where + ' barra'); clean(race(u, 380), where + ' carrera'); clean(street(u), where + ' calle'); clean(nextMatter(u), where + ' siguiente');
   for (const k in PLAIN) { u.tab = k; clean(PLAIN[k](u), `${where} ${k}`); }
-  u.tab = 'cancilleria'; for (const k of ['vecinos', 'socios', 'todos']) { u.seg.cancilleria = k; clean(foreignView(u), `${where} cancillería/${k}`); }
+  u.tab = 'cancilleria'; for (const k of ['vecinos', 'socios', 'todos', 'mundo']) { u.seg.cancilleria = k; clean(foreignView(u), `${where} cancillería/${k}`); }
   u.tab = 'hegemonia'; for (const k of ['tabla', 'puntos']) { u.seg.hegemonia = k; clean(hegemonyView(u), `${where} hegemonía/${k}`); }
   const b = claimBanner(u); if (b) clean(b.html, where + ' aspirante'); for (const k of M.claimants(s)) clean(claimAlert(u, k.c), where + ' alerta');
   for (const m of u.dangers) clean(dangerAlert(u, m.pid), `${where} peligro en ${m.pid}`);
   /* Cada turno, una parte de los países y de las provincias, y siempre las de la frontera */
-  u.tab = 'pais'; u.sel = null; COUNTRY_IDS.forEach((c, i) => { if (i % 5 !== part && !M.atWar(s, me, c)) return; u.country = c; u.target = null; clean(countryTitle(u), where + ' título ' + c); for (const k of ['trato', 'espionaje', 'ficha']) { u.seg.pais = k; clean(countryView(u), `${where} ${c}/${k}`); } });
+  u.tab = 'pais'; u.sel = null; COUNTRY_IDS.forEach((c, i) => { if (i % 5 !== part && !M.atWar(s, me, c)) return; u.country = c; u.target = null; clean(countryTitle(u), where + ' título ' + c); for (const k of ['trato', 'presion', 'espionaje', 'ficha']) { u.seg.pais = k; clean(countryView(u), `${where} ${c}/${k}`); } });
   u.tab = 'provincia'; u.country = null; PROVINCE_LIST.forEach((p, i) => { if (i % 8 !== part && !(M.controller(s, p.id) === me && i % 2 === part % 2)) return; u.sel = p.id; u.build = p.id; u.resetDraft(); clean(provinceTitle(u), where + ' título ' + p.id); clean(provinceView(u), `${where} ${p.id}`); }); u.sel = u.build = null;
 }
 const game = (me, difficulty, turns) => {
@@ -65,7 +65,7 @@ test('interfaz: Gabinete enseña cualquier cosa que pida o proponga otro país',
 });
 test('interfaz: la pantalla de inicio presenta los 25 países y los cuatro niveles', () => {
   const s = M.newGame({ humans: ['COL'] }); for (const c of COUNTRY_IDS) { clean(pickCard(s, c), 'ficha ' + c); clean(flagGrid(c), 'banderas'); }
-  for (const k in DIFFICULTIES) { clean(levels(k), k); clean(levelText(k), k); assert.ok(levelText(k).includes(DIFFICULTIES[k].margin || 'Sin ventajas'.toLowerCase()), k); }
+  for (const k in DIFFICULTIES) { clean(levels(k), k); clean(levelText(k), k); assert.ok(levelText(k).includes(`${DIFFICULTIES[k].margin} puntos más`), k); }
 });
 test('interfaz: seguir jugando sin meta, cerrar la partida y conquistarlo todo', () => {
   const me = 'COL', u = open({ humans: [me], difficulty: 'normal' }), h = u.host; h.finish(me); h.resolve();

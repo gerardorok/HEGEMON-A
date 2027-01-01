@@ -2,6 +2,7 @@
 import { B } from '../datos/balance.js';
 import { PROVINCES } from '../datos/provincias.js';
 import { TECH_LIST, BRANCHES } from '../datos/tecnologias.js';
+import { temperOf } from '../datos/temperamentos.js';
 import * as M from '../motor/index.js';
 
 const wants = (ctx, ...ids) => !ctx.st.secret.done && ids.includes(ctx.st.secret.id);
@@ -85,15 +86,15 @@ export function trade(ctx, purse) {
 /* Espionaje: contra quien va primero, contra el enemigo y, si no hay riesgo, contra quien tenga la caja llena */
 export function spy(ctx, purse) {
   const { s, me, P, foes, give } = ctx; if (M.spySkill(s, me) < 1) return;
-  const list = [];
+  const list = [], cash = purse();
   for (const x of M.aliveIds(s)) {
     if (x === me || M.allied(s, me, x) || (M.rel(s, me, x).treaty && P.loyalty >= 1)) continue;
     const war = foes.includes(x), hot = x === ctx.leader ? ctx.heat : 0;
-    for (const op of ['sabotaje', 'robo', 'discordia']) {
-      if (M.opCheck(s, me, op, x) || M.opCost(s, me, op) > purse()) continue;
+    for (const op of ctx.D.guile > 1 ? ['sabotaje', 'robo', 'discordia', 'rebeldes'] : ['sabotaje', 'robo', 'discordia']) {
+      if (M.opCheck(s, me, op, x) || M.opCost(s, me, op) > cash) continue;
       const f = M.opForecast(s, me, op, x); if (f.result === 'fallido' || (f.result === 'descubierto' && (P.loyalty > 1.1 || (!war && hot < 0.7)))) continue;
       const v = (war ? 1 : 0) + hot * 2.4 + (wants(ctx, 'sombras') && f.result === 'limpio' ? 1 : 0) + (wants(ctx, 'aislar') && ctx.st.secret.t === x && op === 'discordia' ? 1.4 : 0)
-        + { sabotaje: 0.1 + M.HOME_ECO[x] / 90, robo: f.stolen / 14 - (f.stolen <= M.opCost(s, me, op) ? 2 : 0), discordia: M.allies(s, x).length ? 0.2 : -0.6 }[op] - M.rel(s, me, x).trust / 110 - (f.result === 'descubierto' ? 1 : 0);
+        + { sabotaje: 0.1 + M.HOME_ECO[x] / 90, robo: f.stolen / 14 - (f.stolen <= M.opCost(s, me, op) ? 2 : 0), discordia: M.allies(s, x).length ? 0.2 : -0.6, rebeldes: f.prov ? 0.1 + PROVINCES[f.prov].eco / 16 + (PROVINCES[f.prov].origin === me ? 0.6 : 0) : -9 }[op] + (temperOf(me).spy || 0) - M.rel(s, me, x).trust / 110 - (f.result === 'descubierto' ? 1 : 0);
       list.push({ op, x, v });
     }
   }

@@ -10,6 +10,7 @@ export const pc = v => Math.round(100 * v) + ' %';
 export const divs = n => `${n} ${n === 1 ? 'división' : 'divisiones'}`;
 export const turns = n => `${n} ${n === 1 ? 'turno' : 'turnos'}`;
 export const listOf = l => (l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' y ' + l.at(-1));
+export const low = t => t[0].toLowerCase() + t.slice(1);
 export const enc = o => encodeURIComponent(JSON.stringify(o));
 /* Bandera: el dibujo llega por CSS (ver app.js). Siempre va junto al nombre del país o dentro de un botón que lo dice */
 export const flag = (c, cls = '') => `<i class="fl f-${c} ${cls}"></i>`;

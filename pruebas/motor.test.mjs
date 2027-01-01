@@ -135,9 +135,10 @@ test('porcentaje de éxito: sube con la fuerza, baja con los refuerzos del rival
   /* «Falla si lleva need divisiones más»: con una menos se gana y con esas se pierde */
   const o = list.find(x => x.win && x.need <= x.max), k = list.indexOf(o) + 1, fight = extra => { const t = M.clone(s); t.provinces['ven-zulia'].troops += extra; return M.forecast(t, 'COL', 'ven-zulia', [{ from: 'col-guajira', n: k }]).win; };
   assert.equal(fight(o.need - 1), true); assert.equal(fight(o.need), false);
-  /* Sin tropas a su alcance no hay reacción posible */
+  /* Sin tropas a su alcance solo le queda resistir a toda costa; con fuerza de sobra, ni eso */
   const alone = M.clone(s); for (const p of M.controlled(alone, 'VEN')) if (p !== 'ven-zulia') alone.provinces[p].troops = 0;
-  assert.equal(pct(k, alone).odds, B.odds.max); assert.ok(pct(k, alone).odds > o.odds);
+  const bare = pct(k, alone), sure = pct(40, alone), stand = n => { const d = M.defensePower(alone, 'ven-zulia', { against: 'COL', stand: true }); return M.forecast(alone, 'COL', 'ven-zulia', [{ from: 'col-guajira', n }]).attack.power > d.power; };
+  assert.ok(bare.stands && !stand(k)); assert.equal(bare.odds, 1 - B.odds.stand.first); assert.ok(bare.odds > o.odds); assert.ok(!sure.stands && stand(40)); assert.equal(sure.odds, B.odds.max);
   /* Atacar por sorpresa es más seguro que en plena guerra */
   const calm = M.clone(s); M.rel(calm, 'COL', 'VEN').war = null; assert.ok(pct(k, calm).odds > o.odds);
 });

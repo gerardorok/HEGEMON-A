@@ -9,7 +9,7 @@ import { Host } from '../partida/anfitrion.js';
 import { advise } from '../ia/asesor.js';
 import { MapView, mapAt, radius } from './mapa.js';
 import { SEGMENTS, session } from './sesion.js';
-import { WALL, icon, inkOn, flag, pc, wallOf } from './piezas.js';
+import { WALL, icon, inkOn, flag, listOf, pc, wallOf } from './piezas.js';
 import { cabinetTitle, cabinetView, advice } from './gabinete.js';
 import { productionView } from './produccion.js';
 import { treasuryView } from './hacienda.js';
@@ -213,14 +213,26 @@ const ACT = {
     const m = M.menace(u.s, u.me, pid, u.orders); toast(d.k === 'replegar' ? 'Repliegue ordenado.' : `${PROVINCES[pid].name}: ${!m || m.hold >= 1 ? 'a salvo este turno' : `${pc(m.hold)} de conservarla`}.`);
   }, more() { u.more = true; render(); },
   propose(d) {
-    const r = u.host.command(u.me, { t: 'proponer', to: d.to, kind: d.kind, terms: d.kind === 'paz' ? { winner: d.w || null } : d.kind === 'guerra' ? { against: d.a } : d.p ? { prov: d.p } : {} });
+    const r = u.host.command(u.me, { t: 'proponer', to: d.to, kind: d.kind, terms: d.t ? JSON.parse(decodeURIComponent(d.t)) : d.kind === 'paz' ? { winner: d.w || null } : d.kind === 'guerra' ? { against: d.a } : d.p ? { prov: d.p } : {} });
     if (!r.ok) return toast(r.error, true);
     const why = r.verdict && [...r.verdict.factors].sort((a, b) => a[1] - b[1])[0];
+    const loud = { prestamo: 'prestamo', credito: 'prestamo', secreto: 'complot', ultimatum: 'ultimatum' }[d.kind], told = loud && (r.accepted || d.kind === 'ultimatum') && u.host.state.log.findLast(e => e.kind === loud); if (told) { const h = headline(told, u.me); toast(`${h.title}.${d.kind === 'ultimatum' && !r.accepted ? ` Tienes hasta el turno ${told.until} para atacar.` : ''}`, !r.accepted); return refresh(); }
     const got = REQUEST[d.kind] && r.accepted && [...u.host.state.log].reverse().find(e => (e.kind === 'favor' || e.kind === 'promesa') && e.who[0] === d.to);
     toast(got ? headline(got, u.me).title + (got.kind === 'favor' ? `: ${String(got.n).replace('.', ',')}. Le debes un favor.` : '.') : r.accepted ? `${N(d.to)} acepta: ${TREATY[d.kind]}.` : `${N(d.to)} no acepta.${why && why[1] < 0 ? ` Lo que más pesó: ${why[0].toLowerCase()}.` : ''}`, !r.accepted); refresh();
   },
-  answer(d) { const r = u.host.command(u.me, { t: 'responder', id: +d.id, accept: !!d.yes }); if (!r.ok) toast(r.error, true); else toast(d.yes ? 'Aceptado.' : 'Rechazado.'); refresh(); },
-  aid(d) { const r = u.host.command(u.me, { t: 'ayuda', to: d.to }); toast(r.ok ? `Ayuda enviada a ${N(d.to)}.` : r.error, !r.ok); refresh(); },
+  answer(d) { const hard = u.s.proposals.find(p => p.id === +d.id)?.kind === 'ultimatum', r = u.host.command(u.me, { t: 'responder', id: +d.id, accept: !!d.yes }); if (!r.ok) toast(r.error, true); else toast(hard ? (d.yes ? 'Cediste.' : 'Te negaste. Cuida la frontera.') : d.yes ? 'Aceptado.' : 'Rechazado.'); refresh(); },
+  /* Mandos que se resuelven en el acto: ayuda, coaliciones y mediación */
+  mando(d) {
+    const cmd = JSON.parse(decodeURIComponent(d.o)), r = u.host.command(u.me, cmd); if (!r.ok) { toast(r.error, true); return refresh(); }
+    const why = r.verdict && [...r.verdict.factors].sort((a, b) => a[1] - b[1])[0];
+    if (cmd.t === 'ayuda') toast(`Ayuda enviada a ${N(cmd.to)}.`); else if (cmd.t === 'coalicion') toast(`Nace «${r.bloc.name}» con ${listOf(r.joined.map(N))}.`); else if (cmd.t === 'unirse') toast('Ya formas parte de la coalición.');
+    else toast(r.accepted ? `${N(cmd.a)} y ${N(cmd.b)} firman la paz gracias a ti.` : `${N(r.no)} no quiere la paz.${why?.[1] < 0 ? ` Lo que más pesó: ${why[0].toLowerCase()}.` : ''}`, !r.accepted);
+    refresh();
+  },
+  /* Cumbre: votar otra cosa cambia el voto; tocar el mismo lo retira */
+  vote(d) { const l = u.host.orders[u.me], i = l.findIndex(o => o.t === 'votar'), old = i < 0 ? null : l.splice(i, 1)[0]; if (old?.v !== +d.v) order({ t: 'votar', v: +d.v, push: false }); else save(); render(); },
+  push() { const l = u.host.orders[u.me], i = l.findIndex(o => o.t === 'votar'); if (i < 0) return; const [old] = l.splice(i, 1); if (!order({ ...old, push: !old.push })) l.splice(i, 0, old); render(); },
+  press(d) { u.seg.pais = 'presion'; ACT.country(d); },
   seg(d) { u.seg[d.view] = d.k; render(); }, fold(d) { u.folds.has(d.k) ? u.folds.delete(d.k) : u.folds.add(d.k); render(); },
   /* Consejos de los ministros: cada uno se ordena entero o nada */
   tip(d) { if (heed(u.tips[+d.i])) toast('Ordenado. Está en Órdenes.'); render(); },
@@ -253,7 +265,7 @@ document.addEventListener('click', e => {
   armed = null; ACT[b.dataset.act]?.(b.dataset);
 });
 $('opciones').addEventListener('change', e => { const k = e.target.id.slice(3), v = e.target.value; opt[k] = isNaN(v) ? v : +v; store.set(PREFS, opt); });
-$('cuerpo').addEventListener('change', e => { if (e.target.id === 'blanco') { u.target = e.target.value; render(); } });
+$('cuerpo').addEventListener('change', e => { const k = { blanco: 'target', presa: 'prey' }[e.target.id]; if (k) { u[k] = e.target.value; render(); } });
 $('linea').addEventListener('input', e => { clearInterval(replay); historyAt(+e.target.value); });
 addEventListener('resize', () => { screen === 'final' ? finalPads() : pads(); if (screen !== 'juego') map.focus(Object.keys(PROVINCES), 1.04, true); else if (screen === 'juego') render(); });
 addEventListener('keydown', e => {

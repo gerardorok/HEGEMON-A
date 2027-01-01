@@ -24,7 +24,7 @@ test('coalición: en todos los niveles alguien intenta impedir la victoria, y ca
   for (const d of LEVELS) { const { max } = DIFFICULTIES[d].rally, foes = DIFFICULTIES[d].foes, h = near(d, 1), l = volunteers(h.state, 'COL'), went = declared(h); assert.ok(went.length >= 1, d + ' declara de verdad'); assert.ok(went.every(c => l.includes(c)), `${d}: ${went} estaba avisado en ${l}`); if (foes) assert.ok(M.enemies(h.state, 'COL').length <= foes + max, d); }
 });
 test('coalición: los niveles suaves esperan a que se llegue a la meta y los duros se adelantan', () => {
-  const early = d => volunteers(near(d, 0.88).state, 'COL').length;
+  const early = d => volunteers(near(d, 0.92).state, 'COL').length;
   assert.equal(early('principiante'), 0); assert.equal(early('normal'), 0); assert.equal(early('experto'), 0); assert.ok(early('extremo') > 0);
   assert.equal(volunteers(near('principiante', 0.97).state, 'COL').length, 0); assert.ok(volunteers(near('normal', 0.97).state, 'COL').length > 0);
   for (const d of LEVELS) assert.equal(volunteers(near(d, 0.6).state, 'COL').length, 0, d + ': lejos de la meta nadie se junta');
