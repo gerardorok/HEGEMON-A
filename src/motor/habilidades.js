@@ -5,6 +5,7 @@ import { aliveIds, atWar, enemies, holdsCapital, others, rel, round1, sizeOf, em
 import { boosted, curse } from './modificadores.js';
 import { economyReport, occupiedBy, pay, tradePartners } from './economia.js';
 import { addTrust } from './diplomacia.js';
+import { withHires } from './mercenarios.js';
 
 const MAX_WARS = 6;
 export const powerOf = c => NATIONS[c].power;
@@ -47,6 +48,7 @@ export function applyPower(s, c, target) {
 
 /* Estado con la habilidad ya en marcha: para calcular pronósticos del mismo turno en que se activa */
 export const withPower = (s, c) => (powerOf(c).mods && !boosted(s, c) ? { ...s, countries: { ...s.countries, [c]: { ...s.countries[c], boost: s.turn + powerOf(c).turns - 1 } } } : s);
-export const preview = (s, c, orders) => (orders.some(o => o.t === 'habilidad') ? withPower(s, c) : s);
+/* Lo mismo con todo lo que surte efecto antes de los combates: la habilidad y los mercenarios recién contratados */
+export const preview = (s, c, orders) => withHires(orders.some(o => o.t === 'habilidad') ? withPower(s, c) : s, c, orders);
 /* ¿Puede este país reforzar un ataque este mismo turno con su habilidad? */
 export const couldStrike = (s, c) => { const p = powerOf(c), k = powerCost(c), m = p.mods; return !!m && !boosted(s, c) && !!(m.attack || m.air || m.navy || m.flank) && s.countries[c].money >= k.money && s.countries[c].res >= k.res && powerCheck(s, c) === null; };

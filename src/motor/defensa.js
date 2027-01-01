@@ -6,7 +6,7 @@ import { NEIGHBORS, CAPITAL, coastal, controller, controlled, enemies, allied, r
 import { ARMS, armReach, assigned, attackPower, defensePower, forecast, refuge, skies } from './militar.js';
 import { couldStrike, preview, withPower } from './habilidades.js';
 import { moveRange, checkOrder, budget, idleArms } from './ordenes.js';
-import { garrisonNeed } from './territorio.js';
+import { garrisonFor } from './mercenarios.js';
 
 /* Tropas que habrá en una provincia cuando empiecen los combates, según las órdenes ya dadas. Los reclutas normales llegan después. */
 export function troopsAtBattle(s, pid, orders = []) {
@@ -65,11 +65,11 @@ export const dangers = (s, c, orders = []) => menaces(s, c, orders).filter(m => 
 /* De dónde pueden venir los refuerzos sin abrir otro agujero. Se detiene al cubrir lo que falta. */
 export function reinforcements(s, c, pid, orders = []) {
   const all = menaces(s, c, orders), here = all.find(m => m.pid === pid); let left = here ? here.lack : 0;
-  const used = budget(s, c, orders).used, dist = reach(s, c, pid, moveRange(s, c));
+  const used = budget(s, c, orders).used, dist = reach(s, c, pid, moveRange(preview(s, c, orders), c));
   const spare = p => {
     if (orders.some(o => o.t === 'resistir' && o.prov === p)) return 0;
     const free = s.provinces[p].troops - (used[p] || 0), m = all.find(x => x.pid === p);
-    let keep = s.provinces[p].occupier ? garrisonNeed(p) : p === CAPITAL[c] ? 2 : NEIGHBORS[p].some(n => ![c].includes(controller(s, n.id)) && !allied(s, c, controller(s, n.id))) ? 1 : 0;
+    let keep = s.provinces[p].occupier ? garrisonFor(s, p) : p === CAPITAL[c] ? 2 : NEIGHBORS[p].some(n => ![c].includes(controller(s, n.id)) && !allied(s, c, controller(s, n.id))) ? 1 : 0;
     if (m) { if (m.ratio > 1) return 0; let out = 0; while (out < free && defensePower(s, p, { troops: Math.max(0, m.own - out - 1), against: m.foe, stand: false, landing: m.landing }).power + m.sky.def >= m.power) out++; keep = Math.max(keep, free - out); }
     return Math.max(0, free - keep);
   };

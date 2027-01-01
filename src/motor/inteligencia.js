@@ -9,10 +9,11 @@ import { blocAgainst } from './bloques.js';
 import { mod, factor, curse } from './modificadores.js';
 import { pay } from './economia.js';
 import { addTrust } from './diplomacia.js';
+import { overhears } from './mercenarios.js';
 
 const O = B.ops;
 export const OPS = ['informe', 'discordia', 'sabotaje', 'robo', 'rebeldes'];
-export const knows = (s, c, x) => c === x || (s.countries[c].intel[x] || 0) >= s.turn;
+export const knows = (s, c, x) => c === x || (s.countries[c].intel[x] || 0) >= s.turn || overhears(s, c, x);
 /* Una coalición comparte lo que averigua sobre el país al que se enfrenta */
 export const informed = (s, c, x) => knows(s, c, x) || (k => !!k && k.members.includes(c) && k.members.some(m => knows(s, m, x)))(blocAgainst(s, x));
 /* Dónde prenderían los rebeldes: la provincia ajena peor guarnecida de ese país */

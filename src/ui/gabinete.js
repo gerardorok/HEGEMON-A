@@ -11,6 +11,7 @@ import { offer } from './tratos.js';
 import { summitCard } from './presion.js';
 import { holdText, joinArms, joinParts } from './provincia.js';
 import { claimText, nearMatter } from './hegemonia.js';
+import { MERC_IDS, MERCS, mercName } from '../datos/mercenarios.js';
 
 /* ───────── Asuntos ─────────  del más al menos urgente. go = lo que hace el botón de «siguiente asunto» */
 export function matters(u) {
@@ -31,6 +32,8 @@ export function matters(u) {
     if (s.summit && !ordered('votar')) add({ k: 'cumbre', icon: 'mundo', title: `Cumbre: ${low(MOTION[s.summit.motion].name(s.summit.target))}`, card: summitCard(u), body: '', acts: '', go: { act: 'open', view: 'gabinete', k: 'asuntos' } });
     for (const l of M.debtsOf(s, me)) if (l.due <= s.turn + 1) { const b = M.budget(s, me, orders), ok = b.money >= l.pay; add({ k: 'deuda', flag: l.from, title: `Le debes ${l.pay} de dinero a ${N(l.from)}`, body: `Se cobra al terminar ${l.due <= s.turn ? 'este turno' : 'el turno que viene'}. ${ok ? 'Te alcanza con lo que hay en caja.' : `En caja quedan ${nd(b.money)}: si no llega, pierdes ${B.loan.reputation} de reputación.`}`, acts: btn('tab', 'Ver Hacienda', { data: { tab: 'hacienda' } }) }); }
     for (const k of s.calls.filter(k => k.to === me && !orders.some(o => o.t === 'guerra' && o.target === k.against))) { const o = { t: 'guerra', target: k.against }; add({ k: 'llamada', flag: k.by, title: `${N(k.by)} pide que entres en su guerra`, body: `${k.pledged ? 'Se lo prometiste' : 'Es tu aliado'}: contra ${N(k.against)}, antes de que acabe el turno ${k.until}.`, acts: btn('order', `Guerra a ${N(k.against)}`, { cls: 'war', data: { o: enc(o) }, off: M.checkOrder(s, me, o, orders), confirm: '¿Entrar en guerra? Confirmar' }) + btn('talk', `Ver ${N(k.against)}`, { data: { c: k.against } }) }); }
+    /* Guerra recién empezada y dinero para un mercenario: se avisa una vez */
+    for (const x of M.enemies(s, me)) { const w = M.rel(s, me, x).war, n = w.since >= s.turn - 1 && !M.contract(s, me, x) ? MERC_IDS.filter(id => !M.checkOrder(s, me, { t: 'contratar', id, target: x }, orders)).length : 0; if (n) add({ k: 'mercenario', flag: x, title: `Mercenarios para la guerra con ${N(x)}`, body: `${n === 1 ? 'Hay uno que puedes' : `Hay ${n} que puedes`} pagar. Solo cabe uno por guerra.`, acts: btn('open', 'Ver mercenarios', { cls: 'main', data: { view: 'defensa', k: 'mercenarios', c: x } }), go: { act: 'open', view: 'defensa', k: 'mercenarios', c: x } }); }
     if (DIFFICULTIES[s.config.difficulty].advice) return out;
     /* Sin gabinete que aconseje, al menos se recuerda lo que está parado */
     for (const p of M.controlled(s, me)) if (s.provinces[p].occupier === me && !M.checkOrder(s, me, { t: 'anexionar', prov: p }, orders)) add({ k: 'anexar', icon: 'meta', title: `Ya puedes anexionar ${PROVINCES[p].name}`, body: 'Pasaría a rendir el 80 % y dejaría de costarte dinero.', acts: btn('order', 'Anexionar', { cls: 'main', data: { o: enc({ t: 'anexionar', prov: p }) }, sub: `${M.annexCost(s, me, p)} dinero` }) });
@@ -86,15 +89,15 @@ export const orderText = o => ({
   resistir: () => `Resistir a toda costa en ${PROVINCES[o.prov].name}`, equipar: () => `Encargar ${armText(o.arm, o.n)}`, apoyo: () => `${armText(o.arm, o.n)} en apoyo a ${PROVINCES[o.to].name}`, bombardeo: () => `Bombardear ${PROVINCES[o.to].name} con ${armText('air', o.n)}`,
   bloqueo: () => `Bloquear los puertos de ${N(o.target)}`, habilidad: () => `Usar la habilidad nacional${o.target ? ` sobre ${N(o.target)}` : ''}`, investigar: () => `Investigar ${TECHS[o.id].name}`, espiar: () => `${OP[o.op].name} en ${N(o.target)}`, negocio: () => 'Firmar un negocio', movilizar: () => `Movilizar ${divs(o.n)} de reserva en ${PROVINCES[o.prov].name}`,
   construir: () => `${WORK[o.work].of(o.prov)} en ${PROVINCES[o.prov].name}`, sancionar: () => `Sancionar a ${N(o.target)}`, levantar: () => `Levantar las sanciones a ${N(o.target)}`, salir: () => 'Salir de la coalición',
-  votar: () => `Votar ${o.v > 0 ? 'a favor' : 'en contra'} en la cumbre${o.push ? ', presionando' : ''}`
+  contratar: () => `Contratar a ${MERCS[o.id].name} contra ${N(o.target)}`, votar: () => `Votar ${o.v > 0 ? 'a favor' : 'en contra'} en la cumbre${o.push ? ', presionando' : ''}`
 }[o.t]());
 const ORDER_ICON = { guerra: 'ataque', atacar: 'ataque', mover: 'mover', reclutar: 'tropas', fortificar: 'escudo', invertir: 'gobierno', comprar: 'comercio', vender: 'comercio', romper: 'tratado', anexionar: 'meta', resistir: 'escudo', movilizar: 'tropas', equipar: 'industria', apoyo: 'aire', bombardeo: 'aire', bloqueo: 'mar', habilidad: 'estrella', investigar: 'ciencia', espiar: 'int', negocio: 'negocio', sancionar: 'comercio', levantar: 'comercio', salir: 'alianza', votar: 'mundo' };
 function ordersView(u) {
   const { s, me, orders } = u, v = M.preview(s, me, orders), WAR = new Set(['guerra', 'atacar', 'bombardeo', 'bloqueo']);
   const text = o => (o.t === 'habilidad' ? `${NATIONS[me].power.name}${o.target ? `: ${N(o.target)}` : ''}` : o.t === 'negocio' ? DEAL[o.id].name(M.dealOffers(s, me).find(x => x.id === o.id)) : orderText(o));
-  const pic = o => icon(o.t === 'apoyo' && o.arm === 'navy' ? 'mar' : o.t === 'construir' ? { ext: 'extraer', fab: 'fabrica', pol: 'poligono' }[o.work] : ORDER_ICON[o.t]);
+  const pic = o => icon(o.t === 'contratar' ? 'm_' + o.id : o.t === 'apoyo' && o.arm === 'navy' ? 'mar' : o.t === 'construir' ? { ext: 'extraer', fab: 'fabrica', pol: 'poligono' }[o.work] : ORDER_ICON[o.t]);
   if (!orders.length) return `<section class="empty">${icon('ordenes')}<h2>Sin órdenes todavía</h2><p>Lo que decidas en este turno aparecerá aquí. Puedes cancelarlo hasta que termine.</p></section>`;
-  return `<section><h3>Se ejecutarán al terminar el turno</h3><div class="ords">${orders.map((o, i) => { const k = [o.t === 'atacar' && `${pc(M.odds(v, me, o.to, joinParts(orders, o.to), joinArms(orders, o.to)).odds)} de éxito`, costText(M.orderCost(s, me, o) || {})].filter(Boolean).join(' · '); return `<div class="${WAR.has(o.t) ? 'war' : ''}">${pic(o)}<span>${text(o)}${k ? `<small>${k}</small>` : ''}</span><button data-act="cancel" data-i="${i}" aria-label="Cancelar: ${text(o)}">${icon('cerrar')}</button></div>`; }).join('')}</div><p class="note">Todos los países actúan a la vez. Primero las habilidades y los refuerzos, luego los combates, y al final las obras, los bombardeos y los espías.</p></section>`;
+  return `<section><h3>Se ejecutarán al terminar el turno</h3><div class="ords">${orders.map((o, i) => { const k = [o.t === 'atacar' && `${pc(M.odds(v, me, o.to, joinParts(orders, o.to), joinArms(orders, o.to)).odds)} de éxito`, costText(M.orderCost(s, me, o) || {})].filter(Boolean).join(' · '); return `<div class="${WAR.has(o.t) ? 'war' : ''}">${pic(o)}<span>${text(o)}${k ? `<small>${k}</small>` : ''}</span><button data-act="cancel" data-i="${i}" aria-label="Cancelar: ${text(o)}">${icon('cerrar')}</button></div>`; }).join('')}</div><p class="note">Todos los países actúan a la vez. Primero los mercenarios, las habilidades y los refuerzos, luego los combates, y al final las obras, los bombardeos y los espías.</p></section>`;
 }
 
 /* ───────── Titulares ───────── */
@@ -117,6 +120,7 @@ function article(u, e) {
   const { s, me } = u, h = headline(e, me), who = [...new Set(e.who ?? [])], other = who.find(c => c !== me && s.countries[c].alive); let see = '';
   if (e.kind === 'cobro' || e.kind === 'negocio') see = '<button data-act="tab" data-tab="hacienda">Ver negocios</button>';
   else if (e.kind === 'secreto' && who[0] === me) see = '<button data-act="open" data-view="hegemonia" data-k="puntos">Ver mis puntos</button>';
+  else if (e.kind === 'contrato' && who[0] === me) see = `<button data-act="open" data-view="defensa" data-k="mercenarios" data-c="${who[1]}">Ver a ${mercName(e.merc)}</button>`;
   else if (e.prov) see = `<button data-act="sel" data-p="${e.prov}">${e.kind === 'resistencia' && M.controller(s, e.prov) === me ? 'Reforzar' : e.kind === 'batalla' && e.win && e.defender === me && M.atWar(s, me, M.controller(s, e.prov)) ? 'Contraatacar' : 'Ver en el mapa'}</button>`;
   else if (other) see = `<button data-act="country" data-c="${other}">Ver ${N(other)}</button>`;
   return `<article class="${e.imp > 2 ? 'big' : ''}"><span class="fls">${who.slice(0, 2).map(c => flag(c)).join('') || icon(e.cat)}</span><div><h4>${h.title}</h4><p>${h.body}</p>${see}</div></article>`;

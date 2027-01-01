@@ -16,6 +16,7 @@ import { ask, offer } from './tratos.js';
 import { pressView, worldView } from './presion.js';
 import { abilityCard, character, territoryBar } from './nacion.js';
 import { orderText } from './gabinete.js';
+import { hireBox } from './mercenarios.js';
 
 const SHORT = { comercio: 'comercio', pacto: 'pacto', alianza: 'alianza', paz: 'la paz' };
 /* Lo mejor que ese país firmaría hoy: se calcula una vez por situación */
@@ -87,6 +88,7 @@ function deal(u, c) {
   ${calls.map(k => (declared ? '' : btn('order', k.pledged ? `Cumplir con ${N(k.by)}` : `Acudir en auxilio de ${N(k.by)}`, { cls: 'war', data: { o: enc({ t: 'guerra', target: c }) }, off: M.checkOrder(s, me, { t: 'guerra', target: c }, orders), sub: 'Declara la guerra sin coste de reputación' }))).join('')}
   ${due.map(k => `<p class="owe ok">${k.pledged ? 'Prometió entrar' : 'Le toca entrar'} en la guerra contra ${N(k.against)} antes de que acabe el turno ${k.until}.</p>`).join('')}</section>
   ${r.war ? `<section><h3>Hacer la paz</h3>${peaces(u, c)}</section>
+    ${hireBox(u, c)}
     <section><h3>Presionar desde el mar</h3>${btn('order', 'Bloquear sus puertos', { data: { o: enc(block) }, off: ships > 0 ? M.checkOrder(s, me, block, orders) : 'No quedan barcos libres.', sub: bk ? (bk.works ? `Con ${armText('navy', ships)}: le corta el comercio este turno` : `Su flota es mayor: ${nf(bk.d, 1)} contra ${nf(bk.a, 1)}`) : '' })}</section>`
     : `${r.treaty ? `<section><h3>Pedirle ayuda</h3>
       ${ally ? foes.filter(e => !M.atWar(s, c, e)).map(e => ask(u, c, 'guerra', `Que entre en la guerra contra ${N(e)}`, { terms: { against: e }, data: { a: e }, sub: 'Si promete y no va, se rompe la alianza' })).join('') : ''}
@@ -98,7 +100,7 @@ function deal(u, c) {
     ${P.target && rule(s, 'powers') ? btn('order', `Usar ${P.name}`, { data: { o: enc({ t: 'habilidad', target: c }) }, off: M.checkOrder(s, me, { t: 'habilidad', target: c }, orders), sub: costText(M.powerCost(me)) }) : ''}</section>
     ${money(u, c, iOwe)}${mediate(u, c)}
     <section><h3>Romper</h3><div class="acts">${r.treaty ? btn('order', `Romper ${ally ? 'alianza' : 'pacto'}`, { data: { o: enc({ t: 'romper', target: c, kind: r.treaty }) }, off: M.checkOrder(s, me, { t: 'romper', target: c, kind: r.treaty }, orders), confirm: '¿Romperlo? Confirmar' }) : ''}${r.trade ? btn('order', 'Cortar el comercio', { data: { o: enc({ t: 'romper', target: c, kind: 'comercio' }) }, off: M.checkOrder(s, me, { t: 'romper', target: c, kind: 'comercio' }, orders), confirm: '¿Cortarlo? Confirmar' }) : ''}
-    ${btn('order', declared ? 'Guerra ordenada' : 'Declarar la guerra', { cls: 'war', data: { o: enc({ t: 'guerra', target: c }) }, off: declared ? 'Está en tus órdenes' : M.checkOrder(s, me, { t: 'guerra', target: c }, orders), confirm: r.treaty ? '¿Traicionarlo? Confirmar' : '¿Guerra? Confirmar' })}</div>${M.pressure(s, c) > 0.15 ? '<p class="note">Va primero: declararle la guerra te cuesta menos reputación.</p>' : ''}</section>`}`;
+    ${btn('order', declared ? 'Guerra ordenada' : 'Declarar la guerra', { cls: 'war', data: { o: enc({ t: 'guerra', target: c }) }, off: declared ? 'Está en tus órdenes' : M.checkOrder(s, me, { t: 'guerra', target: c }, orders), confirm: r.treaty ? '¿Traicionarlo? Confirmar' : '¿Guerra? Confirmar' })}</div>${ally && M.hires(M.preview(s, me, orders), me).some(m => m.id === 'toretto') ? '<p class="alertline">Si lo traicionas, Toretto se va y no devuelve el dinero.</p>' : ''}${M.pressure(s, c) > 0.15 ? '<p class="note">Va primero: declararle la guerra te cuesta menos reputación.</p>' : ''}</section>`}`;
 }
 
 /* Maneras de terminar una guerra: blanca, con tierra, con reparaciones o con las dos cosas */
@@ -132,7 +134,7 @@ function mediate(u, c) {
 const PLAN = new Set(['guerra', 'atacar', 'espiar', 'bombardeo', 'bloqueo', 'romper', 'habilidad', 'investigar']);
 function spying(u, c) {
   const { s, me, orders } = u, st = s.countries[c], know = M.informed(s, me, c), done = orders.find(o => o.t === 'espiar'), K = B.ops;
-  const secrets = know ? `<section><h3>Lo que sabes</h3><p class="note">Tu informe vale hasta el turno ${s.countries[me].intel[c]}.</p>${row('Dinero', nd(st.money))}${row('Recursos', nd(st.res))}${row('Investiga', st.study ? `${TECHS[st.study.id].name}, ${turns(st.study.left)}` : 'Nada')}
+  const secrets = know ? `<section><h3>Lo que sabes</h3><p class="note">${M.overhears(s, me, c) ? `La Pola te lo cuenta todo mientras dure la guerra.` : (s.countries[me].intel[c] || 0) >= s.turn ? `Tu informe vale hasta el turno ${s.countries[me].intel[c]}.` : 'Te lo cuenta tu coalición.'}</p>${row('Dinero', nd(st.money))}${row('Recursos', nd(st.res))}${row('Investiga', st.study ? `${TECHS[st.study.id].name}, ${turns(st.study.left)}` : 'Nada')}
     ${secretsOn(s) ? `<h4 class="sub">Objetivo secreto</h4><p>${st.secret.done ? 'Ya lo cumplió.' : `${secretText(st.secret)}. Lleva ${nd(M.secretProgress(s, c)[0])} de ${nd(M.secretProgress(s, c)[1])}.`}</p>` : ''}
     ${M.plotsOf(s, c).map(p => `<p class="${p.target === me ? 'alertline' : 'lead1'}">Acuerdo secreto con ${N(M.partner(p, c))}: atacar los dos a ${p.target === me ? 'tu país' : N(p.target)} antes de que acabe el turno ${p.until}.</p>`).join('')}
     <h4 class="sub">Lo que planea para este turno</h4>${(l => (l.length ? `<ul class="plan">${l.slice(0, 8).map(o => `<li class="${o.target === me || (o.to && M.controller(s, o.to) === me) ? 'bad' : ''}">${orderText(o)}</li>`).join('')}</ul><p class="note">Puede cambiar si tú cambias algo.</p>` : '<p class="note">Nada que te deba quitar el sueño.</p>'))(u.plan(c).filter(o => PLAN.has(o.t)))}</section>` : '';

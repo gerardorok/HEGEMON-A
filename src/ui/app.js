@@ -196,13 +196,13 @@ function playHistory() { clearInterval(replay); let t = 0; historyAt(0); replay 
 let armed = null;
 const ACT = {
   tab(d) { if (u.open && u.tab === d.tab && innerWidth < 900) sheet(false); else { u.tab = d.tab; u.back = null; sheet(true); } render(); },
-  open(d) { if (d.k) u.seg[d.view] = d.k; u.tab = d.view; u.back = null; sheet(true); render(); },      // abre un panel por la sección indicada
+  open(d) { if (d.k) u.seg[d.view] = d.k; if (d.c) u.against = d.c; u.tab = d.view; u.back = null; sheet(true); render(); },      // abre un panel por la sección indicada
   close() { sheet(false); render(); }, goback() { u.tab = u.back; u.back = null; render(); },
   sel(d) { select(d.p, { fly: true }); },
   country(d) { const l = M.controlled(u.s, d.c); u.country = d.c; if (u.tab === 'pais' && u.back === null && u.open) u.back = 'cancilleria'; enter('pais'); resetDraft(); sheet(true); render(); if (l.length) { pads(); map.focus(l, 1.5); } },
   site(d) { u.build = u.build === d.p ? null : d.p; render(); $('cuerpo').querySelector('.sites .open')?.scrollIntoView({ block: 'nearest' }); if (u.build) map.reveal(u.build); },
   home() { const l = M.controlled(u.s, u.me); if (l.length) { pads(); map.focus(l, 1.3); } },
-  order(d) { if (order(JSON.parse(decodeURIComponent(d.o)))) { resetDraft(); render(); } },
+  order(d) { const o = JSON.parse(decodeURIComponent(d.o)); if (!order(o)) return; if (o.t === 'contratar') { u.against = o.target; $('cuerpo').scrollTop = 0; } resetDraft(); render(); },
   cancel(d) { const bad = u.host.removeOrder(u.me, +d.i); if (bad.length) toast('También se cancelaron órdenes que dependían de esa.'); save(); resetDraft(); render(); },
   step(d) {
     if (M.ARMS.includes(d.from)) { const a = u.draft.arms, free = reachArms(u.s, u.me, u.sel, u.orders).find(x => x.arm === d.from)?.free || 0; a[d.from] = Math.max(0, Math.min(free, (a[d.from] || 0) + +d.d)); return render(); }
@@ -234,7 +234,7 @@ const ACT = {
   /* Cumbre: votar otra cosa cambia el voto; tocar el mismo lo retira */
   vote(d) { const l = u.host.orders[u.me], i = l.findIndex(o => o.t === 'votar'), old = i < 0 ? null : l.splice(i, 1)[0]; if (old?.v !== +d.v) order({ t: 'votar', v: +d.v, push: false }); else save(); render(); },
   push() { const l = u.host.orders[u.me], i = l.findIndex(o => o.t === 'votar'); if (i < 0) return; const [old] = l.splice(i, 1); if (!order({ ...old, push: !old.push })) l.splice(i, 0, old); render(); },
-  press(d) { u.seg.pais = 'presion'; ACT.country(d); },
+  press(d) { u.seg.pais = 'presion'; ACT.country(d); }, spy(d) { u.seg.pais = 'espionaje'; ACT.country(d); }, against(d) { u.against = d.c; render(); },
   seg(d) { u.seg[d.view] = d.k; render(); }, fold(d) { u.folds.has(d.k) ? u.folds.delete(d.k) : u.folds.add(d.k); render(); },
   /* Consejos de los ministros: cada uno se ordena entero o nada */
   tip(d) { if (heed(u.tips[+d.i])) toast('Ordenado. Está en Órdenes.'); render(); },

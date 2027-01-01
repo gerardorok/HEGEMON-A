@@ -2,7 +2,7 @@
 import { B } from '../datos/balance.js';
 import { allied, aliveIds, atWar, clamp, emit, inContact, rel, remember, round1 } from './estado.js';
 import { aidAmount, bond, economyReport, pay } from './economia.js';
-import { addTrust, changeReputation, warCheck } from './diplomacia.js';
+import { addTrust, changeReputation, treatyCheck, warCheck } from './diplomacia.js';
 
 /* ───────── Préstamos ───────── kind 'prestamo': a pide, b presta · 'credito': a ofrece, b recibe */
 export const lenderOf = (a, b, kind) => (kind === 'prestamo' ? b : a);
@@ -78,7 +78,7 @@ function plotsTick(s) {
 /* ───────── Mediación ───────── un tercero neutral propone la paz entre dos países en guerra */
 export function mediateCheck(s, c, a, b) {
   if (a === b || a === c || b === c || !s.countries[a]?.alive || !s.countries[b]?.alive) return 'Elige dos países en guerra.';
-  if (!atWar(s, a, b)) return 'No están en guerra.';
+  const no = treatyCheck(s, a, b, 'paz', { winner: null }); if (no) return no;
   for (const x of [a, b]) if (atWar(s, c, x)) return 'No eres neutral.'; else if (rel(s, c, x).trust < B.mediate.trust) return 'Uno de los dos no se fía lo bastante del mediador.';
   if (s.countries[c].mediated === s.turn) return 'Una mediación por turno.';
   return s.countries[c].influence < B.mediate.influence ? `Cuesta ${B.mediate.influence} de influencia.` : null;

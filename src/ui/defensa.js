@@ -3,10 +3,17 @@ import { B } from '../datos/balance.js';
 import { PROVINCES } from '../datos/provincias.js';
 import { N, ARM, armText } from '../datos/textos.js';
 import * as M from '../motor/index.js';
-import { bar, btn, costText, divs, enc, flag, icon, nf } from './piezas.js';
+import { bar, btn, costText, divs, enc, flag, icon, nf, seg } from './piezas.js';
+import { rule } from '../datos/reglas.js';
+import { mercsView, warsOf } from './mercenarios.js';
 import { holdText } from './provincia.js';
 
+/* Con la regla apagada no hay pestañas: solo el ejército */
 export function defenseView(u) {
+  if (!rule(u.s, 'mercs') || !rule(u.s, 'war')) return forcesView(u); const open = warsOf(u).filter(x => !M.contract(M.preview(u.s, u.me, u.orders), u.me, x)).length;
+  return seg(u, 'defensa', [['tropas', 'Tropas'], ['mercenarios', 'Mercenarios', open]]) + (u.seg.defensa === 'mercenarios' ? mercsView(u) : forcesView(u));
+}
+function forcesView(u) {
   const { s, me, orders } = u, st = s.countries[me], rank = M.aliveIds(s).map(c => [c, M.mightOf(s, c)]).sort((a, b) => b[1] - a[1]), pos = rank.findIndex(r => r[0] === me) + 1, top = rank[0][1];
   const buy = (label, o) => btn('order', label, { data: { o: enc(o) }, off: M.checkOrder(s, me, o, orders), sub: costText(M.orderCost(s, me, o) || {}) });
   const unit = (arm, does) => {

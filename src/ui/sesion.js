@@ -3,17 +3,17 @@ import * as M from '../motor/index.js';
 import { evaluate } from '../ia/diplomatico.js';
 import { decide } from '../ia/estratega.js';
 
-export const SEGMENTS = { gabinete: 'asuntos', cancilleria: 'vecinos', hegemonia: 'tabla', pais: 'trato' };
+export const SEGMENTS = { gabinete: 'asuntos', cancilleria: 'vecinos', hegemonia: 'tabla', pais: 'trato', defensa: 'tropas' };
 export function session() {
   const u = { s: null, me: 'COL', host: null, sel: null, country: null, tab: 'gabinete', open: false, back: null, build: null, draft: { kind: null, parts: {}, arms: {} }, allNews: false, lessons: true, tips: [], orders: [], dangers: [],
-    seg: { ...SEGMENTS }, folds: new Set(), target: null, memo: {},
+    seg: { ...SEGMENTS }, folds: new Set(), target: null, against: null, memo: {},
     opinion: (c, kind, terms) => evaluate(u.s, c, { from: u.me, to: c, kind, terms }),
     /* Lo que una IA haría este turno si nada cambia. Solo lo enseña un informe vigente */
     plan: c => { if (!u.s.countries[c].ai) return []; const s = M.clone(u.s); return M.reading(s, () => decide(s, c).orders); },
     /* Provincias desde las que pueden salir tropas hacia la seleccionada */
     sources(kind) {
       const { s, me, sel } = u, used = M.budget(s, me, u.orders).used, free = p => s.provinces[p].troops - (used[p] || 0);
-      const list = kind === 'atacar' ? M.NEIGHBORS[sel].filter(n => M.controller(s, n.id) === me).map(n => ({ from: n.id, sea: n.sea })) : Object.keys(M.reach(s, me, sel, M.moveRange(s, me))).filter(p => p !== sel).map(p => ({ from: p }));
+      const list = kind === 'atacar' ? M.NEIGHBORS[sel].filter(n => M.controller(s, n.id) === me).map(n => ({ from: n.id, sea: n.sea })) : Object.keys(M.reach(s, me, sel, M.moveRange(M.preview(s, me, u.orders), me))).filter(p => p !== sel).map(p => ({ from: p }));
       return list.map(x => ({ ...x, free: free(x.from) })).filter(x => x.free > 0).sort((a, b) => b.free - a.free || (a.from < b.from ? -1 : 1));
     },
     resetDraft() {

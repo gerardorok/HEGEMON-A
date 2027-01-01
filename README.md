@@ -20,9 +20,10 @@ Estrategia geopolítica por turnos simultáneos sobre el mapa de América Latina
 12. Toca una provincia extranjera vecina para preparar un ataque: verás tu porcentaje de éxito y qué tendría que hacer el rival para arruinarlo. No hay dados: el porcentaje mide si llegan sus refuerzos a tiempo.
 13. Antes de atacar verás también si podrás **conservar** lo que tomes. Una provincia recién ocupada es frágil: cuando algo tuyo corre peligro, el mapa, Gabinete y el botón junto a «Terminar turno» te lo dicen. Tócalo y elige: traer refuerzos, pedir tropas a un aliado, cubrirte con aviación o flota, movilizar reservistas, resistir a toda costa, replegarte o negociar. Cada opción muestra en cuánto deja la provincia, y todo llega antes del combate.
 14. Lo conquistado queda **ocupado**: rinde poco y exige guarnición. Tras dos turnos sin combates puedes **anexionarlo**.
-15. Gana quien llegue a 70 puntos de hegemonía y los sostenga dos turnos, o quien controle el 40 % de la riqueza del mapa. Tu **objetivo secreto** vale 15 puntos. A partir del turno 31 la meta baja un punto por turno, así que siempre gana alguien. Cuando alguien llega a la meta, una alerta detiene el reloj y explica cómo frenarlo.
-16. **Nadie se resigna a perder.** Cuando un país está a punto de ganar, tú incluido, los vecinos que desconfían de él lo atacan. Los aliados y quienes confían en él se quedan en casa. Gabinete te avisa de quién puede venir antes de que llegues a la meta.
-17. **Gane quien gane, puedes seguir jugando** sin meta de puntos: hasta conquistar los 25 países o hasta que cierres la partida desde el menú. Solo hace falta que tu país siga en pie. En esa fase, un país que pasa dos turnos sin su capital y sin la mitad de sus provincias de origen se rinde y entrega todo a quien la tenga.
+15. Para cada guerra puedes contratar a un **mercenario** en Defensa: dieciséis personajes famosos, de Simón Bolívar a Toretto, cada uno con una pasiva, una desventaja y un precio que crece con el tamaño de tu país. Cobran solo dinero, pelean desde ese mismo turno, solo en esa guerra, y se van cuando termina. El porcentaje de éxito ya los cuenta. La IA no puede contratarlos.
+16. Gana quien llegue a 70 puntos de hegemonía y los sostenga dos turnos, o quien controle el 40 % de la riqueza del mapa. Tu **objetivo secreto** vale 15 puntos. A partir del turno 31 la meta baja un punto por turno, así que siempre gana alguien. Cuando alguien llega a la meta, una alerta detiene el reloj y explica cómo frenarlo.
+17. **Nadie se resigna a perder.** Cuando un país está a punto de ganar, tú incluido, los vecinos que desconfían de él lo atacan. Los aliados y quienes confían en él se quedan en casa. Gabinete te avisa de quién puede venir antes de que llegues a la meta.
+18. **Gane quien gane, puedes seguir jugando** sin meta de puntos: hasta conquistar los 25 países o hasta que cierres la partida desde el menú. Solo hace falta que tu país siga en pie. En esa fase, un país que pasa dos turnos sin su capital y sin la mitad de sus provincias de origen se rinde y entrega todo a quien la tenga.
 
 ### Dificultad
 
@@ -52,7 +53,7 @@ Con **Cambiar las reglas** se abre el editor, que parte de la que tengas elegida
 | Ritmo y recursos | tiempo por turno y con cuánto empieza cada país |
 | Cómo se gana | por puntos, por tierra o por conquista; meta, turnos que hay que sostenerla, cuándo empieza a bajar y límite de turnos |
 | Qué da puntos | cada objetivo público, los primeros puestos y los objetivos secretos |
-| Guerra | si se puede declarar, calma inicial, guerras a la vez contra ti, ventaja de atacar o de defender y cuánto dura una ocupación antes de anexionar |
+| Guerra | si se puede declarar, calma inicial, guerras a la vez contra ti, ventaja de atacar o de defender, mercenarios y cuánto dura una ocupación antes de anexionar |
 | Diplomacia | alianzas, pactos y tratados comerciales por turno, sanciones y coaliciones, cumbre |
 | Avances y carácter | qué ramas se investigan, espionaje, virtudes y defectos nacionales, habilidades |
 | Rivales | cuántos tienen ambición, ventaja de puntos, reparto de temperamentos y, país por país, dificultad, temperamento o neutralidad |
@@ -66,7 +67,7 @@ Las reglas se guardan con nombre en el navegador y se comparten con un código d
 | `npm install` | Instala las herramientas de construcción (el juego no usa dependencias) |
 | `npm run construir` | Genera `jugar.html` a partir de `index.html` y `src/` |
 | `npm test` | Pruebas del motor, de partidas completas y de todos los paneles dibujados sin navegador |
-| `npm run navegador` | Los 8 pasos del control territorial, las obras y las banderas, la defensa de provincias, la alerta de hegemonía, el editor de partidas, seguir jugando cuando alguien gana, los aliados, los espías y la aviación, la diplomacia avanzada, y partidas enteras en un navegador real (necesita Playwright) |
+| `npm run navegador` | Los 8 pasos del control territorial, las obras y las banderas, la defensa de provincias, los mercenarios, la alerta de hegemonía, el editor de partidas, seguir jugando cuando alguien gana, los aliados, los espías y la aviación, la diplomacia avanzada, y partidas enteras en un navegador real (necesita Playwright) |
 | `npm run simular` | Equilibrio entre países y personalidades |
 | `npm run dificultad` | Mide cuánto ganan en cada nivel un jugador pasivo, uno corriente, uno que sigue los consejos y uno experto |
 | `npm run calibrar` | Comprueba que los porcentajes anunciados, al atacar y al defender, se cumplen |

@@ -9,6 +9,12 @@ import { decide } from '../src/ia/estratega.js';
 import { advise, pending } from '../src/ia/asesor.js';
 import * as M from '../src/motor/index.js';
 
+/* Con MERCENARIOS=1, todos contratan: en cada guerra, al más caro que puedan pagar y que tenga algo que hacer */
+const WANT = ['napoleon', 'suntzu', 'toretto', 'escobar', 'juana', 'rambo', 'bolivar', 'che', 'zapata', 'villa', 'chapulin'];
+function recruit(h, c) {
+  if (process.env.MERCENARIOS !== '1') return; const s = h.state;
+  for (const x of [...M.enemies(s, c), ...h.orders[c].filter(o => o.t === 'guerra').map(o => o.target)]) for (const id of WANT) { if (id === 'toretto' && M.allies(s, c).length < 2) continue; if (h.addOrder(c, { t: 'contratar', id, target: x }).ok) break; }
+}
 const AREAS = ['eco', 'tec', 'dip', 'inf', 'mil', 'int'];
 export const PLAYERS = ['pasivo', 'corriente', 'aconsejado', 'experto'];
 
@@ -27,6 +33,7 @@ export function ordinary(h, c, mem, active, advised) {
   }
   const st = h.state;
   if (!st.countries[c].alive) return;
+  if (active) recruit(h, c);
   for (const p of M.controlled(st, c)) if (st.provinces[p].occupier === c) add({ t: 'anexionar', prov: p });
   if (active) {
     for (const m of M.dangers(st, c, orders()).slice(0, 3)) {
@@ -59,6 +66,7 @@ export function expert(h, c, mem) {
   const s = h.state; for (const p of [...s.proposals]) if (p.to === c && s.proposals.includes(p)) h.command(c, { t: 'responder', id: p.id, accept: evaluate(asAI(s, c, mem), c, { from: p.from, to: c, kind: p.kind, terms: p.terms }).score >= 0 });
   if (h.state.countries[c].alive) for (const m of initiatives(asAI(h.state, c, mem), c)) { const { value, ...cmd } = m; (mem.ai ??= {}).asked ??= {}; if (cmd.kind) mem.ai.asked[cmd.to + cmd.kind] = s.turn; h.command(c, cmd); }
   const st = h.state; if (!st.countries[c].alive) return;
+  recruit(h, c);
   const r = decide(asAI(st, c, mem), c); mem.ai = { ...r.memory, asked: mem.ai?.asked }; for (const o of r.orders) h.addOrder(c, o);
 }
 const asAI = (s, c, mem) => { const x = M.clone(s); x.countries[c].ai = { personality: 'comercial', difficulty: 'gabinete', active: true, memory: mem.ai ?? {} }; return x; };

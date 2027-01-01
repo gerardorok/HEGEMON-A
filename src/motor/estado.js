@@ -5,7 +5,7 @@ import { PROVINCES, PROVINCE_LIST, SEA_LINKS } from '../datos/provincias.js';
 import { LAND_LINKS, MAP } from '../datos/mapa.js';
 import { NATIONS } from '../datos/naciones.js';
 
-export const VERSION = 6;
+export const VERSION = 7;
 
 /* ───────── Vecindades (fijas) ───────── */
 export const NEIGHBORS = Object.fromEntries(PROVINCE_LIST.map(p => [p.id, []]));
@@ -129,7 +129,7 @@ export function createGame(cfg = {}) {
     const human = config.humans.includes(c.id);
     s.countries[c.id] = {
       id: c.id, alive: true, human, money: Math.round(c.money * f), res: Math.round(c.res * f), dev: { ...c.dev, int: NATIONS[c.id].int },
-      air: NATIONS[c.id].air, navy: NATIONS[c.id].navy, techs: [], study: null, boost: 0, ready: 1, curses: [], intel: {}, alert: 0, deals: [], secret: null,
+      air: NATIONS[c.id].air, navy: NATIONS[c.id].navy, techs: [], study: null, boost: 0, ready: 1, curses: [], intel: {}, alert: 0, deals: [], mercs: [], secret: null,
       stats: { deals: 0, clean: 0, aid: 0, peace: 0, calm: 0 },
       reputation: B.reputation.start, influence: 0, warTurns: 0, aidSent: 0, baseIncome: 0, bluffs: 0, mediated: 0,
       ai: human ? null : { personality: config.characters[c.id] || personalityFor(c.id, config.variant), difficulty: config.perCountry[c.id] || config.difficulty, active: active.has(c.id), memory: {} }
@@ -156,6 +156,7 @@ export const FRESH = () => ({ blocs: [], threats: [], loans: [], tributes: [], p
 export function upgrade(s) {
   if (s.v === 4) { s.v = 5; for (const p in s.provinces) s.provinces[p].works ??= []; }      // de antes de las obras
   if (s.v === 5) { Object.assign(s, { ...FRESH(), ...s }); for (const k in s.relations) { const r = s.relations[k]; r.sanc ??= {}; r.threat ??= {}; r.past ??= []; } for (const c in s.countries) { s.countries[c].bluffs ??= 0; s.countries[c].mediated ??= 0; } s.v = 6; }
+  if (s.v === 6) { for (const c in s.countries) s.countries[c].mercs ??= []; s.v = 7; }                              // de antes de los mercenarios
   if (s.config) s.config.rules ??= {}; if (s.endless && s.endless.how !== 'conquista') s.endless.winner ??= s.config.humans[0];      // antes solo seguía quien había ganado
   return s;
 }

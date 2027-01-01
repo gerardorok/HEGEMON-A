@@ -5,6 +5,7 @@ import { HOME, HOME_ECO, CAPITAL, controlled, controller, aliveIds, allies, rel,
 import { rule } from '../datos/reglas.js';
 import { bond, byLand, domination, economyReport, goalOf, lead as near, mapShare } from './economia.js';
 import { mightOf } from './militar.js';
+import { mercsGuard } from './mercenarios.js';
 
 const O = B.objectives;
 const tier = (v, o) => o.tiers.reduce((n, t, i) => (v >= t - 1e-9 ? i + 1 : n), 0);
@@ -100,7 +101,7 @@ export function checkVictory(s) {
 export const canGoOn = (s, c) => !!s.over && !['derrota', 'ultimo'].includes(s.over.how) && !!s.countries[c]?.alive;
 export function goOn(state) {
   const s = clone(state); if (!s.endless || s.endless.how === 'conquista') s.endless = { since: s.over.turn, how: s.over.how, winner: s.over.winner };
-  s.turn = s.over.turn + 1; if (s.over.how !== 'retiro') emit(s, 'sigue', 'critica', 3, { who: [s.over.winner] }); s.over = null; s.claims = {}; return s;
+  s.turn = s.over.turn + 1; if (s.over.how !== 'retiro') emit(s, 'sigue', 'critica', 3, { who: [s.over.winner] }); s.over = null; s.claims = {}; mercsGuard(s); return s;
 }
 export const canRetire = s => !!s.endless && !s.over;
 export function retire(state, c) { const s = clone(state); s.over = { winner: c, how: 'retiro', turn: s.turn - 1 }; return s; }

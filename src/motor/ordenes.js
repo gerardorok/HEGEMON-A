@@ -5,7 +5,8 @@ import { controller, atWar, allied, link, reach, rel, round1, coastal, controlle
 import { capacity, investCost, annexCost, buyPrice, sellPrice, recruitCost, armCost } from './economia.js';
 import { mod } from './modificadores.js';
 import { ARMS, armReach, assigned } from './militar.js';
-import { powerCheck, powerCost, powerOf } from './habilidades.js';
+import { powerCheck, powerCost, powerOf, preview } from './habilidades.js';
+import { extraRange, hireCheck, hirePrice } from './mercenarios.js';
 import { studyCheck, studyCost } from './investigacion.js';
 import { opCheck, opCost } from './inteligencia.js';
 import { dealOffers, dealCheck } from './negocios.js';
@@ -16,7 +17,7 @@ import { leaveCheck, liftCheck, sanctionCheck } from './presion.js';
 import { voteCheck } from './cumbre.js';
 
 export const attackSupply = n => Math.ceil(n / B.attackSupply);
-export const moveRange = (s, c) => Math.max(1, B.range + s.countries[c].dev.inf * B.effects.inf.range + Math.round(mod(s, c, 'range')));
+export const moveRange = (s, c) => Math.max(1, B.range + s.countries[c].dev.inf * B.effects.inf.range + Math.round(mod(s, c, 'range')) + extraRange(s, c));
 
 /* Coste de una orden (negativo = ingresa) */
 export function orderCost(s, c, o) {
@@ -34,6 +35,7 @@ export function orderCost(s, c, o) {
     case 'equipar': { const k = armCost(s, c, o.arm); return { money: round1(o.n * k.money), res: o.n * k.res, cap: o.n * k.cap }; }
     case 'bombardeo': case 'bloqueo': return { money: 0, res: attackSupply(o.n), cap: 0 };
     case 'habilidad': return { ...powerCost(c), cap: 0 };
+    case 'contratar': return { money: hirePrice(c, o.id), res: 0, cap: 0 };
     case 'investigar': return { money: studyCost(s, c, o.id), res: 0, cap: 0 };
     case 'espiar': return { money: opCost(s, c, o.op), res: 0, cap: 0 };
     case 'negocio': { const d = dealOffers(s, c).find(x => x.id === o.id); return d ? { money: d.money, res: d.res, cap: 0 } : null; }
@@ -110,7 +112,7 @@ export function checkOrder(s, c, o, orders = []) {
     case 'mover': {
       if (!int(o.n)) return 'Cantidad no válida.';
       if (o.from === o.to || !mine(o.from) || !mine(o.to)) return 'Solo se mueve entre provincias propias.';
-      if (!(o.to in reach(s, c, o.from, moveRange(s, c)))) return 'Está fuera de alcance.';
+      if (!(o.to in reach(s, c, o.from, moveRange(preview(s, c, orders), c)))) return 'Está fuera de alcance.';
       break;
     }
     case 'atacar': {
@@ -126,7 +128,7 @@ export function checkOrder(s, c, o, orders = []) {
     case 'anexionar': {
       if (!s.provinces[o.prov]) return 'Provincia desconocida.';
       if (orders.some(q => q.t === 'anexionar' && q.prov === o.prov)) return 'Ya está en tus órdenes.';
-      const e = annexCheck(s, c, o.prov);
+      const e = annexCheck(preview(s, c, orders), c, o.prov);
       if (e) return e;
       break;
     }
@@ -159,6 +161,7 @@ export function checkOrder(s, c, o, orders = []) {
       const e = powerCheck(s, c, powerOf(c).target ? o.target : null); if (e) return e;
       break;
     }
+    case 'contratar': { const e = hireCheck(s, c, o.id, o.target, orders); if (e) return e; break; }
     case 'investigar': {
       if (orders.some(q => q.t === 'investigar')) return 'Solo un proyecto a la vez.';
       const e = studyCheck(s, c, o.id); if (e) return e;

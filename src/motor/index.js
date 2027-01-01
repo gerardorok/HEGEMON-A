@@ -14,6 +14,7 @@ export * from './cumbre.js';
 export * from './objetivos.js';
 export * from './secretos.js';
 export * from './habilidades.js';
+export * from './mercenarios.js';
 export * from './investigacion.js';
 export * from './inteligencia.js';
 export * from './negocios.js';

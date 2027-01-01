@@ -17,6 +17,7 @@ import { rel, atWar } from './estado.js';
 import { build } from './obras.js';
 import { leave, lift, sanction, sanctionCheck } from './presion.js';
 import { closeSummit, openSummit } from './cumbre.js';
+import { dismiss, hire, mercsAct, mercsGuard } from './mercenarios.js';
 
 export function newGame(cfg) {
   const s = createGame(cfg);
@@ -34,7 +35,8 @@ export function resolveTurn(prev, ordersBy) {
   reading(s, () => { for (const c of ids) { const r = sanitize(s, c, ordersBy[c]); plan[c] = r.ok; if (r.bad.length) rejected[c] = r.bad; } });
   const each = (t, fn) => { for (const c of ids) for (const o of plan[c]) if (o.t === t) fn(c, o); };
 
-  /* 1 · Rupturas, sanciones y declaraciones de guerra */
+  /* 1 · Mercenarios, rupturas, sanciones y declaraciones de guerra */
+  each('contratar', (c, o) => { hire(s, c, o.id, o.target); });
   each('salir', c => { leave(s, c); }); each('levantar', (c, o) => { lift(s, c, o.target); });
   each('romper', (c, o) => { const r = rel(s, c, o.target); if (o.kind === 'comercio' ? r.trade : r.treaty === o.kind) breakTreaty(s, c, o.target, o.kind); });
   each('sancionar', (c, o) => { if (!sanctionCheck(s, c, o.target)) sanction(s, c, o.target); });
@@ -74,6 +76,7 @@ export function resolveTurn(prev, ordersBy) {
   each('bombardeo', (c, o) => { const foe = controller(s, o.to); if (atWar(s, c, foe)) bombard(s, c, o.to, Math.min(o.n, s.countries[c].air), { air: Math.min(idle[foe].air, s.countries[foe].air) }); });
   each('bloqueo', (c, o) => { if (atWar(s, c, o.target)) blockade(s, c, o.target, Math.min(o.n, s.countries[c].navy), { navy: Math.min(idle[o.target].navy, s.countries[o.target].navy) }); });
   for (const pid in s.provinces) delete s.provinces[pid].stand;
+  mercsAct(s);
 
   /* 5 · Territorio: anexiones, resistencia, obras y reclutas */
   each('anexionar', (c, o) => { if (!annexCheck(s, c, o.prov)) annex(s, c, o.prov); });
@@ -97,11 +100,11 @@ export function resolveTurn(prev, ordersBy) {
   /* 7 · Cumbre, diplomacia, objetivos y final */
   const votes = {}; each('votar', (c, o) => { votes[c] = { v: o.v, push: !!o.push }; }); closeSummit(s, votes);
   diplomacyTick(s);
-  secretsTick(s);
+  secretsTick(s); dismiss(s);
   checkVictory(s);
   const events = s.log.filter(e => e.id >= first);
   /* Una partida sin final no puede crecer sin fin: de lo antiguo se guardan las batallas y lo importante */
   if (s.log.length > B.archive * 1.5) { const cut = s.log.length - B.archive; s.log = s.log.filter((e, i) => i >= cut || e.kind === 'batalla' || e.imp === 3); }
-  if (!s.over) { s.turn++; openSummit(s); }
+  if (!s.over) { s.turn++; openSummit(s); mercsGuard(s); }
   return { state: s, events, rejected };
 }

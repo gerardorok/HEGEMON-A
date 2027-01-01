@@ -5,7 +5,7 @@ import { rule } from '../datos/reglas.js';
 import { allied, aliveIds, atWar, clamp, emit, enemies, others, rel, remember, round1, sizeOf, inContact } from './estado.js';
 import { closeness, foreignHeld, nearOf, pay, pressure } from './economia.js';
 import { blocAgainst, blocOf, joined, sanctions } from './bloques.js';
-import { addTrust, changeReputation, sign, warCheck } from './diplomacia.js';
+import { addTrust, changeReputation, sign, treatyCheck, warCheck } from './diplomacia.js';
 
 /* ───────── Sanciones ───────── */
 /* Cuánto asusta un país: lo cerca que está de ganar o, sin meta, lo grande que es */
@@ -97,7 +97,7 @@ export function demandCheck(s, a, b, terms = {}) {
   if (!inContact(s, a, b)) return 'Le queda lejos: nadie se lo creería.';
   if (terms.want === 'tributo') return demandSum(s, a, b) < 1 ? 'No tiene con qué pagar.' : null;
   if (!s.countries[x]?.alive || x === a || x === b) return 'Condiciones no válidas.';
-  if (terms.want === 'paz') return atWar(s, b, x) ? null : 'No están en guerra.';
+  if (terms.want === 'paz') return treatyCheck(s, b, x, 'paz', { winner: null });
   return terms.want === 'ruptura' ? (rel(s, b, x).treaty ? null : 'No tienen ningún tratado.') : 'Condiciones no válidas.';
 }
 /* Lo que solo importa al lanzarlo, no al contestarlo */

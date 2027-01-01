@@ -113,7 +113,7 @@ function evaluatePeace(ctx, x, terms) {
   else add('Volver a las fronteras', theirs - mine * 1.7);
   const ratio = power(me) / Math.max(1, power(x));
   add(ratio > 1 ? 'Cree que puede ganar más' : 'Teme perder más', -Math.max(-12, Math.min(12, (ratio - 1) * (ratio > 1 ? 8 * P.agg : 16))));
-  add('Cansancio de guerra', Math.min(12, ctx.st.warTurns * 0.9));
+  add('Cansancio de guerra', Math.min(12, ctx.st.warTurns * 0.9)); add('Sun Tzu le quitó las ganas', M.softens(s, me, x));
   add('Inestabilidad', (100 - ctx.eco.stability) * 0.07);
   add('Otros frentes', (ctx.foes.length - 1) * 2.5);
   if (ctx.rush.has(x)) add('No piensa dejar que gane', -45 * zeal(s, me, x).contain); else if (x === ctx.leader && ctx.heat > 0.3) add('Hay que frenar al líder', -10 * ctx.heat);

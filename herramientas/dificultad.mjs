@@ -1,5 +1,5 @@
 /* ¿Es más difícil cada nivel, y se puede ganar en el fácil? Cuatro jugadores de mentira (jugadores.mjs) juegan una partida con cada país: pasivo, corriente, aconsejado y experto.
-   Uso: node herramientas/dificultad.mjs [nivel|todos] [jugador|todos] [repartos] · DETALLE=1 cuenta cómo se perdió cada partida */
+   Uso: node herramientas/dificultad.mjs [nivel|todos] [jugador|todos] [repartos] · DETALLE=1 cuenta cómo se perdió cada partida · MERCENARIOS=1 los jugadores contratan mercenarios */
 import './ajuste.mjs';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import os from 'node:os';

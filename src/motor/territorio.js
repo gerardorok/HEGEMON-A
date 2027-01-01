@@ -3,6 +3,7 @@ import { B } from '../datos/balance.js';
 import { rule } from '../datos/reglas.js';
 import { PROVINCES } from '../datos/provincias.js';
 import { wreck } from './obras.js';
+import { annexFast, annexWait, garrisonFor } from './mercenarios.js';
 import { invalidateHoldings, NEIGHBORS, HOME, CAPITAL, allied, controller, controlled, atWar, emit, rel, others, clamp } from './estado.js';
 
 export const garrisonNeed = pid => Math.ceil(B.garrison.base + B.garrison.perEco * PROVINCES[pid].eco);
@@ -52,9 +53,9 @@ export function annexCheck(s, c, pid) {
   const p = s.provinces[pid];
   if (p.occupier !== c) return 'Solo se anexiona una provincia que ocupas.';
   const held = s.turn - p.since;
-  const need = rule(s, 'annex'); if (held < need) { const n = need - held; return n === 1 ? 'Falta 1 turno de ocupación.' : `Faltan ${n} turnos de ocupación.`; };
-  if (s.turn - p.battleTurn <= B.disputedTurns) return 'La provincia sigue en disputa.';
-  if (p.troops < garrisonNeed(pid)) return `Hace falta una guarnición de ${garrisonNeed(pid)}.`;
+  const need = annexWait(s, pid, rule(s, 'annex')); if (held < need) { const n = need - held; return n === 1 ? 'Falta 1 turno de ocupación.' : `Faltan ${n} turnos de ocupación.`; };
+  if (s.turn - p.battleTurn <= B.disputedTurns && !(annexFast(s, pid) && p.battleTurn === p.since)) return 'La provincia sigue en disputa.';
+  if (p.troops < garrisonFor(s, pid)) return `Hace falta una guarnición de ${garrisonFor(s, pid)}.`;
   return null;
 }
 export function annex(s, c, pid) {
@@ -88,7 +89,7 @@ export function resistance(s) {
   for (const pid in s.provinces) {
     const p = s.provinces[pid];
     if (!p.occupier || p.since === s.turn) continue;
-    if (p.troops >= garrisonNeed(pid)) { p.resistance = Math.max(0, p.resistance - 1); continue; }
+    if (p.troops >= garrisonFor(s, pid)) { p.resistance = Math.max(0, p.resistance - 1); continue; }
     p.resistance++;
     if (p.resistance >= B.resistLimit) {
       const occ = p.occupier;

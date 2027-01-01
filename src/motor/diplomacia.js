@@ -7,6 +7,7 @@ import { mod, factor } from './modificadores.js';
 import { rule, NO_LIMIT } from '../datos/reglas.js';
 import { COUNTRIES } from '../datos/paises.js';
 import { census, settle } from './territorio.js';
+import { disown, dismiss, peaceFrom, tainted, wearies } from './mercenarios.js';
 import { blocAgainst, blocOf, joined, mates, sanctions, sworn } from './bloques.js';
 import { defy, demandCheck, demandReady, demandSent, enter, found, foundCheck, giveIn, joinCheck, leave, lift, pressureTick } from './presion.js';
 import { commitmentsTick, conspire, lend, lenderOf, loanBetween, loanCheck, mediateCheck, mediated, mediateStart, pledgeTribute, plotCheck, plotsOf } from './compromisos.js';
@@ -70,7 +71,7 @@ export function treatyCheck(s, a, b, kind, terms = {}) {
   if (a === b || !s.countries[a]?.alive || !s.countries[b]?.alive) return 'Ese país no puede negociar.';
   const r = rel(s, a, b);
   if (kind === 'paz') {
-    if (!r.war) return 'No están en guerra.';
+    if (!r.war) return 'No están en guerra.'; const from = peaceFrom(s, a, b); if (from) return `Terminator no deja firmar la paz hasta el turno ${from}.`;
     if (terms.winner && terms.winner !== a && terms.winner !== b) return 'Condiciones no válidas.';
     if (terms.mode && (!PEACES.includes(terms.mode) || !terms.winner)) return 'Condiciones no válidas.';
     if (terms.winner && terms.mode !== 'tributo' && !occupiedBetween(s, terms.winner, terms.winner === a ? b : a).length) return 'No ocupa ninguna provincia que pueda quedarse.';
@@ -118,7 +119,7 @@ export function sign(s, a, b, kind, terms = {}) {
     s.calls = s.calls.filter(k => !((k.by === a && k.against === b) || (k.by === b && k.against === a)));
     if (loser) for (const o of others(terms.winner)) if (o !== loser && s.countries[o].alive) addTrust(s, terms.winner, o, -2 * moved.length);
     emit(s, 'paz', 'critica', 3, { who: [a, b], winner: terms.winner || null, moved, mode: terms.mode || null }); if (terms.by) mediated(s, terms.by, a, b);
-    census(s);                                       // quien solo tenía territorio ajeno se queda sin nada
+    dismiss(s); census(s);                           // quien solo tenía territorio ajeno se queda sin nada
     return;
   }
   if (kind === 'prestamo' || kind === 'credito') { const l = lenderOf(a, b, kind); lend(s, l, l === a ? b : a); return; }
@@ -145,7 +146,7 @@ export function sign(s, a, b, kind, terms = {}) {
 /* Romper un acuerdo tiene un precio proporcional a lo prometido */
 export function breakTreaty(s, c, x, kind, quiet = false) {
   const r = rel(s, c, x), k = B.penalties[kind];
-  if (kind === 'comercio') r.trade = false; else r.treaty = null;
+  if (kind === 'comercio') r.trade = false; else r.treaty = null; if (kind === 'alianza') disown(s, c);
   shame(s, c, k.reputation, x);
   addTrust(s, c, x, -k.trust); if (kind !== 'comercio') remember(s, c, x, quiet ? 'traicion' : 'ruptura', c);
   if (!quiet) emit(s, 'ruptura', 'diplomatica', kind === 'comercio' ? 1 : 2, { who: [c, x], treaty: kind });
@@ -202,7 +203,7 @@ export function diplomacyTick(s) {
     const pal = allied(s, k.by, k.to); if (!atWar(s, k.by, k.against) || !(pal || sworn(s, k.by, k.to, k.against)) || warCheck(s, k.to, k.against)) continue;      // no se culpa a quien no podía declararla
     shame(s, k.to, B.penalties.abandon.reputation, k.by);
     addTrust(s, k.to, k.by, -B.penalties.abandon.trust);
-    if (pal) rel(s, k.to, k.by).treaty = null; else leave(s, k.to, true);
+    if (pal) { rel(s, k.to, k.by).treaty = null; disown(s, k.to); } else leave(s, k.to, true);
     remember(s, k.to, k.by, 'abandono', k.to);
     emit(s, 'abandono', 'diplomatica', 3, { who: [k.to, k.by, k.against] });
   }
@@ -223,9 +224,9 @@ export function diplomacyTick(s) {
   }
   for (const c of ids) {
     const st = s.countries[c];
-    st.reputation = Math.min(Math.max(st.reputation, B.reputation.start), st.reputation + B.reputation.recover);
+    st.reputation = Math.min(Math.max(st.reputation, B.reputation.start), st.reputation + (tainted(s, c) ? 0 : B.reputation.recover));
     st.influence = Math.round((st.influence + influenceGain(s, c)) * 10) / 10;
-    st.warTurns = others(c).some(x => atWar(s, c, x)) ? st.warTurns + 1 : Math.max(0, st.warTurns - 2);
+    st.warTurns = others(c).some(x => atWar(s, c, x)) ? st.warTurns + 1 + wearies(s, c) : Math.max(0, st.warTurns - 2);
     st.aidSent = 0; st.alert = Math.max(0, st.alert - 1); st.curses = st.curses.filter(k => s.turn < k.until);
   }
 }

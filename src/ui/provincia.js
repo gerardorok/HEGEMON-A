@@ -7,7 +7,12 @@ import { N, ARM, TERRAIN, TAG, STATUS, HOW, TREATY, armText, describe, peaceTerm
 import * as M from '../motor/index.js';
 import { bar, btn, costText, divs, enc, flag, icon, listOf, mood, nf, pc, row, sg } from './piezas.js';
 import { worksSection } from './produccion.js';
+import { mercName } from '../datos/mercenarios.js';
+import { rule } from '../datos/reglas.js';
 
+const capital = t => t.replace(/^./, x => x.toUpperCase());
+/* Lo que pesa un mercenario en un combate, dicho en una frase corta */
+export const mercWhy = x => (x ? `${mercName(x.id)}${x.k !== 1 ? ` ×${nf(x.k, 2)}` : ''}${x.sail > 1 ? ` desembarca ×${nf(x.sail, 2)}` : ''}` : '');
 const brief = st => STATUS[st].name.replace(/^Territorio (.)/, (_, x) => x.toUpperCase());
 export function provinceTitle(u) {
   const { s, sel } = u, p = PROVINCES[sel], c = M.controller(s, sel), legal = M.legalStatus(s, sel), st = M.provinceStatus(s, sel);
@@ -56,7 +61,7 @@ export function defenseBox(u) {
   const say = safe ? `${acted ? 'Con lo que ordenaste, a' : 'A'}unque ${them} ataque con todo lo que tiene al lado (${divs(m.troops)}), no le alcanza. Solo un país que hoy no está en guerra contigo podría sorprenderte.`
     : `${them} tiene ${divs(m.troops)} al lado y puede atacar este mismo turno. Aquí ${m.own ? `habrá ${m.own}` : 'no queda ninguna'}: ${m.lack === 1 ? 'falta 1' : `faltan ${m.lack}`} para estar a salvo.${fresh ? ' Está recién tomada: no tiene milicia ni trincheras.' : ''}`;
   const head = `<div class="fc ${grip(m.hold)}"><div class="pct"><b>${holdText(m.hold)}</b><span>${safe ? 'este turno' : 'de conservarla'}</span></div><p class="risk">${say}</p>
-    <div class="duel wide"><span>Ataque posible</span>${bar(100 * m.power / big, 'def')}<b>${nf(m.power, 1)}</b><span>Tu defensa</span>${bar(100 * m.defense / big, 'atk')}<b>${nf(m.defense, 1)}</b></div></div>`;
+    ${m.factors.mercenario ? `<p class="hired">${icon('m_' + m.factors.mercenario.id)}${capital(mercWhy(m.factors.mercenario))} en tu defensa</p>` : ''}<div class="duel wide"><span>Ataque posible</span>${bar(100 * m.power / big, 'def')}<b>${nf(m.power, 1)}</b><span>Tu defensa</span>${bar(100 * m.defense / big, 'atk')}<b>${nf(m.defense, 1)}</b></div></div>`;
   if (safe) return `<section class="def"><h3>Defensa</h3>${head}</section>`;
   const opts = M.defenseOptions(s, me, sel, orders).filter(o => !(o.k === 'movilizar' && occ) && !(o.k === 'resistir' && m.stand) && !(o.k === 'replegar' && m.hold >= 0.5) && !((o.k === 'air' || o.k === 'navy') && o.off));
   const friend = helper(u, sel);
@@ -91,10 +96,10 @@ export function dangerAlert(u, pid) {
 
 export function ownActions(u) {
   const { s, me, sel, orders } = u, v = s.provinces[sel], cap = M.budget(s, me, orders), occ = v.occupier === me;
-  const try_ = o => M.checkOrder(s, me, o, orders);
+  const try_ = o => M.checkOrder(s, me, o, orders), need = occ ? M.garrisonFor(M.preview(s, me, orders), sel) : 0;
   const rec = n => btn('order', `Reclutar ${n}`, { data: { o: enc({ t: 'reclutar', prov: sel, n }) }, off: try_({ t: 'reclutar', prov: sel, n }), sub: costText(M.orderCost(s, me, { t: 'reclutar', n })) });
   const sum = Object.values(u.draft.parts).reduce((a, n) => a + n, 0), targets = M.NEIGHBORS[sel].filter(n => M.controller(s, n.id) !== me);
-  return `${occ ? `<section><h3>Ocupación</h3>${row('Guarnición necesaria', `${M.garrisonNeed(sel)} (tienes ${v.troops})`, v.troops < M.garrisonNeed(sel) ? 'bad' : '')}
+  return `${occ ? `<section><h3>Ocupación</h3>${row('Guarnición necesaria', need ? `${need} (tienes ${v.troops})` : 'Ninguna, gracias a Bolívar', v.troops < need ? 'bad' : '')}
     <div class="acts">${btn('order', 'Anexionar', { cls: 'main', data: { o: enc({ t: 'anexionar', prov: sel }) }, off: try_({ t: 'anexionar', prov: sel }), sub: `${M.annexCost(s, me, sel)} dinero · baja tu reputación` })}</div></section>` : worksSection(u, sel)}
   <section><h3>Tropas</h3>${occ ? '' : `<div class="acts">${rec(1)}${rec(Math.max(2, Math.min(5, cap.cap)))}${btn('order', 'Fortificar', { data: { o: enc({ t: 'fortificar', prov: sel }) }, off: try_({ t: 'fortificar', prov: sel }), sub: costText(B.fort) })}</div>${M.menace(s, me, sel, orders) ? '<p class="note">Los reclutas y las obras quedan listos después de los combates de este turno.</p>' : ''}`}
     <h4 class="sub">Traer tropas aquí</h4>${composer(u, 'mover')}${sum ? `<div class="acts">${btn('commit', `Mover ${divs(sum)}`, { cls: 'main', data: { kind: 'mover' } })}</div>` : ''}</section>
@@ -122,7 +127,7 @@ export function foreignActions(u, foe) {
   let fc = '', go = '';
   if (n) {
     const team = joinArms(orders, sel, u.draft.arms), f = M.odds(v, me, sel, joinParts(orders, sel, parts), team), sent = f.attack.troops, extra = sent - n, big = Math.max(f.attack.power, f.defense.power), sup = M.attackSupply;
-    const why = [f.attack.factors.flanqueo > 1 && `flanqueo ×${nf(f.attack.factors.flanqueo, 2)}`, f.attack.factors.desembarco && 'desembarco penalizado', f.attack.factors.aislado && 'tropas aisladas de la capital', f.surprise && 'sorpresa: sin trincheras', f.sky.atk > 0 && `aire y mar +${nf(f.sky.atk, 1)}`, (team.air || team.navy) && !f.sky.atk && 'su aviación o su flota anula la tuya', v !== s && `${NATIONS[me].power.name} en marcha`, f.defense.factors.caracter > 1.05 && `${NATIONS[foe].good.name.toLowerCase()}: defiende ×${nf(f.defense.factors.caracter, 2)}`, f.defense.helpers.length && `apoyo de ${f.defense.helpers.map(N).join(', ')}`].filter(Boolean);
+    const why = [f.attack.factors.flanqueo > 1 && `flanqueo ×${nf(f.attack.factors.flanqueo, 2)}`, f.attack.factors.desembarco && 'desembarco penalizado', f.attack.factors.aislado && 'tropas aisladas de la capital', f.surprise && 'sorpresa: sin trincheras', f.sky.atk > 0 && `aire y mar +${nf(f.sky.atk, 1)}`, (team.air || team.navy) && !f.sky.atk && 'su aviación o su flota anula la tuya', orders.some(o => o.t === 'habilidad') && `${NATIONS[me].power.name} en marcha`, mercWhy(f.attack.factors.mercenario), f.defense.factors.cruce && 'San Martín cruza la montaña', f.defense.factors.caracter > 1.05 && `${NATIONS[foe].good.name.toLowerCase()}: defiende ×${nf(f.defense.factors.caracter, 2)}`, f.defense.helpers.length && `apoyo de ${f.defense.helpers.map(N).join(', ')}`].filter(Boolean);
     const pct = pc(f.odds), them = N(foe), after = f.win ? M.aftermath(v, me, sel, joinParts(orders, sel, parts), team) : null;
     const risk = f.win
       ? f.need > f.max ? f.stands ? `Solo falla si ${them} resiste a toda costa.` : f.hold <= f.max ? `Solo falla si ${them} resiste a toda costa y además lleva ahí ${divs(f.hold)} o más este turno. Tiene ${f.max} a su alcance.` : `${them} no tiene a su alcance tropas para impedirlo.` : `Falla si ${them} ${f.stands ? 'resiste a toda costa o ' : ''}lleva ahí ${divs(f.need)} o más este turno. Tiene ${f.max} a su alcance${f.first ? ' y es la frontera que más le aprietas' : ', pero otra frontera le urge más'}.`
@@ -131,10 +136,11 @@ export function foreignActions(u, foe) {
       <div class="duel"><span>Ataque</span>${bar(100 * f.attack.power / big, 'atk')}<b>${nf(f.attack.power, 1)}</b><span>Defensa</span>${bar(100 * f.defense.power / big, 'def')}<b>${nf(f.defense.power, 1)}</b></div>
       <h4>${f.win ? `Si no mueve nada: victoria, quedan ${f.attackersLeft} de ${sent}` : `Si no mueve nada: derrota, vuelven ${f.attackersLeft} de ${sent}`}</h4>
       <p>${why.length ? (why.join(', ') + '. ').replace(/^./, x => x.toUpperCase()) : ''}${extra ? `Cuenta también ${divs(extra)} que ya ordenaste. ` : ''}No hay dados: el porcentaje mide si el rival refuerza a tiempo.</p>${after ? `<div class="after"><span>Conservarla el turno siguiente</span><b class="${grip(after.hold)}">${holdText(after.hold)}</b><p>${after.troops ? `Te quedarían ${divs(after.left)} ahí y ${N(after.foe)} tendría ${after.troops} al lado.` : 'No le quedarían tropas al lado para recuperarla.'}${after.hold < 1 && after.best > after.hold + 0.02 ? ` ${after.extra ? `Con ${after.extra} de refuerzo y resistiendo` : 'Resistiendo a toda costa'}: ${after.best >= 1 ? 'a salvo' : pc(after.best)}.` : ''}</p></div>` : ''}</div>`;
-    go = `<div class="go-bar ${tone(f.odds)}"><div class="pct"><b>${pct}</b><span>de éxito</span></div>${btn('commit', war || declared ? 'Ordenar ataque' : treaty ? 'Traicionar y atacar' : 'Declarar la guerra y atacar', { cls: 'war', data: { kind: 'atacar' }, off: truce || null, sub: `${parts.reduce((a, p) => a + sup(p.n), 0)} recursos`, confirm: war || declared ? '' : treaty ? `¿Romper la ${TREATY[treaty]}? Confirmar, ${pct} de éxito` : `¿Guerra con ${them}? Confirmar, ${pct} de éxito` })}</div>`;
+    go = `<div class="go-bar ${tone(f.odds)}"><div class="pct"><b>${pct}</b><span>de éxito</span></div>${btn('commit', war || declared ? 'Ordenar ataque' : treaty ? 'Traicionar y atacar' : 'Declarar la guerra y atacar', { cls: 'war', data: { kind: 'atacar' }, off: truce || null, sub: costText({ res: parts.reduce((a, p) => a + sup(p.n), 0) }), confirm: war || declared ? '' : treaty ? `¿Romper la ${TREATY[treaty]}? Confirmar, ${pct} de éxito` : `¿Guerra con ${them}? Confirmar, ${pct} de éxito` })}</div>`;
   }
   const boost = !orders.some(o => o.t === 'habilidad') && NATIONS[me].power.mods?.attack && !M.checkOrder(s, me, { t: 'habilidad' }, [...orders, { t: 'guerra', target: foe }]) ? btn('order', `Activar ${NATIONS[me].power.name}`, { data: { o: enc({ t: 'habilidad' }) }, sub: `${describe({ attack: NATIONS[me].power.mods.attack })[0].text}, desde este combate · ${costText(M.powerCost(me))}` }) : '';
-  return `<section><h3>Atacar desde</h3>${composer(u, 'atacar')}${wings.length ? `<h4 class="sub">Con el apoyo de</h4>${arms(u, wings)}` : ''}${boost && n ? `<div class="acts">${boost}</div>` : ''}${fc}${go}</section>${strike(u, foe, v)}${talk}`;
+  const sword = n && (war || declared) && rule(s, 'mercs') && !M.contract(v, me, foe) ? btn('open', 'Contratar a un mercenario', { data: { view: 'defensa', k: 'mercenarios', c: foe }, sub: 'Pelearía ya en este combate' }) : '';
+  return `<section><h3>Atacar desde</h3>${composer(u, 'atacar')}${wings.length ? `<h4 class="sub">Con el apoyo de</h4>${arms(u, wings)}` : ''}${(boost && n) || sword ? `<div class="acts">${n ? boost : ''}${sword}</div>` : ''}${fc}${go}</section>${strike(u, foe, v)}${talk}`;
 }
 const arms = (u, wings) => `<div class="src">${wings.map(x => `<div><span>${ARM[x.arm].name}<small>${x.free} sin misión</small></span>${stepper(x.arm, u.draft.arms[x.arm] || 0, x.free)}</div>`).join('')}</div>`;
 /* Bombardeo sin invasión: castiga después de los combates */

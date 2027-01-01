@@ -21,8 +21,8 @@ Este documento responde a los diez puntos del prompt maestro (sección 24). Se e
 ## 1. Arquitectura técnica
 
 ```
-src/datos/     países, banderas, carácter nacional, temperamentos, tecnologías, objetivos secretos, provincias, productos, geometría, balance, reglas que se pueden cambiar, textos   (solo datos)
-src/motor/     reglas: turno, economía, obras, negocios, militar, territorio, diplomacia, sanciones y ultimátums, coaliciones, compromisos, cumbre, habilidades, investigación, inteligencia, objetivos   (sin DOM, sin reloj, sin azar)
+src/datos/     países, banderas, carácter nacional, temperamentos, tecnologías, mercenarios, objetivos secretos, provincias, productos, geometría, balance, reglas que se pueden cambiar, textos   (solo datos)
+src/motor/     reglas: turno, economía, obras, negocios, militar, territorio, diplomacia, sanciones y ultimátums, coaliciones, compromisos, cumbre, habilidades, mercenarios, investigación, inteligencia, objetivos   (sin DOM, sin reloj, sin azar)
 src/ia/        decide órdenes leyendo el mismo estado que un humano; usa las mismas órdenes. El asesor propone jugadas a la persona con ese mismo criterio
 src/partida/   anfitrión: reúne órdenes, llama a la IA, resuelve, guarda. También los ajustes guardados y sus códigos. En multijugador, esto es el servidor
 src/ui/        mapa en canvas y un archivo por ministerio. Lee el estado y envía órdenes; nunca calcula resultados
@@ -341,6 +341,7 @@ Gana quien alcance la meta de 70 PH **y la sostenga dos turnos más** (cada paí
 | Partida que no acaba | la meta baja desde el turno 31 |
 | Pedir ayuda sin parar | cada ayuda es una deuda; tres turnos de espera entre peticiones |
 | Bloques imbatibles | una alianza por turno, menos confianza con demasiados aliados y obligación de acudir |
+| Mercenarios que ganan solos | uno por guerra, precio de dos y medio a siete y medio turnos de ingresos netos de Colombia, efecto solo en esa guerra y una desventaja cada uno |
 | Comerciar con todo el mundo | dos tratados por turno; solo los mejores rinden enteros |
 
 `npm run simular` juega partidas completas solo con IA y mide victorias, supervivencia y duración por país. `npm run dificultad` mide si cada nivel es más duro que el anterior para un jugador corriente.
@@ -416,3 +417,45 @@ Tres cambios nacieron de las mediciones de la Fase 1: Vanguardia e Influencia pa
 La partida **Clásica** es la que se usa para medir el equilibrio y la dificultad. Las demás se comprueban jugándolas enteras en las pruebas, pero sus porcentajes de victoria no están calibrados.
 
 Elegir varias personas como jugadores humanos queda para la Fase 5, con el servidor.
+
+## Mercenarios (versión 0.7)
+
+Personajes famosos que una persona contrata para una guerra. La lista la aprobó el director. Reglas comunes:
+
+- Uno por guerra, y nadie pelea en dos guerras a la vez. Se contrata con una orden normal, así que se puede cancelar hasta que termina el turno, y surte efecto en los combates de ese mismo turno.
+- Cobra una sola vez y solo dinero. El precio de la tabla es el de un país del tamaño de Colombia; los demás pagan en proporción a su tamaño (El Salvador, el 39 %; Brasil, el 171 %).
+- Todo lo que aporta vale solo contra el país para el que se le contrató. Se va al acabar la guerra, sin devoluciones.
+- La IA no puede contratar, pero sí ve a quién contrataste y lo cuenta en sus cálculos desde el turno siguiente.
+- Se pueden quitar en el editor de partidas (Guerra, «Mercenarios históricos»).
+
+| Mercenario | Precio | Pasiva | Desventaja |
+|---|---|---|---|
+| El Chapulín Colorado | 30 | +25 % de defensa en tu provincia más amenazada | la elige él, al empezar cada turno |
+| Pancho Villa | 35 | doble botín por provincia conquistada | si el rival está quebrado, no hay botín |
+| La Pola | 35 | ves las órdenes del enemigo, desde el turno siguiente | no suma fuerza |
+| Emiliano Zapata | 40 | +20 % al defender o recuperar las provincias de tu país | fuera de él no aporta nada |
+| Che Guevara | 45 | cada turno, una provincia enemiga de selva o montaña pierde 1 división | en Bolivia no funciona |
+| Henry Morgan | 50 | +40 % al desembarcar y 8 de dinero por provincia con costa tomada | tierra adentro no aporta nada |
+| José de San Martín | 55 | la montaña no protege al enemigo y +1 de alcance al mover tropas | no trabaja a la vez que Bolívar |
+| Túpac Amaru II | 55 | el enemigo pierde 2 divisiones por turno en cada provincia de tu país que ocupe | solo sirve si te ocupan algo |
+| Rambo | 60 | +40 % en ataques de 3 divisiones o menos | en los grandes no participa |
+| Juana de Arco | 60 | +5 % por combate ganado, hasta +25 % | una derrota la devuelve a cero |
+| Simón Bolívar | 65 | anexionas con un turno de ocupación y sin guarnición | la anexión se paga igual |
+| Pablo Escobar | 65 | cada turno desertan 2 divisiones de una provincia enemiga en tu frontera | −12 de reputación al contratarlo y −2 por turno, sin recuperación |
+| Dominic Toretto | 70 | +8 % de fuerza por cada aliado, hasta +24 % | sin aliados no arranca, y si traicionas a uno se va |
+| Sun Tzu | 75 | el enemigo se cansa el doble y acepta antes la paz | −10 % al atacar |
+| Napoleón | 85 | +25 % al atacar desde dos provincias o más | si pierde un asalto, se va |
+| Terminator | 90 | la mitad de las divisiones perdidas al atacar regresa al turno siguiente | sin paz posible los 4 primeros turnos |
+
+Los efectos son datos con nombre en `src/datos/mercenarios.js` y su significado vive en `src/motor/mercenarios.js`. Quien actúa por su cuenta (el Che, Escobar, Túpac Amaru, Terminator) lo hace **después** de los combates, y la racha de Juana también cambia al final: así el porcentaje anunciado coincide con el combate que se resuelve. `pruebas/mercenarios.test.mjs` lo comprueba con los dieciséis.
+
+La Pola empieza a escuchar el turno siguiente a propósito. Si fuera al instante, bastaría con contratarla, leer las órdenes y cancelar.
+
+**Efecto en la dificultad.** Jugadores simulados que contratan en cada guerra al más caro que puedan pagar, frente a los mismos sin contratar (`MERCENARIOS=1 npm run dificultad`, 75 partidas por casilla):
+
+| Nivel | Corriente sin / con | Experto sin / con |
+|---|---|---|
+| Normal | 56 % / 52 % | 56 % / 52 % |
+| Extremo | 16 % / 15 % | 23 % / 17 % |
+
+Con 75 partidas, cada cifra puede variar unos 6 puntos, así que las diferencias no son concluyentes. Lo que sí descartan es que contratar regale la partida: hacerlo por costumbre no gana más, porque ese dinero deja de ir a tropas y fábricas. El mercenario rinde cuando encaja con la guerra que se pelea. Por eso los niveles de dificultad no se tocaron.

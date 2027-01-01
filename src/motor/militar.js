@@ -11,6 +11,7 @@ import { sworn } from './bloques.js';
 import { conquer } from './territorio.js';
 import { wreck } from './obras.js';
 import { moveRange } from './ordenes.js';
+import { flattens, hiredAttack, hiredDefense, logBattle, lootFactor, portLoot } from './mercenarios.js';
 
 const E = B.effects;
 export const quality = (s, c) => {
@@ -52,23 +53,25 @@ export function skies(s, target, A = {}, D = {}, idle = null) {
 export function attackPower(s, c, target, parts) {
   const cap = CAPITAL[c], hasCap = controller(s, cap) === c, linked = hasCap ? reach(s, c, cap) : {};
   const q = quality(s, c) * (1 + s.countries[c].dev.inf * E.inf.logistics) * (rule(s, 'edge') > 0 ? 1 + B.edge : 1) * factor(s, c, 'attack'), sail = Math.min(1, B.sea + mod(s, c, 'landing'));
+  const merc = hiredAttack(s, c, controller(s, target), target, parts);
   let sum = 0, troops = 0, sea = false, cut = false;
   for (const { from, n } of parts) {
     const l = link(from, target), isolated = !(from in linked);
     if (l.sea) sea = true;
     if (isolated) cut = true;
-    sum += n * (l.sea ? sail : 1) * (isolated ? B.isolated : 1);
+    sum += n * (l.sea ? sail * (merc?.sail ?? 1) : 1) * (isolated ? B.isolated : 1);
     troops += n;
   }
   const flanks = Math.min(B.flank.max, new Set(parts.map(p => p.from)).size - 1);
   const flank = 1 + flanks * (B.flank.bonus + mod(s, c, 'flank'));
-  return { power: sum * q * flank, troops, landing: parts.length > 0 && parts.every(p => link(p.from, target).sea), factors: { calidad: q, flanqueo: flank, desembarco: sea, aislado: cut } };
+  return { power: sum * q * flank * (merc?.k ?? 1), troops, landing: parts.length > 0 && parts.every(p => link(p.from, target).sea), factors: { calidad: q, flanqueo: flank, desembarco: sea, aislado: cut, mercenario: merc && (merc.k !== 1 || (sea && merc.sail !== 1)) ? { id: merc.id, k: merc.k, sail: sea ? merc.sail : 1 } : null } };
 }
 
 export function defensePower(s, target, { surprise = false, troops = null, against = null, stand = null, landing = false } = {}) {
   const p = s.provinces[target], c = controller(s, target), info = PROVINCES[target];
   const n = troops ?? p.troops, mil = militia(s, target), q = quality(s, c);
-  const terrain = B.terrain[info.terrain], fort = 1 + p.fort * B.fort.bonus * factor(s, c, 'fort'), own = (rule(s, 'edge') < 0 ? 1 + B.edge : 1) * factor(s, c, 'defense', 'def_' + info.terrain, ...(landing ? ['coast'] : []));
+  const even = flattens(s, against, c, info.terrain), merc = against ? hiredDefense(s, c, against, target) : null;
+  const terrain = even ? 1 : B.terrain[info.terrain], fort = 1 + p.fort * B.fort.bonus * factor(s, c, 'fort'), own = (rule(s, 'edge') < 0 ? 1 + B.edge : 1) * factor(s, c, 'defense', ...(even ? [] : ['def_' + info.terrain]), ...(landing ? ['coast'] : [])) * (merc?.k ?? 1);
   const inf = legalStatus(s, target) === 'nacional' ? 1 + s.countries[c].dev.inf * E.inf.defense : 1;
   const ent = surprise ? 1 : 1 + p.entrench * B.entrench.bonus, hold = (stand ?? p.stand) ? 1 + B.stand : 1;
   let support = 0;
@@ -80,7 +83,7 @@ export function defensePower(s, target, { surprise = false, troops = null, again
     if (near && share) { support += near * share * quality(s, a); helpers.push(a); }
   }
   return { power: (n + mil) * q * terrain * fort * inf * ent * hold * own + support, troops: n, militia: mil, helpers,
-    factors: { calidad: q, terreno: terrain, fortificacion: fort, infraestructura: inf, atrincheramiento: ent, resistencia: hold, caracter: own, apoyo: round1(support) } };
+    factors: { calidad: q, terreno: terrain, fortificacion: fort, infraestructura: inf, atrincheramiento: ent, resistencia: hold, caracter: own, apoyo: round1(support), mercenario: merc && merc.k !== 1 ? { id: merc.id, k: merc.k } : null, cruce: even } };
 }
 
 /* Resultado de enfrentar A contra D: ley cuadrática de Lanchester */
@@ -191,7 +194,7 @@ export function resolveBattles(s, attacks, surprises, aid = {}, idle = {}) {
     const prov = s.provinces[g.to], capitalHit = Object.values(CAPITAL).includes(g.to);
     const report = { kind: 'batalla', prov: g.to, attacker: g.c, defender: foe, team: team.map(x => x.c), parts: team.flatMap(x => x.parts.map(p => ({ ...p, c: x.c }))),
       A: round1(A), D: round1(d.power), sky: [round1(sky.atk), round1(sky.def)], surprise, sent: team.reduce((t, x) => t + x.troops, 0), held: d.troops, stand: !!prov.stand, attack: g.factors, defense: d.factors, helpers: d.helpers };
-    const r = outcome(A, d.power, report.sent, d.troops);
+    const r = outcome(A, d.power, report.sent, d.troops), fate = (h, back) => logBattle(s, h.c, foe, { won: r.win, attacking: true, fallen: h.troops - back });
     Object.assign(report, { win: r.win, attackersLeft: r.attackersLeft, defendersLeft: r.defendersLeft });
     if (r.win) {
       report.lack = 1; while (report.lack < 99 && defensePower(s, g.to, { surprise, against: g.c, troops: d.troops + report.lack, landing }).power + sky.def < A) report.lack++;
@@ -201,15 +204,16 @@ export function resolveBattles(s, attacks, surprises, aid = {}, idle = {}) {
       prov.troops = 0;
       const mine = Math.max(1, Math.round(r.attackersLeft * g.power / ground));
       let rest = r.attackersLeft - mine;
-      for (const h of team.slice(1)) { const n = Math.min(rest, Math.round(r.attackersLeft * h.power / ground)); rest -= n; sendHome(s, h, n); }
-      report.change = conquer(s, g.to, g.c);
-      if (report.change === 'ocupada') { report.loot = -pay(s, foe, -round1(PROVINCES[g.to].eco * B.loot)); pay(s, g.c, report.loot); }
+      for (const h of team.slice(1)) { const n = Math.min(rest, Math.round(r.attackersLeft * h.power / ground)); rest -= n; fate(h, n); sendHome(s, h, n); }
+      fate(g, mine); report.change = conquer(s, g.to, g.c);
+      if (report.change === 'ocupada') { report.loot = -pay(s, foe, -round1(PROVINCES[g.to].eco * B.loot * lootFactor(s, g.c, foe))); pay(s, g.c, report.loot); const port = portLoot(s, g.c, foe, g.to); if (port) report.port = pay(s, g.c, port); }
       if (report.change === 'liberada') sendHome(s, g, mine); else prov.troops = mine;
     } else {
       prov.troops = r.defendersLeft;
       let rest = r.attackersLeft;
-      team.forEach((h, i) => { const n = i === team.length - 1 ? rest : Math.min(rest, Math.floor(r.attackersLeft * h.troops / report.sent)); rest -= n; sendHome(s, h, n); });
+      team.forEach((h, i) => { const n = i === team.length - 1 ? rest : Math.min(rest, Math.floor(r.attackersLeft * h.troops / report.sent)); rest -= n; fate(h, n); sendHome(s, h, n); });
     }
+    for (const h of team) logBattle(s, foe, h.c, { won: !r.win, attacking: false });
     prov.battleTurn = s.turn;
     prov.entrench = 0;
     emit(s, 'batalla', r.win && capitalHit ? 'critica' : 'militar', r.win ? (capitalHit ? 3 : 2) : 1, { ...report, who: [g.c, foe] });

@@ -6,6 +6,7 @@ import { PRODUCT } from './productos.js';
 import { NATIONS } from './naciones.js';
 import { TECHS } from './tecnologias.js';
 import { SECRETS } from './secretos.js';
+import { MERCS } from './mercenarios.js';
 
 export const N = id => COUNTRIES[id]?.name ?? id;
 const P = id => PROVINCES[id]?.name ?? id;
@@ -173,7 +174,7 @@ export function headline(e, me) {
       if (!e.win) return { title: `${N(e.defender)} resiste en ${where}`, body: `${e.stand ? 'Había orden de no ceder un metro. ' : ''}${N(e.attacker)} se retira. ${nums}` };
       if (e.change === 'recuperada') return { title: `${N(e.attacker)} recupera ${where}`, body: `Campanas, cohetes y tres feriados. ${nums}` };
       if (e.change === 'liberada') return { title: `${N(e.attacker)} libera ${where}`, body: `Y la devuelve a su dueño, para asombro general. ${nums}` };
-      return { title: `${N(e.attacker)} ocupa ${where}`, body: `${e.loot && (e.attacker === me || e.defender === me) ? `Botín: ${String(e.loot).replace('.', ',')} de dinero. ` : ''}${pick(e, ['Cambió la bandera; el precio del pan, no.', 'Los vecinos preguntan a quién se paga ahora la luz.', 'Primer decreto: aprender el himno nuevo.', 'La plaza central ya estrena estatua.'])} ${nums}` };
+      return { title: `${N(e.attacker)} ocupa ${where}`, body: `${e.loot && (e.attacker === me || e.defender === me) ? `Botín: ${String(e.loot).replace('.', ',')} de dinero. ` : ''}${e.port && e.attacker === me ? `Morgan saquea el puerto: ${String(e.port).replace('.', ',')} más. ` : ''}${pick(e, ['Cambió la bandera; el precio del pan, no.', 'Los vecinos preguntan a quién se paga ahora la luz.', 'Primer decreto: aprender el himno nuevo.', 'La plaza central ya estrena estatua.'])} ${nums}` };
     }
     case 'choque': return { title: `Choque de frente entre ${N(a)} y ${N(b)}`, body: `Los dos avanzaban a la vez. ${N(b)} tuvo que replegarse en ${P(e.prov)}.` };
     case 'anexion': return { title: `${N(a)} anexiona ${P(e.prov)}`, body: `${N(b)} no lo reconoce, pero ya imprimieron los mapas.` };
@@ -183,6 +184,9 @@ export function headline(e, me) {
     case 'colapso': return { title: `${N(a)} colapsa`, body: 'Se queda sin territorio. El gobierno en el exilio busca un local con wifi.' };
     case 'renacer': return { title: `${N(a)} renace`, body: 'Vuelve al mapa con una provincia y muchísima memoria.' };
     case 'habilidad': { const p = NATIONS[a].power; return { title: b ? `${N(a)}: ${p.name}, y va por ${N(b)}` : `${N(a)}: ${p.name}`, body: `${p.joke}${a === me && e.money ? ` Entran ${String(e.money).replace('.', ',')} de dinero.` : ''}` }; }
+    case 'contrato': return { title: a === me ? `Contratas a ${MERCS[e.merc].name}` : `${N(a)} contrata a ${MERCS[e.merc].name}`, body: `Peleará contra ${N(b)}. ${MERCS[e.merc].hire}` };
+    case 'hazana': { const [title, body] = MERCS[e.merc].act(e); return { title, body }; }
+    case 'despedida': return { title: `${MERCS[e.merc].name} se va`, body: { fin: `Terminó la guerra con ${N(b)}. Cobró, saludó y no dejó dirección.`, waterloo: 'Perdió un asalto y él mismo lo llamó Waterloo. No devuelve el dinero.', traicion: 'Le diste la espalda a un aliado. Dijo que a la familia no se le hace eso y se llevó el auto.' }[e.why] };
     case 'avance': return { title: `${N(a)} estrena ${TECHS[e.tech].name}`, body: TECHS[e.tech].joke };
     case 'bombardeo': return e.hit ? { title: `${N(a)} bombardea ${P(e.prov)}`, body: `${e.kill ? `Destruye ${e.kill} ${e.kill === 1 ? 'división' : 'divisiones'}. ` : ''}La provincia produce la mitad este turno.${e.lost ? ` Pierde ${armText('air', e.lost)}.` : ''}` } : { title: `${N(b)} rechaza un bombardeo en ${P(e.prov)}`, body: `Sus cazas llegaron primero.${e.lost ? ` ${N(a)} pierde ${armText('air', e.lost)}.` : ''}` };
     case 'bloqueo': return e.works ? { title: `${N(a)} bloquea los puertos de ${N(b)}`, body: 'Este turno no entra ni sale nada. Las gaviotas también protestan.' } : { title: `${N(b)} rompe el bloqueo de ${N(a)}`, body: `Su flota era mayor.${e.lost ? ` ${N(a)} pierde ${armText('navy', e.lost)}.` : ''}` };

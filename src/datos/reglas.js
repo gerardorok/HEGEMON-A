@@ -36,6 +36,7 @@ export const RULES = {
   foes: { group: 'guerra', cfg: true, auto: true, type: 'opcion', name: 'Guerras a la vez contra ti', def: () => null, when: fights, options: [[null, 'Según la dificultad'], [1, '1'], [2, '2'], [3, '3'], [0, 'Sin tope']], hint: 'Ninguna máquina empieza otra si ya tienes esas.' },
   edge: { group: 'guerra', type: 'opcion', name: 'En el combate pesa más', def: () => 0, when: fights, options: [[-1, 'Defender'], [0, 'Equilibrado'], [1, 'Atacar']], hint: () => `Atacar o defender con un ${Math.round(B.edge * 100)} % más de fuerza.` },
   annex: { group: 'guerra', type: 'opcion', name: 'Ocupación antes de anexionar', def: () => B.annex.turns, when: fights, options: [[1, turns(1)], [2, turns(2)], [4, turns(4)], [6, turns(6)]] },
+  mercs: { group: 'guerra', type: 'si', name: 'Mercenarios históricos', def: () => true, when: fights, hint: 'Solo los contratas tú. Uno por guerra, y cobran nada más que dinero.' },
 
   alliances: { group: 'diplomacia', type: 'opcion', name: 'Alianzas por turno', def: () => B.slots.alianza, options: perTurn.map(([v, t]) => [v, v ? t : 'Ninguna']), hint: 'Las que puede firmar cada país en un mismo turno. No hay tope por partida.' },
   pacts: { group: 'diplomacia', type: 'opcion', name: 'Pactos por turno', def: () => B.slots.pacto, options: perTurn },
