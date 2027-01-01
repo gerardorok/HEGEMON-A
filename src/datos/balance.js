@@ -1,7 +1,8 @@
 /* Todas las cifras de equilibrio del juego. Ninguna regla lleva números escondidos en otro sitio. */
 export const B = {
   seconds: 90,               // segundos por turno
-  startFactor: { escasos: 0.6, normales: 1, abundantes: 1.6 },
+  startFactor: { escasos: 0.6, normales: 1, abundantes: 1.6, lluvia: 3 },
+  edge: 0.15,                // fuerza de más para quien ataca o para quien defiende, si la partida lo pide
 
   /* ── Inversión ── coste = (base + step·nivel) · escala del país · factor del área */
   areas: ['eco', 'mil', 'tec', 'inf', 'dip', 'int'],
@@ -27,7 +28,7 @@ export const B = {
   overextend: 0.03,          // mantenimiento extra por provincia extranjera
   upkeep: 0.5,               // dinero por división y turno
   desertion: 2,              // dinero impagado que hace desertar a una división
-  trade: { flat: 0.5, pair: 0.13, slots: 2, bind: { per: 40, max: 8 } },   // por tratado: flat + pair·√(economía propia · economía del socio)
+  trade: { flat: 0.45, pair: 0.112, slots: 2, bind: { per: 40, max: 8 } },   // por tratado: flat + pair·√(economía propia · economía del socio)
   /* Mercado de recursos: el precio lo mueven las compras y ventas de todos y sube con las guerras */
   market: { price: 1.5, buy: 2, sell: 0.7, limit: 10, min: 0.8, max: 4, flow: 0.012, swing: 0.3, pull: 0.25, war: 0.03 },
   /* Obras por provincia. Lo que dan cada turno: base + per · (recurso, economía o industria de la provincia). eats = recursos que consume una fábrica */
@@ -75,7 +76,7 @@ export const B = {
      Riesgo de que lleguen los refuerzos justos = first|other · (1 − (faltan − 1) / alcance)^curve, según se esté ya en guerra o no y según
      sea o no su frontera más presionada. Medido con «npm run calibrar» sobre miles de ataques en partidas de IA. */
   /* stand = probabilidad de que, en guerra, ordene además resistir a toda costa: cuenta cuando esa orden, sola o con los refuerzos que le llegan, salvaría la provincia */
-  odds: { war: { first: 0.6, other: 0.25 }, peace: { first: 0.21, other: 0.19 }, stand: { first: 0.2, other: 0.1 }, curve: 4, luck: 0.07, fade: 0.18, away: 0.42, min: 0.01, max: 0.98 },
+  odds: { war: { first: 0.55, other: 0.38 }, peace: { first: 0.23, other: 0.17 }, stand: { first: 0.3, other: 0.06 }, curve: 4.6, luck: 0.07, fade: 0.18, away: 0.42, min: 0.01, max: 0.98 },
   /* Probabilidad de perder una provincia que el peor ataque posible sí tomaría: logística de base + edge·ln(ventaja enemiga), más si fue suya,
      menos por cada una que le tiente más y menos aún contra la IA principiante. alert = por debajo de esto se avisa. Mismo método de medida. */
   loss: { base: -2.35, edge: 2.4, home: 0.4, other: 0.65, calm: 1.5, min: 0.4, alert: 0.85 },
@@ -98,7 +99,9 @@ export const B = {
   /* Favores: lo que se puede pedir a un socio, lo que se le queda debiendo y lo que cuesta negarse a devolverlo */
   favor: { wait: 3, debt: 2, trust: 4, refuse: 8, money: 1.5, res: 6, troops: 0.14, level: { dinero: 2, recursos: 2, tropas: 3 } },
   reputation: { start: 60, recover: 1 },
-  slots: { alianza: 3, pacto: 3 },
+  /* Lo que cada país puede firmar en un turno. No hay tope por partida, pero lo que se firma de más vale menos: cada aliado por encima de fit enfría a todos los demás (dilute) y
+     los socios comerciales por encima de trade.slots, y los aliados y pactos por encima de fit, cuentan solo por rest */
+  slots: { alianza: 1, pacto: 2, comercio: 2, fit: 3, dilute: 5, rest: 0.25 },
   truce: 5,
   callTurns: 2,
   drift: 2,
@@ -190,9 +193,9 @@ export const PERSONALITY_ORDER = Object.keys(PERSONALITIES);
    guile = herramientas de presión que usa: 0 solo coaliciones ajenas y préstamos; 1 sanciones, coaliciones y ultimátums; 2 acuerdos secretos y rebeldes · adapt = cuánto cambia de prioridades según cómo le va · bloc = desde qué parte de la meta levanta una coalición
    cabinet = cada cuántos turnos se acuerda de firmar negocios, usar su habilidad y elegir investigación */
 export const DIFFICULTIES = {
-  principiante: { name: 'Principiante', margin: 36, calm: 6, foes: 1, wary: 0.85, rally: { at: 1, max: 1, busy: 0, trust: 40, dare: 0.8 }, advice: true, offers: 2, projects: 1, cabinet: 3, works: 1, ratio: 1.75, maxAttacks: 1, flank: false, mass: false, reserve: 1.2, spend: 0.5, score: 0.35, contain: 0.45, coordinate: false, stand: 0, warDesire: 0.7, guile: 0, adapt: 0.3, bloc: 0.95, hint: 'Prudente y despistada: ataca poco, por un solo lado, y deja dinero sin gastar.' },
-  normal: { name: 'Normal', margin: 32, calm: 4, foes: 2, wary: 0.8, rally: { at: 0.97, max: 2, busy: 0, trust: 45, dare: 0.82 }, advice: true, offers: 2, projects: 1, cabinet: 3, works: 1, ratio: 1.55, maxAttacks: 2, flank: true, mass: false, reserve: 1.1, spend: 0.6, score: 0.5, contain: 0.5, coordinate: false, stand: 1, warDesire: 0.8, guile: 1, adapt: 0.6, bloc: 0.9, hint: 'Juega con sentido común, sanciona y convoca coaliciones, y casi siempre cumple lo que firma.' },
-  experto: { name: 'Experto', margin: 30, calm: 3, foes: 2, wary: 0.72, rally: { at: 0.94, max: 3, busy: 0, trust: 48, dare: 0.84 }, offers: 3, projects: 2, cabinet: 2, works: 1, ratio: 1.4, maxAttacks: 3, flank: true, mass: true, reserve: 1, spend: 0.7, score: 0.72, contain: 0.64, coordinate: false, stand: 2, warDesire: 0.9, guile: 2, adapt: 1, bloc: 0.82, hint: 'Concentra tropas, amenaza con fundamento y conspira si le conviene.' },
+  principiante: { name: 'Principiante', margin: 34, calm: 6, foes: 1, wary: 0.825, rally: { at: 1, max: 1, busy: 0, trust: 40, dare: 0.81 }, advice: true, offers: 2, projects: 1, cabinet: 3, works: 1, ratio: 1.65, maxAttacks: 1, flank: true, mass: false, reserve: 1.15, spend: 0.54, score: 0.42, contain: 0.48, coordinate: false, stand: 1, warDesire: 0.75, guile: 0, adapt: 0.45, bloc: 0.92, hint: 'Prudente y despistada: ataca poco y deja dinero sin gastar.' },
+  normal: { name: 'Normal', margin: 32, calm: 4, foes: 2, wary: 0.785, rally: { at: 0.97, max: 2, busy: 0, trust: 45, dare: 0.825 }, advice: true, offers: 2, projects: 1, cabinet: 3, works: 1, ratio: 1.52, maxAttacks: 2, flank: true, mass: false, reserve: 1.08, spend: 0.62, score: 0.55, contain: 0.53, coordinate: false, stand: 1, warDesire: 0.82, guile: 1, adapt: 0.68, bloc: 0.885, hint: 'Juega con sentido común, sanciona y convoca coaliciones, y casi siempre cumple lo que firma.' },
+  experto: { name: 'Experto', margin: 30, calm: 3, foes: 2, wary: 0.725, rally: { at: 0.94, max: 3, busy: 0, trust: 48, dare: 0.84 }, offers: 3, projects: 2, cabinet: 2, works: 1, ratio: 1.41, maxAttacks: 3, flank: true, mass: true, reserve: 1.01, spend: 0.69, score: 0.7, contain: 0.63, coordinate: false, stand: 2, warDesire: 0.89, guile: 2, adapt: 0.96, bloc: 0.83, hint: 'Concentra tropas, amenaza con fundamento y conspira si le conviene.' },
   extremo: { name: 'Extremo', margin: 29, calm: 2, foes: 3, wary: 0.67, rally: { at: 0.9, max: 4, busy: 1, trust: 52, dare: 0.86 }, offers: 4, projects: 3, cabinet: 2, works: 1, ratio: 1.25, maxAttacks: 4, flank: true, mass: true, reserve: 0.9, spend: 0.8, score: 0.86, contain: 0.78, coordinate: true, stand: 3, warDesire: 1, guile: 3, adapt: 1.3, bloc: 0.75, hint: 'Coordina a sus aliados y huele la debilidad a tres fronteras.' }
 };
 /* Cómo razona cada gobierno de la IA. «gabinete» no es un nivel: es el equipo que aconseja a una persona, siempre igual de bueno juegue donde juegue */

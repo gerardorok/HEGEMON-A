@@ -7,6 +7,7 @@ import {
 import { mod, factor } from './modificadores.js';
 import { nationWorks } from './obras.js';
 import { joined, sanctioned, sanctioners } from './bloques.js';
+import { rule } from '../datos/reglas.js';
 
 const E = B.effects;
 export const provinceYield = (s, pid) => B.yields[legalStatus(s, pid)] * (isDisputed(s, pid) ? B.disputed : 1);
@@ -31,10 +32,17 @@ export const bondLevel = trust => B.bond.levels.filter(x => trust >= x).length;
 export const bond = (s, a, b) => bondLevel(rel(s, a, b).trust);
 
 export const tradePartners = (s, c) => listed(s, 'com' + c, () => others(c).filter(x => rel(s, c, x).trade && s.countries[x].alive));
+/* Cuántos tratados rinden enteros: los mejores. Los demás también dejan dinero, pero solo una parte (B.slots.rest) */
 export const tradeSlots = (s, c) => B.trade.slots + s.countries[c].dev.dip * E.dip.tradeSlots + Math.round(mod(s, c, 'slots'));
+export const weigh = (n, full) => Math.min(n, full) + Math.max(0, n - full) * B.slots.rest;
 /* Lo que deja a c su tratado con x: el tamaño de su mercado por la confianza que se tienen */
 const wealthOf = (s, c) => controlled(s, c).reduce((a, p) => a + PROVINCES[p].eco, 0);
-export const tradeValue = (s, c, x) => (B.trade.flat + B.trade.pair * Math.sqrt(wealthOf(s, c) * wealthOf(s, x))) * B.bond.trade[bond(s, c, x)] * factor(s, c, 'trade') * (s.turn <= s.fair ? B.summit.comercio.factor : 1);
+const rawTrade = (s, c, x) => (B.trade.flat + B.trade.pair * Math.sqrt(wealthOf(s, c) * wealthOf(s, x))) * B.bond.trade[bond(s, c, x)] * factor(s, c, 'trade') * (s.turn <= s.fair ? B.summit.comercio.factor : 1);
+const byWorth = (s, c, list) => list.map(x => ({ x, v: rawTrade(s, c, x) })).sort((a, b) => b.v - a.v || (a.x < b.x ? -1 : 1)), sumUp = (list, full) => list.reduce((a, k, i) => a + k.v * (i < full ? 1 : B.slots.rest), 0);
+const book = (s, c) => listed(s, 'lib' + c, () => byWorth(s, c, tradePartners(s, c)));
+export const tradeIncome = (s, c) => sumUp(book(s, c), tradeSlots(s, c));
+/* Lo que deja un tratado vigente o, si no lo hay, lo que sumaría firmarlo */
+export function tradeValue(s, c, x) { const l = book(s, c), full = tradeSlots(s, c), i = l.findIndex(k => k.x === x); return i >= 0 ? l[i].v * (i < full ? 1 : B.slots.rest) : sumUp(byWorth(s, c, [...l.map(k => k.x), x]), full) - sumUp(l, full); }
 const tolls = (s, c) => { const k = mod(s, c, 'toll'); if (!k) return 0; let n = 0; for (const key in s.relations) if (s.relations[key].trade) n++; return n * k; };
 
 /* Sanciones: cada país que sanciona a x le quita parte de lo que valdría comerciar con él, y paga una fracción. En coalición sale a mitad de precio */
@@ -56,7 +64,7 @@ function report(s, c) {
   const plain = provs.reduce((a, p) => a + PROVINCES[p].eco * provinceYield(s, p), 0) * dev * sf;
   const produce = plain * factor(s, c, 'income', war ? 'incomeWar' : 'incomePeace');
   const w = nationWorks(s, c), growth = (1 + d.tec * E.tec.production + d.inf * E.inf.production) * factor(s, c, 'resources');
-  const trade = tradePartners(s, c).reduce((a, x) => a + tradeValue(s, c, x), 0), toll = tolls(s, c);
+  const trade = tradeIncome(s, c), toll = tolls(s, c);
   const troops = armyOf(s, c), upkeep = troops * upkeepPerTroop(s, c), arms = armsUpkeep(s, c);
   const occupation = occupiedBy(s, c).length * B.occupyCost;
   const land = provs.reduce((a, p) => a + PROVINCES[p].res * provinceYield(s, p), 0) * B.resYield * growth, dug = w.ext * growth;
@@ -124,8 +132,13 @@ export function pay(s, c, n) { const st = s.countries[c], k = Math.max(-st.money
 
 /* ───────── Presión sobre quien va primero ───────── 0 si no lidera o aún no inquieta; 1 si ya está en la meta.
    Usa la clasificación con la que empezó el turno: la que todos ven. */
+/* Si gana quien controle parte del continente, los puntos son ese porcentaje y la meta también: todo lo demás funciona igual. El margen de los rivales encoge en proporción */
+export const byLand = s => rule(s, 'victory') === 'dominio';
+export const marginOf = s => (byLand(s) ? Math.round((s.config.margin || 0) * rule(s, 'share') / 4) : s.config.margin || 0);
+/* Parte del continente que da la victoria por sí sola, o null si en esta partida no cuenta */
+export const domination = s => (rule(s, 'victory') === 'puntos' && rule(s, 'share')) || null;
 /* Meta de un país. En los niveles suaves los rivales de una persona necesitan más puntos que ella: config.margin */
-export const goalOf = (s, c = null) => (c && !s.countries[c].human ? s.config.margin || 0 : 0) + Math.max(Math.min(s.config.goal, B.fall.min), s.config.goal - (s.endless ? 0 : Math.max(0, s.turn - B.fall.from) * B.fall.step));
+export const goalOf = (s, c = null) => (c && !s.countries[c].human ? marginOf(s) : 0) + (byLand(s) ? Math.round(rule(s, 'share') * 100) : Math.max(Math.min(s.config.goal, B.fall.min), s.config.goal - (s.endless || !rule(s, 'fall') ? 0 : Math.max(0, s.turn - rule(s, 'fall')) * B.fall.step)));
 /* Parte de la meta a partir de la que un país empieza a inquietar. A una persona, cada nivel le da más o menos margen antes de que salten las alarmas */
 export const waryOf = (s, c) => (s.countries[c].human && s.config.wary) || B.pressure.from;
 /* Desde dónde se le sanciona y se levantan coaliciones sin que nadie lo vea como un capricho */
@@ -144,6 +157,6 @@ export const pressure = (s, c) => { const f = front(s); return f?.c === c ? f.he
 export function closeness(s, c) {
   if (s.endless || s.over || !s.countries[c].alive) return 0;
   if (c in s.claims) return 1;
-  return Math.min(0.99, Math.max((s.scores[s.turn - 1]?.[c] ?? 0) / goalOf(s, c), mapShare(s, c) / B.domination));
+  return Math.min(0.99, Math.max((s.scores[s.turn - 1]?.[c] ?? 0) / goalOf(s, c), byLand(s) ? 0 : mapShare(s, c) / (domination(s) ?? Infinity)));
 }
 export const mapShare = (s, c) => controlled(s, c).reduce((a, p) => a + PROVINCES[p].eco, 0) / MAP_ECO;

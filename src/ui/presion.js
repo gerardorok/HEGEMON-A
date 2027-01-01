@@ -1,5 +1,6 @@
 /* Presión sin guerra: sanciones, ultimátums y coaliciones contra un país; y el panel Mundo, con la cumbre y lo que pasa entre los demás. */
 import { B } from '../datos/balance.js';
+import { rule } from '../datos/reglas.js';
 import { N, MOTION, WHY, describe } from '../datos/textos.js';
 import { ballots, evaluate, recruits } from '../ia/diplomatico.js';
 import * as M from '../motor/index.js';
@@ -63,7 +64,7 @@ export function summitCard(u) {
 }
 /* Guerras ajenas, con lo que contestaría cada parte si la mediaras tú */
 function wars(u) {
-  const { s, me } = u, near = c => (M.inContact(s, me, c) || M.rel(s, me, c).treaty ? 1 : 0), list = M.alivePairs(s).filter(([a, b]) => M.rel(s, a, b).war).sort((x, y) => near(y[0]) + near(y[1]) - near(x[0]) - near(x[1])), K = B.mediate; if (!list.length) return '<section><h3>Guerras</h3><p class="note">Ninguna. Alguien debe de estar de vacaciones.</p></section>';
+  const { s, me } = u, near = c => (c === me ? 2 : M.inContact(s, me, c) || M.rel(s, me, c).treaty ? 1 : 0), list = M.alivePairs(s).filter(([a, b]) => M.rel(s, a, b).war).sort((x, y) => near(y[0]) + near(y[1]) - near(x[0]) - near(x[1])), K = B.mediate; if (!list.length) return '<section><h3>Guerras</h3><p class="note">Ninguna. Alguien debe de estar de vacaciones.</p></section>';
   const line = ([a, b]) => {
     const own = a === me || b === me, cmd = { t: 'mediar', a, b }, off = own ? 'propia' : M.checkCommand(s, me, cmd), says = off ? [] : (u.memo['media' + a + b] ??= M.reading(s, () => [[a, b], [b, a]].map(([x, y]) => (s.countries[x].human ? 0 : evaluate(s, x, { from: y, to: x, kind: 'paz', terms: { winner: null, by: me } }).score))));
     return `<div class="war2">${flag(a)}<button data-act="country" data-c="${a}">${a === me ? 'Tú' : N(a)}</button><i>contra</i>${flag(b)}<button data-act="country" data-c="${b}">${b === me ? 'Tú' : N(b)}</button>${off ? '' : `<span class="med">${say(Math.min(...says))}${btn('mando', 'Mediar', { data: { o: enc(cmd) } })}</span>`}</div>`;
@@ -73,8 +74,8 @@ function wars(u) {
 }
 export function worldView(u) {
   const { s, me } = u, next = M.nextSummit(s), by = M.sanctioners(s, me), to = M.sanctioned(s, me), r = M.economyReport(s, me), k = s.summit ? null : M.motionFor(s);
-  return `<section><h3>Cumbre continental</h3>${s.summit ? summitCard(u) : `<p>La próxima es ${next - s.turn <= 1 ? 'el turno que viene' : `en el turno ${next}`}. Cada país vota y pesa según su influencia.</p><p class="note">Si fuera hoy, se votaría: ${low(MOTION[k.motion].name(k.target))}.</p>`}</section>
-  <section><h3>Coaliciones</h3>${s.blocs.length ? s.blocs.map(b => blocCard(u, b)).join('') : '<p class="note">No hay ninguna. Para convocar una, entra en un país y abre Presión.</p>'}</section>
+  return `${rule(s, 'summit') ? `<section><h3>Cumbre continental</h3>${s.summit ? summitCard(u) : `<p>La próxima es ${next - s.turn <= 1 ? 'el turno que viene' : `en el turno ${next}`}. Cada país vota y pesa según su influencia.</p><p class="note">Si fuera hoy, se votaría: ${low(MOTION[k.motion].name(k.target))}.</p>`}</section>` : ''}
+  ${rule(s, 'press') ? `<section><h3>Coaliciones</h3>${s.blocs.length ? s.blocs.map(b => blocCard(u, b)).join('') : '<p class="note">No hay ninguna. Para convocar una, entra en un país y abre Presión.</p>'}</section>` : ''}
   ${by.length || to.length ? `<section><h3>Sanciones</h3>${by.length ? `<div class="rels"><span>Te sancionan: pierdes ${nd(r.suffer)} por turno</span>${chips(u, by)}</div>` : ''}${to.length ? `<div class="rels"><span>Sancionas: te cuesta ${nd(r.impose)} por turno</span>${chips(u, to)}</div>` : ''}</section>` : ''}
   ${s.fair > s.turn ? `<section><h3>Feria continental</h3><p>Hasta el turno ${s.fair}, los tratados comerciales rinden ×${nf(B.summit.comercio.factor, 1)}.</p></section>` : ''}${wars(u)}`;
 }

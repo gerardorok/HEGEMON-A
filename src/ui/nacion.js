@@ -1,13 +1,14 @@
 /* Mi país: carácter, habilidad, objetivo secreto, estabilidad y territorio. */
 import { B } from '../datos/balance.js';
 import { NATIONS } from '../datos/naciones.js';
+import { rule, secretsOn } from '../datos/reglas.js';
 import { N, NEED, describe, powerText, secretText } from '../datos/textos.js';
 import * as M from '../motor/index.js';
 import { bar, btn, costText, effects, enc, icon, nd, nf, pips, row, sg, turns } from './piezas.js';
 
 export function character(s, c, level = M.pride(s, c)) {
-  const n = NATIONS[c], P = B.pride;
-  return `<div class="trait ok"><b>${n.good.name}</b>${effects(describe(n.good.mods, P.good[level]))}<small>${n.good.joke}</small></div><div class="trait bad"><b>${n.bad.name}</b>${effects(describe(n.bad.mods, P.bad[level]))}<small>${n.bad.joke}</small></div>`;
+  const n = NATIONS[c], P = B.pride, has = rule(s, 'pride'), card = (x, cls, k) => `<div class="trait ${cls}"><b>${x.name}</b>${effects(describe(x.mods, k))}<small>${x.joke}</small></div>`;
+  return has === 'nada' ? '<p class="note">En esta partida los países no tienen carácter propio.</p>' : `${has === 'desventajas' ? '' : card(n.good, 'ok', P.good[level])}${has === 'ventajas' ? '' : card(n.bad, 'bad', P.bad[level])}`;
 }
 export function abilityCard(u, c) {
   const { s, me } = u, p = NATIONS[c].power, st = s.countries[c], k = M.powerCost(c), mine = c === me;
@@ -27,10 +28,10 @@ export function secretBox(s, c) {
 const CURSE = { sabotaje: 'Sabotaje', bloqueo: 'Bloqueo naval', privatizar: 'Correo privatizado', cumbre: 'Sanción de la cumbre' };
 export function nationView(u) {
   const { s, me } = u, st = s.countries[me], stab = M.stability(s, me), T = M.territory(s, me, M.HOME[me], M.km2), lvl = M.pride(s, me), P = B.pride, next = P.need[lvl + 1], more = next && next - st.techs.length;
-  return `<section><h3>Tu objetivo secreto</h3>${secretBox(s, me)}</section>
-  <section><h3>Tu habilidad</h3>${abilityCard(u, me)}</section>
+  return `${secretsOn(s) ? `<section><h3>Tu objetivo secreto</h3>${secretBox(s, me)}</section>` : ''}
+  ${rule(s, 'powers') ? `<section><h3>Tu habilidad</h3>${abilityCard(u, me)}</section>` : ''}
   <section><h3>Carácter</h3>${character(s, me)}
-    <div class="seal"><span>Sello nacional</span>${pips(lvl, 3)}</div><p class="note">${lvl === 0 ? 'Sin tu capital pierdes la ventaja y la desventaja pesa más. Recupérala.' : more > 0 ? `Con ${more} ${more === 1 ? 'avance más' : 'avances más'}, la ventaja rendirá ×${nf(P.good[lvl + 1], 1)} y la desventaja pesará ×${nf(P.bad[lvl + 1], 2)}. Si pierdes la capital, pierdes la ventaja.` : 'Al máximo: la ventaja casi se duplica y la desventaja pesa la mitad.'}</p></section>
+    ${rule(s, 'pride') === 'nada' ? '' : `<div class="seal"><span>Sello nacional</span>${pips(lvl, 3)}</div><p class="note">${lvl === 0 ? 'Sin tu capital pierdes la ventaja y la desventaja pesa más. Recupérala.' : more > 0 ? `Con ${more} ${more === 1 ? 'avance más' : 'avances más'}, la ventaja rendirá ×${nf(P.good[lvl + 1], 1)} y la desventaja pesará ×${nf(P.bad[lvl + 1], 2)}. Si pierdes la capital, pierdes la ventaja.` : 'Al máximo: la ventaja casi se duplica y la desventaja pesa la mitad.'}</p>`}</section>
   ${st.curses.length ? `<section><h3>Problemas en curso</h3>${st.curses.map(x => `<div class="trait bad"><b>${CURSE[x.name] || x.name}</b>${effects(describe(x.mods))}</div>`).join('')}</section>` : ''}
   <section><h3>Estabilidad <em>${stab.value} %</em></h3>${bar(stab.value, stab.value < 60 ? 'bad' : '')}${stab.parts.map(([k, v]) => row(k, sg(v), v < 0 ? 'bad' : '')).join('') || '<p class="note">El país está tranquilo. Sospechosamente tranquilo.</p>'}</section>
   <section><h3>Territorio</h3>${territoryBar(T)}</section>`;

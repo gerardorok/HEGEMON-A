@@ -1,5 +1,6 @@
 /* Inteligencia: operaciones secretas sin azar. El resultado depende de los dos servicios, y se conoce antes de dar la orden. */
 import { B } from '../datos/balance.js';
+import { rule } from '../datos/reglas.js';
 import { aliveIds, clamp, controlled, emit, rel, remember, round1, sizeOf } from './estado.js';
 import { PROVINCES } from '../datos/provincias.js';
 import { garrisonNeed } from './territorio.js';
@@ -29,7 +30,7 @@ export function opForecast(s, c, op, x) {
   return { skill, guard, margin, result: margin >= O.clean ? 'limpio' : margin >= 0 ? 'descubierto' : 'fallido', stolen, friend: closest(s, x, c), prov: op === 'rebeldes' ? tinder(s, x) : null };
 }
 export function opCheck(s, c, op, x) {
-  if (!OPS.includes(op)) return 'Operación desconocida.';
+  if (!OPS.includes(op)) return 'Operación desconocida.'; if (!rule(s, 'spies')) return 'En esta partida no hay espionaje.';
   if (x === c || !s.countries[x]?.alive) return 'Elige un país.';
   if (op === 'rebeldes' && !tinder(s, x)) return 'No controla tierra ajena que sublevar.';
   if (op === 'informe' && knows(s, c, x) && s.countries[c].intel[x] > s.turn) return 'Ya tienes un informe vigente.';

@@ -1,9 +1,10 @@
-/* El final de la partida: quién intenta impedir una victoria y qué pasa cuando la persona sigue jugando después de ganar. */
+/* El final de la partida: quién intenta impedir una victoria y qué pasa cuando la persona sigue jugando después, gane quien gane. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as M from '../src/motor/index.js';
 import { B, DIFFICULTIES } from '../src/datos/balance.js';
 import { COUNTRY_IDS } from '../src/datos/paises.js';
+import { headline } from '../src/datos/textos.js';
 import { Host } from '../src/partida/anfitrion.js';
 import { resents, volunteers } from '../src/ia/coalicion.js';
 
@@ -45,9 +46,14 @@ test('coalición: también van contra una máquina que está por ganar', () => {
 
 /* ───────── Seguir jugando ───────── */
 const won = (cfg = {}, how = 'hegemonia') => { const h = Host.create({ humans: ['COL'], difficulty: 'normal', ...cfg }); h.finish('COL'); h.resolve(); h.state.over = { winner: 'COL', how, turn: h.state.turn - 1 }; return h; };
-test('seguir: solo quien gana puede seguir, y la partida continúa donde estaba', () => {
+test('seguir: también si gana otro, mientras conserves tu país', () => {
+  const h = won(); h.state.over = { ...h.state.over, winner: 'BRA' }; assert.ok(M.canGoOn(h.state, 'COL')); const g = Host.load(h.save()); assert.ok(g.goOn('COL')); assert.deepEqual([g.state.over, g.state.endless.winner], [null, 'BRA']);
+  for (let i = 0; i < 4; i++) { g.finish('COL'); g.resolve(); assert.equal(g.state.over, null); } assert.match(headline(g.state.log.find(e => e.kind === 'sigue'), 'COL').title, /Brasil ganó/); assert.ok(g.retire('COL')); assert.equal(g.state.over.winner, 'COL'); assert.ok(g.goOn('COL')); assert.equal(g.state.endless.winner, 'BRA');
+  const gone = won(); gone.state.over.winner = 'BRA'; gone.state.countries.COL.alive = false; assert.ok(!gone.goOn('COL'), 'sin país no hay con qué seguir');
+});
+test('seguir: la partida continúa donde estaba', () => {
   const h = won(), t = h.state.turn, land = JSON.stringify(h.state.provinces);
-  assert.ok(!M.canGoOn(h.state, 'VEN')); assert.ok(!h.goOn('VEN')); assert.ok(h.goOn('COL')); assert.ok(!h.goOn('COL'), 'ya está en marcha');
+  assert.ok(h.goOn('COL')); assert.ok(!h.goOn('COL'), 'ya está en marcha');
   assert.equal(h.state.turn, t); assert.equal(h.state.over, null); assert.equal(JSON.stringify(h.state.provinces), land); assert.ok(h.addOrder('COL', { t: 'reclutar', prov: M.CAPITAL.COL, n: 1 }).ok);
   assert.equal(won({}, 'derrota').goOn('COL'), false); assert.equal(won({}, 'ultimo').goOn('COL'), false, 'sin nadie más no hay con quién seguir');
 });

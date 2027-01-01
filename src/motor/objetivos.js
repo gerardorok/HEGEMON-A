@@ -2,7 +2,8 @@
 import { B } from '../datos/balance.js';
 import { PROVINCES, KEYS } from '../datos/provincias.js';
 import { HOME, HOME_ECO, CAPITAL, controlled, controller, aliveIds, allies, rel, emit, once, clone, reading } from './estado.js';
-import { bond, economyReport, goalOf, mapShare } from './economia.js';
+import { rule } from '../datos/reglas.js';
+import { bond, byLand, domination, economyReport, goalOf, lead as near, mapShare } from './economia.js';
 import { mightOf } from './militar.js';
 
 const O = B.objectives;
@@ -46,12 +47,14 @@ export const scoreOf = (s, c) => once(s, 'score' + c, () => score(s, c, leaders(
 function score(s, c, lead) {
   const parts = [];
   if (!s.countries[c].alive) return { total: 0, parts };
-  for (const k in O) {
+  /* Si gana quien controle parte del continente, los puntos son ese porcentaje */
+  if (byLand(s)) { const v = mapShare(s, c); return { total: Math.round(v * 100), parts: [{ k: 'tierra', v, pts: Math.round(v * 100) }] }; }
+  for (const k of rule(s, 'goals')) {
     const v = METRICS[k](s, c), t = tier(v, O[k]);
     parts.push({ k, v, tier: t, next: O[k].tiers[t] ?? null, pts: t ? O[k].pts[t - 1] : 0 });
   }
-  for (const k in lead) if (lead[k].id === c) parts.push({ k: 'lider_' + k, v: lead[k].value, pts: B.leaders[k] });
-  const x = s.countries[c].secret; if (x?.done) parts.push({ k: 'secreto', v: x.done, pts: B.secret });
+  if (rule(s, 'firsts')) for (const k in lead) if (lead[k].id === c) parts.push({ k: 'lider_' + k, v: lead[k].value, pts: B.leaders[k] });
+  const x = s.countries[c].secret; if (x?.done > 0) parts.push({ k: 'secreto', v: x.done, pts: B.secret });
   const lost = HOME[c].filter(p => controller(s, p) !== c).length;
   if (lost) parts.push({ k: 'perdidas', v: lost, pts: -lost * B.lost.province - (controller(s, CAPITAL[c]) !== c ? B.lost.capital : 0) });
   return { total: Math.max(0, parts.reduce((a, p) => a + p.pts, 0)), parts };
@@ -68,7 +71,7 @@ export function ranking(s) {
 }
 
 /* Países que ya están en la meta, con los turnos que les faltan para ganar (contando el que se está jugando) */
-export const claimants = s => Object.keys(s.claims).map(c => ({ c, left: B.hold - (s.turn - 1 - s.claims[c]) })).sort((a, b) => a.left - b.left || (a.c < b.c ? -1 : 1));
+export const claimants = s => Object.keys(s.claims).map(c => ({ c, left: rule(s, 'hold') - (s.turn - 1 - s.claims[c]) })).sort((a, b) => a.left - b.left || (a.c < b.c ? -1 : 1));
 
 export function checkVictory(s) {
   const table = reading(s, () => ranking(s)), top = table[0];
@@ -76,25 +79,28 @@ export function checkVictory(s) {
   const end = (winner, how) => { s.over = { winner, how, turn: s.turn }; emit(s, 'final', 'critica', 3, { who: [winner], how }); };
   if (table.length === 1) return end(top.c, 'ultimo');
   const humans = s.config.humans, gone = humans.length && humans.every(h => !s.countries[h].alive);
-  if (s.endless) return gone ? end(top.c, 'derrota') : undefined;
-  const dom = aliveIds(s).find(c => mapShare(s, c) >= B.domination);
+  /* El límite de turnos solo cierra la partida que se pactó, no lo que se juegue de más */
+  const pact = !s.endless || s.endless.how === 'conquista', late = pact && rule(s, 'limit') && s.turn >= rule(s, 'limit');
+  if (s.endless) return gone ? end(top.c, 'derrota') : late ? end(top.c, 'tiempo') : undefined;
+  const part = domination(s), dom = part && aliveIds(s).find(c => mapShare(s, c) >= part);
   if (dom) return end(dom, 'dominacion');
   /* Cada país que llega a la meta lleva su propia cuenta: que otro lo adelante no se la reinicia */
   const goal = goalOf(s), above = table.filter(r => r.ph >= goalOf(s, r.c));
-  const done = above.find(r => s.turn - s.claims[r.c] >= B.hold);
+  const done = above.find(r => s.turn - s.claims[r.c] >= rule(s, 'hold'));
   if (done) return end(done.c, 'hegemonia');
-  for (const c of Object.keys(s.claims)) if (!above.some(r => r.c === c)) { delete s.claims[c]; emit(s, 'aspirante_cae', 'critica', 2, { who: [c] }); }
-  for (const r of above) if (!(r.c in s.claims)) { s.claims[r.c] = s.turn; emit(s, 'aspirante', 'critica', 3, { who: [r.c], ph: r.ph }); }
-  if (goal > goalOf({ ...s, turn: s.turn + 1 }) && s.turn === B.fall.from) emit(s, 'meta_baja', 'critica', 2, {});
   if (gone) return end(top.c, 'derrota');
+  if (late) return end([...table].sort((a, b) => near(s, b.c, b.ph) - near(s, a.c, a.ph) || table.indexOf(a) - table.indexOf(b))[0].c, 'tiempo');
+  for (const c of Object.keys(s.claims)) if (!above.some(r => r.c === c)) { delete s.claims[c]; emit(s, 'aspirante_cae', 'critica', 2, { who: [c] }); }
+  for (const r of above) if (!(r.c in s.claims)) { s.claims[r.c] = s.turn; emit(s, 'aspirante', 'critica', 3, { who: [r.c], ph: r.ph, land: byLand(s), hold: rule(s, 'hold') }); }
+  if (goal > goalOf({ ...s, turn: s.turn + 1 }) && s.turn === rule(s, 'fall')) emit(s, 'meta_baja', 'critica', 2, {});
 }
 
-/* ───────── Seguir jugando después de ganar ─────────
+/* ───────── Seguir jugando cuando alguien gana ───────── Da igual quién haya ganado: mientras la persona conserve su país, puede seguir.
    Ya no hay meta de puntos ni dominio del mapa: acaba si un país se queda solo en el continente, si la persona desaparece o cuando ella quiera cerrarla */
-export const canGoOn = (s, c) => !!s.over && !['derrota', 'ultimo'].includes(s.over.how) && s.countries[c].alive && s.over.winner === c;
+export const canGoOn = (s, c) => !!s.over && !['derrota', 'ultimo'].includes(s.over.how) && !!s.countries[c]?.alive;
 export function goOn(state) {
-  const s = clone(state); s.endless ??= { since: s.over.turn, how: s.over.how };
-  s.turn = s.over.turn + 1; const c = s.over.winner; if (s.over.how !== 'retiro') emit(s, 'sigue', 'critica', 3, { who: [c] }); s.over = null; s.claims = {}; return s;
+  const s = clone(state); if (!s.endless || s.endless.how === 'conquista') s.endless = { since: s.over.turn, how: s.over.how, winner: s.over.winner };
+  s.turn = s.over.turn + 1; if (s.over.how !== 'retiro') emit(s, 'sigue', 'critica', 3, { who: [s.over.winner] }); s.over = null; s.claims = {}; return s;
 }
 export const canRetire = s => !!s.endless && !s.over;
 export function retire(state, c) { const s = clone(state); s.over = { winner: c, how: 'retiro', turn: s.turn - 1 }; return s; }

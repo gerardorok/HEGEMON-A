@@ -5,8 +5,9 @@ import { Host } from '../src/partida/anfitrion.js';
 import * as M from '../src/motor/index.js';
 import { advise, pending } from '../src/ia/asesor.js';
 import { DIFFICULTIES } from '../src/datos/balance.js';
-import { COUNTRY_IDS } from '../src/datos/paises.js';
+import { COUNTRIES, COUNTRY_IDS } from '../src/datos/paises.js';
 import { PROVINCE_LIST } from '../src/datos/provincias.js';
+import { MODES, toConfig } from '../src/datos/reglas.js';
 import { session } from '../src/ui/sesion.js';
 import { cabinetTitle, cabinetView, matters } from '../src/ui/gabinete.js';
 import { productionView } from '../src/ui/produccion.js';
@@ -41,8 +42,8 @@ function everything(u, part) {
   u.tab = 'pais'; u.sel = null; COUNTRY_IDS.forEach((c, i) => { if (i % 5 !== part && !M.atWar(s, me, c)) return; u.country = c; u.target = null; clean(countryTitle(u), where + ' título ' + c); for (const k of ['trato', 'presion', 'espionaje', 'ficha']) { u.seg.pais = k; clean(countryView(u), `${where} ${c}/${k}`); } });
   u.tab = 'provincia'; u.country = null; PROVINCE_LIST.forEach((p, i) => { if (i % 8 !== part && !(M.controller(s, p.id) === me && i % 2 === part % 2)) return; u.sel = p.id; u.build = p.id; u.resetDraft(); clean(provinceTitle(u), where + ' título ' + p.id); clean(provinceView(u), `${where} ${p.id}`); }); u.sel = u.build = null;
 }
-const game = (me, difficulty, turns) => {
-  const u = open({ humans: [me], difficulty }), h = u.host;
+const game = (me, difficulty, turns, setup = {}) => {
+  const u = open({ humans: [me], difficulty, ...toConfig(setup) }), h = u.host;
   for (let i = 0; i < turns && !u.s.over; i++) {
     everything(u, i % 5);
     for (const p of [...u.s.proposals]) if (p.to === me) {
@@ -58,6 +59,8 @@ const game = (me, difficulty, turns) => {
 test('interfaz: todos los paneles se dibujan sin huecos en una partida tranquila', () => game('PER', 'principiante', 14));
 test('interfaz: también con guerras y sin asesor', () => game('VEN', 'extremo', 18));
 test('interfaz: y en un país pequeño', () => game('SLV', 'normal', 14));
+test('interfaz: y con las reglas de cada partida lista', () => { for (const [i, m] of MODES.entries()) if (Object.keys(m.setup).length) game(['BOL', 'CHL', 'COL', 'CUB', 'ECU', 'ARG'][i], ['normal', 'principiante', 'extremo'][i % 3], 6, m.setup); });
+test('interfaz: y sin nada de lo que se puede quitar', () => game('PRY', 'normal', 6, { goals: [], firsts: false, secrets: false, press: false, summit: false, spies: false, powers: false, techs: [], pride: 'nada', alliances: 0, pacts: 0, trades: 0, limit: 15, share: 0, fall: 0, hold: 1 }));
 test('interfaz: Gabinete enseña cualquier cosa que pida o proponga otro país', () => {
   const u = open({ humans: ['COL'], difficulty: 'normal' }), all = { comercio: {}, pacto: {}, alianza: {}, paz: { winner: null }, dinero: { n: 10 }, recursos: { n: 5 }, tropas: { n: 2, prov: 'col-guajira' }, guerra: { against: 'PER' } }; u.s.proposals = [];
   assert.ok(M.REQUESTS.every(k => k in all)); Object.entries(all).forEach(([kind, terms], i) => u.s.proposals.push({ id: 900 + i, from: ['VEN', 'ECU', 'PAN', 'BRA'][i % 4], to: 'COL', kind, terms, until: 9 }));
@@ -82,4 +85,12 @@ test('interfaz: a quien le falta poco se le dice quién vendrá por él', () => 
   const m = matters(u).find(m => m.title === 'Estás cerca de ganar'); assert.ok(m, 'hay un asunto en el gabinete'); clean(m, 'asunto'); assert.match(m.body, /Venezuela|Brasil|Perú/); assert.doesNotMatch(m.body, /Ecuador/);
   s.claims[me] = 11; sync(u); const a = claimAlert(u, me); clean(a, 'alerta propia'); assert.match(a, /Quién puede atacarte/); assert.match(a, /Confía en ti 10 de 100/); assert.ok(!matters(u).some(m => m.title === 'Estás cerca de ganar'));
   delete s.claims[me]; s.claims.BRA = 11; sync(u); clean(claimAlert(u, 'BRA'), 'alerta ajena');
+});
+test('interfaz: la pestaña Mundo se abre aunque a un país en guerra le quede una sola provincia', () => {
+  const u = open({ humans: ['PRI'], difficulty: 'normal' }); for (const [a, b] of [['DOM', 'PRI'], ['VEN', 'GUY'], ['PER', 'ECU']]) M.declareWar(u.s, a, b); M.HOME.PRI.slice(1).forEach(p => { u.s.provinces[p].occupier = 'DOM'; }); M.invalidateHoldings(u.s); sync(u); u.tab = 'cancilleria'; u.seg.cancilleria = 'mundo';
+  const html = foreignView(u); clean(html, 'mundo'); assert.match(html, /Guerras <em>3<\/em>/); assert.ok(html.indexOf('>Tú</button>') < html.indexOf('Guyana'), 'tu guerra va primero');
+});
+test('interfaz: en la pantalla final, el centro del podio es de quien ganó', () => {
+  const s = Host.create({ humans: ['COL'], difficulty: 'normal' }).state, last = M.ranking(s).at(-1).c; s.over = { winner: last, how: 'hegemonia', turn: 20 };
+  const html = ending(s, 'COL'); clean(html, 'final'); assert.match(html.replace(/<(?!div class="p\d)[^>]*>/g, ' '), new RegExp(`class="p1">\\s*${COUNTRIES[last].name}`)); assert.equal((html.match(/class="p[123]"/g) ?? []).length, 3);
 });

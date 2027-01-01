@@ -1,5 +1,6 @@
 /* Cumbre continental: cada tantos turnos se vota una propuesta que sale de cómo está el mapa. Cada país pesa según su influencia. */
 import { B } from '../datos/balance.js';
+import { rule } from '../datos/reglas.js';
 import { aliveIds, emit, rel, round1 } from './estado.js';
 import { economyReport, nearOf, pay } from './economia.js';
 import { curse } from './modificadores.js';
@@ -21,7 +22,7 @@ export function motionFor(s) {
   return purse;
 }
 export const nextSummit = s => s.turn + (S.every - (s.turn % S.every)) % S.every;
-export function openSummit(s) { s.summit = null; if (s.turn % S.every || aliveIds(s).length < 4) return; s.summit = motionFor(s); emit(s, 'convocatoria', 'diplomatica', 2, { who: s.summit.target ? [s.summit.target] : [], ...s.summit }); }
+export function openSummit(s) { s.summit = null; if (!rule(s, 'summit') || s.turn % S.every || aliveIds(s).length < 4) return; s.summit = motionFor(s); emit(s, 'convocatoria', 'diplomatica', 2, { who: s.summit.target ? [s.summit.target] : [], ...s.summit }); }
 export const voteWeight = (s, c, push = false) => Math.round(S.base + s.countries[c].influence + (push ? S.push.weight - S.push.influence : 0));
 /* Quién pone y quién recibe en el fondo común */
 export function fundSides(s) { const l = aliveIds(s).sort(by(c => economyReport(s, c).gross)); return { rich: l.slice(0, S.fondo.n), poor: l.slice(-S.fondo.n) }; }

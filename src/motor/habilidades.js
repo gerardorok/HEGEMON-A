@@ -1,5 +1,6 @@
 /* Habilidad nacional: condición, coste, efecto, duración y espera. Los datos están en datos/naciones.js. */
 import { NATIONS } from '../datos/naciones.js';
+import { rule } from '../datos/reglas.js';
 import { aliveIds, atWar, enemies, holdsCapital, others, rel, round1, sizeOf, emit, TOUCH } from './estado.js';
 import { boosted, curse } from './modificadores.js';
 import { economyReport, occupiedBy, pay, tradePartners } from './economia.js';
@@ -13,7 +14,7 @@ export const foreignWars = (s, c) => { let n = 0; const ids = aliveIds(s); for (
 
 /* null si se puede usar ahora, o el motivo por el que no */
 export function powerCheck(s, c, target = null) {
-  const p = powerOf(c), [need, n] = p.need || [];
+  const p = powerOf(c), [need, n] = p.need || []; if (!rule(s, 'powers')) return 'En esta partida no hay habilidades nacionales.';
   if (s.turn < s.countries[c].ready) { const k = s.countries[c].ready - s.turn; return `Estará lista en ${k} ${k === 1 ? 'turno' : 'turnos'}.`; }
   if (!holdsCapital(s, c)) return 'Sin la capital no se puede usar.';
   if (need === 'comercio' && tradePartners(s, c).length < n) return `Necesitas ${n} ${n === 1 ? 'tratado comercial' : 'tratados comerciales'}.`;

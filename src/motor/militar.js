@@ -1,5 +1,6 @@
 /* Sistema militar: poder de cada bando, pronóstico y resolución de combates. Sin dados. */
 import { B } from '../datos/balance.js';
+import { rule } from '../datos/reglas.js';
 import { PROVINCES } from '../datos/provincias.js';
 import {
   NEIGHBORS, CAPITAL, coastal, link, controller, controlled, atWar, allied, others, holdsCapital, reach, emit, legalStatus, round1
@@ -50,7 +51,7 @@ export function skies(s, target, A = {}, D = {}, idle = null) {
 /* parts = [{from, n}] · devuelve el poder y los factores que lo explican */
 export function attackPower(s, c, target, parts) {
   const cap = CAPITAL[c], hasCap = controller(s, cap) === c, linked = hasCap ? reach(s, c, cap) : {};
-  const q = quality(s, c) * (1 + s.countries[c].dev.inf * E.inf.logistics) * factor(s, c, 'attack'), sail = Math.min(1, B.sea + mod(s, c, 'landing'));
+  const q = quality(s, c) * (1 + s.countries[c].dev.inf * E.inf.logistics) * (rule(s, 'edge') > 0 ? 1 + B.edge : 1) * factor(s, c, 'attack'), sail = Math.min(1, B.sea + mod(s, c, 'landing'));
   let sum = 0, troops = 0, sea = false, cut = false;
   for (const { from, n } of parts) {
     const l = link(from, target), isolated = !(from in linked);
@@ -67,7 +68,7 @@ export function attackPower(s, c, target, parts) {
 export function defensePower(s, target, { surprise = false, troops = null, against = null, stand = null, landing = false } = {}) {
   const p = s.provinces[target], c = controller(s, target), info = PROVINCES[target];
   const n = troops ?? p.troops, mil = militia(s, target), q = quality(s, c);
-  const terrain = B.terrain[info.terrain], fort = 1 + p.fort * B.fort.bonus * factor(s, c, 'fort'), own = factor(s, c, 'defense', 'def_' + info.terrain, ...(landing ? ['coast'] : []));
+  const terrain = B.terrain[info.terrain], fort = 1 + p.fort * B.fort.bonus * factor(s, c, 'fort'), own = (rule(s, 'edge') < 0 ? 1 + B.edge : 1) * factor(s, c, 'defense', 'def_' + info.terrain, ...(landing ? ['coast'] : []));
   const inf = legalStatus(s, target) === 'nacional' ? 1 + s.countries[c].dev.inf * E.inf.defense : 1;
   const ent = surprise ? 1 : 1 + p.entrench * B.entrench.bonus, hold = (stand ?? p.stand) ? 1 + B.stand : 1;
   let support = 0;

@@ -21,14 +21,19 @@ import { nationView } from './nacion.js';
 import { provinceTitle, provinceView, dangerAlert, holdText, reachArms } from './provincia.js';
 import { nextMatter, race, street, topBar } from './marcador.js';
 import { ending, flagGrid, levels, levelText, pickCard } from './inicio.js';
+import { MODES, clean, full, toConfig } from '../datos/reglas.js';
+import { drop, fromCode, keep, readList, tidyName, toCode } from '../partida/ajustes.js';
+import { editorView, modeNote, modePicker } from './editor.js';
 
 const $ = id => document.getElementById(id);
-const SAVE = 'hegemonia.partida.v1', PREFS = 'hegemonia.opciones.v2', LEARNT = 'hegemonia.defensa.v1', PLAYED = 'hegemonia.partidas.v1';
+const SAVE = 'hegemonia.partida.v1', PREFS = 'hegemonia.opciones.v3', OLD = 'hegemonia.opciones.v2', RULESETS = 'hegemonia.reglas.v1', LEARNT = 'hegemonia.defensa.v1', PLAYED = 'hegemonia.partidas.v1';
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); } catch { /* sin almacenamiento: se juega igual */ } }, del(k) { try { localStorage.removeItem(k); } catch { /* nada */ } } };
 
 const u = session();
-const opt = { difficulty: 'principiante', seconds: B.seconds, activeRivals: COUNTRY_IDS.length, start: 'normales', variant: 0, goal: B.goal, ...store.get(PREFS) };
-if (opt.activeRivals > 10) opt.activeRivals = COUNTRY_IDS.length;      // «Todos», aunque se guardara con menos países
+/* Lo elegido la última vez: dificultad, tipo de partida y sus reglas. mode = id de una partida lista, «=nombre» si es una guardada o «propia» */
+const opt = { difficulty: 'principiante', mode: 'clasica', setup: {}, ...(store.get(PREFS) ?? old()) }; opt.setup = clean(opt.setup); if (!Object.hasOwn(DIFFICULTIES, opt.difficulty)) opt.difficulty = 'principiante';
+function old() { const o = store.get(OLD); if (!o) return null; const setup = clean(o); return { difficulty: o.difficulty ?? 'principiante', mode: Object.keys(setup).length ? 'propia' : 'clasica', setup }; }      // opciones de antes del editor
+const savedRules = () => readList(store.get(RULESETS)), ed = { open: new Set(['victoria']), setup: {}, name: '', code: '', saved: [], me: 'COL' };
 let preview = M.newGame({ humans: ['COL'] }), screen = 'inicio', timer = { left: 0, last: 0, paused: false, hold: false };
 
 /* Banderas: un solo dibujo por país, que comparten la interfaz (por CSS) y el mapa (como imagen) */
@@ -38,23 +43,20 @@ for (const c of COUNTRY_IDS) { const im = new Image(); im.onload = () => { map.f
 window.HEGEMONIA = { u, map, M, radius, get timer() { return timer; } };   // para inspección y pruebas de navegador
 
 /* ───────── Inicio ───────── */
-const OPTIONS = [
-  ['seconds', 'Tiempo por turno', [[60, '1 minuto'], [90, '1 min 30 s'], [120, '2 minutos'], [180, '3 minutos'], [0, 'Sin límite']]],
-  ['activeRivals', 'Rivales con ambición', [[5, '5 vecinos'], [10, '10'], [COUNTRY_IDS.length, 'Todos']]],
-  ['start', 'Recursos iniciales', [['escasos', 'Escasos'], ['normales', 'Normales'], ['abundantes', 'Abundantes']]],
-  ['goal', 'Tu meta', [[55, '55 puntos, corta'], [70, '70 puntos'], [85, '85 puntos, larga']]],
-  ['variant', 'Personalidades de la IA', [[0, 'Clásicas'], ...Array.from({ length: 8 }, (_, i) => [i + 1, 'Reparto ' + (i + 1)])]]
-];
 function choose(c) { u.me = c; $('ficha').innerHTML = pickCard(preview, c); $('jugar').firstElementChild.textContent = `Gobernar ${N(c)}`; map.outline = M.HOME[c]; map.dirty = true; $('banderas').innerHTML = flagGrid(c); }
-function level(k) { opt.difficulty = k; $('niveles').innerHTML = levels(k); $('nivel-nota').innerHTML = levelText(k); store.set(PREFS, opt); }
+function level(k) { opt.difficulty = k; $('niveles').innerHTML = levels(k); $('nivel-nota').innerHTML = levelText(k, full(opt.setup)); store.set(PREFS, opt); }
+/* Tipo de partida: las listas, las guardadas y la propia. Cambia la ficha del país, porque el carácter también es una regla */
+function mode(k, setup) { opt.mode = k; opt.setup = clean(setup); preview = M.newGame({ humans: ['COL'], ...toConfig(opt.setup) }); $('modos').innerHTML = modePicker(opt, savedRules()); $('modo-nota').innerHTML = modeNote(opt); level(opt.difficulty); choose(u.me); }
+const paintEditor = (top = false) => { const b = $('editor').querySelector('.ed-b'), y = top ? 0 : b?.scrollTop ?? 0; $('editor').innerHTML = editorView(ed); $('editor').querySelector('.ed-b').scrollTop = y; };
+function edit(setup) { ed.setup = clean(setup); ed.code = ''; paintEditor(); }
 function showStart() {
   screen = 'inicio'; document.body.dataset.screen = 'inicio'; map.outline = null; map.sel = null; map.targets = null; map.orders = []; map.works = false; map.risks = {};
   $('final').hidden = true; $('inicio').hidden = false; $('eleccion').scrollTop = 0;
-  $('opciones').innerHTML = OPTIONS.map(([k, n, list]) => `<label><span>${n}</span><select id="op-${k}">${list.map(([v, t]) => `<option value="${v}" ${String(opt[k]) === String(v) ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`).join('');
-  level(opt.difficulty);
-  const sv = loadSaved(); $('seguir').hidden = !sv; if (sv) $('seguir').innerHTML = `${flag(sv.state.config.humans[0])}<span>${sv.state.over ? 'Seguir tras la victoria' : 'Continuar'}, turno ${sv.state.over ? sv.state.over.turn + 1 : sv.state.turn}</span>`;
-  map.setMode('politico'); map.setState(preview, null); choose(u.me); pads(); map.focus(Object.keys(PROVINCES), 1.04, true);
+  closeEditor();
+  const sv = loadSaved(); $('seguir').hidden = !sv; if (sv) $('seguir').innerHTML = `${flag(sv.state.config.humans[0])}<span>${sv.state.over ? 'Seguir la partida' : 'Continuar'}, turno ${sv.state.over ? sv.state.over.turn + 1 : sv.state.turn}</span>`;
+  map.setMode('politico'); mode(opt.mode, opt.setup); map.setState(preview, null); pads(); map.focus(Object.keys(PROVINCES), 1.04, true);
 }
+function closeEditor() { $('editor').hidden = true; $('eleccion').inert = false; }
 function loadSaved() { const t = store.get(SAVE); if (!t) return null; try { return Host.load(JSON.stringify(t)); } catch { return null; } }
 function begin(host) {
   u.host = host; u.s = host.state; u.me = host.state.config.humans[0]; u.orders = host.orders[u.me]; Object.assign(u, { sel: null, country: null, tab: 'gabinete', back: null, build: null, seg: { ...SEGMENTS }, folds: new Set(), target: null, draft: { kind: null, parts: {}, arms: {} } });
@@ -114,7 +116,7 @@ function pads() {
   else { const top = Math.max(r('barra').bottom, $('aviso-meta').hidden ? 0 : r('aviso-meta').bottom) + 8; map.pad = wide ? { l: 64, r: u.open ? innerWidth - r('hoja').left + 10 : 14, t: top, b: innerHeight - r('calle').top + 6 } : { l: 8, r: 8, t: top, b: innerHeight - (u.open ? r('hoja').top : r('pie').top) + 6 }; }
 }
 let toastId; function toast(t, bad = false) { const e = $('toast'); e.textContent = t; e.className = bad ? 'bad on' : 'on'; clearTimeout(toastId); toastId = setTimeout(() => (e.className = ''), 3200); }
-const save = () => (u.s.over && !M.canGoOn(u.s, u.me) ? store.del(SAVE) : store.set(SAVE, u.host.save()));      // una victoria se guarda: se puede seguir desde ahí
+const save = () => (u.s.over && !M.canGoOn(u.s, u.me) ? store.del(SAVE) : store.set(SAVE, u.host.save()));      // una partida ganada, por quien sea, se guarda: se puede seguir desde ahí
 function order(o) {
   const r = u.host.addOrder(u.me, o); if (!r.ok) { toast(r.error, true); return false; }
   u.orders = u.host.orders[u.me]; save(); return true;
@@ -243,10 +245,23 @@ const ACT = {
   allnews() { u.allNews = !u.allNews; render(); }, notips() { u.lessons = false; render(); },
   alert(d) { alerts = [d.c]; showAlert(); }, alertok() { alerts.shift(); showAlert(); }, alertgo(d) { alerts.shift(); showAlert(); if (!alerts.length) ACT.country(d); },
   alertdef(d) { alerts.shift(); showAlert(); select(d.p, { fly: true }); },
-  play() { store.set(PREFS, opt); const seed = store.get(PLAYED) || 0; store.set(PLAYED, seed + 1); begin(Host.create({ humans: [u.me], ...opt, seed })); save(); },   // cada partida reparte otros secretos y negocios
+  play() { store.set(PREFS, opt); const seed = store.get(PLAYED) || 0; store.set(PLAYED, seed + 1); begin(Host.create({ humans: [u.me], difficulty: opt.difficulty, seed, ...toConfig(opt.setup) })); save(); },   // cada partida reparte otros secretos y negocios
   choose(d) { choose(d.c); map.focus(M.HOME[d.c], 3); }, level(d) { level(d.k); },
+  /* Partidas a medida */
+  mode(d) { const m = MODES.find(x => x.id === d.k); if (m) mode(m.id, m.setup); }, saved(d) { const x = savedRules().find(x => x.name === d.k); if (x) mode('=' + x.name, x.setup); },
+  editor() { Object.assign(ed, { me: u.me, saved: savedRules(), name: opt.mode[0] === '=' ? opt.mode.slice(1) : '', code: '' }); ed.setup = opt.setup; $('editor').hidden = false; $('eleccion').inert = true; paintEditor(true); $('editor').querySelector('header button').focus({ preventScroll: true }); },
+  closeeditor() { const same = x => JSON.stringify(clean(x.setup)) === JSON.stringify(ed.setup), m = MODES.find(same), x = savedRules().find(same); closeEditor(); mode(x ? '=' + x.name : m ? m.id : 'propia', ed.setup); },
+  rule(d) { edit({ ...full(ed.setup), [d.id]: JSON.parse(decodeURIComponent(d.v)) }); $('editor').querySelector(`[data-id="${d.id}"][aria-checked=true],[data-id="${d.id}"]`)?.focus({ preventScroll: true }); },
+  group(d) { ed.open.has(d.k) ? ed.open.delete(d.k) : ed.open.add(d.k); paintEditor(); }, resetrules() { edit({}); },
+  saverules() { const name = tidyName($('ed-nombre').value); if (!name) { toast('Ponle un nombre primero.', true); return $('ed-nombre').focus(); } store.set(RULESETS, keep(savedRules(), name, ed.setup)); ed.saved = savedRules(); ed.name = name; paintEditor(); toast(`«${name}» guardada en este navegador.`); },
+  loadrules(d) { const x = ed.saved.find(x => x.name === d.k); if (x) { ed.name = x.name; edit(x.setup); } }, droprules(d) { store.set(RULESETS, drop(savedRules(), d.k)); ed.saved = savedRules(); if (ed.name === d.k) ed.name = ''; paintEditor(); toast(`«${d.k}» borrada.`); },
+  async code() {
+    ed.name = tidyName($('ed-nombre').value); ed.code = toCode(ed.name, ed.setup); paintEditor(); const box = $('ed-codigo'); box.focus({ preventScroll: true }); box.select();
+    try { await navigator.clipboard.writeText(ed.code); toast('Código copiado.'); } catch { toast('Cópialo del recuadro.'); }
+  },
+  paste() { const x = fromCode($('ed-pegar').value); if (!x) return toast('Ese código no es de una partida de Hegemonía.', true); ed.name = x.name; edit(x.setup); toast(`Cargada: «${x.name}». Guárdala si quieres conservarla.`); },
   resume() { const h = loadSaved(); if (h) { h.goOn(h.state.config.humans[0]); begin(h); } },
-  /* Después de ganar: seguir sin meta y cerrarla cuando se quiera */
+  /* Cuando alguien gana: seguir sin meta y cerrarla cuando se quiera */
   goon() { clearInterval(replay); if (!u.host.goOn(u.me)) return; begin(u.host); save(); toast('Sin meta: conquista el continente o ciérrala desde el menú.'); },
   retire() { $('menu').hidden = true; if (timer.hold || !u.host.retire(u.me)) return; u.s = u.host.state; u.orders = []; render(); showEnd(); },
   again() { clearInterval(replay); showStart(); }, replay: playHistory,
@@ -261,14 +276,19 @@ function heed(t, quiet = false) {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) { if (!$('menu').hidden) $('menu').hidden = true; return; }
   if (b.disabled) return;
-  if (b.dataset.confirm && armed !== b) { armed = b; b.classList.add('armed'); b.firstElementChild.textContent = b.dataset.confirm; setTimeout(() => { if (armed === b) { armed = null; if (b.isConnected) render(); } }, 4000); return; }
+  if (b.dataset.confirm && armed !== b) { armed = b; b.classList.add('armed'); b.firstElementChild.textContent = b.dataset.confirm; setTimeout(() => { if (armed === b) { armed = null; if (b.isConnected) screen === 'inicio' ? $('editor').hidden || paintEditor() : render(); } }, 4000); return; }
   armed = null; ACT[b.dataset.act]?.(b.dataset);
 });
-$('opciones').addEventListener('change', e => { const k = e.target.id.slice(3), v = e.target.value; opt[k] = isNaN(v) ? v : +v; store.set(PREFS, opt); });
+$('editor').addEventListener('change', e => {
+  const c = e.target.dataset.nation, v = e.target.value; if (e.target.id === 'ed-nombre') ed.name = tidyName(v); if (!c) return;
+  const k = { ...ed.setup.countries?.[c] }; if (e.target.dataset.k === 'role') { delete k.role; delete k.difficulty; if (v) k[v === 'neutral' ? 'role' : 'difficulty'] = v; } else if (v) k.personality = v; else delete k.personality;
+  edit({ ...full(ed.setup), countries: { ...ed.setup.countries, [c]: k } });
+});
 $('cuerpo').addEventListener('change', e => { const k = { blanco: 'target', presa: 'prey' }[e.target.id]; if (k) { u[k] = e.target.value; render(); } });
 $('linea').addEventListener('input', e => { clearInterval(replay); historyAt(+e.target.value); });
 addEventListener('resize', () => { screen === 'final' ? finalPads() : pads(); if (screen !== 'juego') map.focus(Object.keys(PROVINCES), 1.04, true); else if (screen === 'juego') render(); });
 addEventListener('keydown', e => {
+  if (screen === 'inicio' && e.key === 'Escape' && !$('editor').hidden) return ACT.closeeditor();
   if (timer.hold) { if (e.key === 'Escape' && !$('alerta').hidden) ACT.alertok(); return; }
   if (e.target.matches('input,select') || screen !== 'juego' || e.ctrlKey || e.metaKey) return;
   const tabs = ['gabinete', 'produccion', 'hacienda', 'desarrollo', 'defensa', 'cancilleria', 'hegemonia'];

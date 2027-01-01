@@ -1,6 +1,7 @@
 /* Presión sin guerra: sanciones, coaliciones con nombre y ultimátums. Todo lo que amenaza tiene un coste si no se cumple. */
 import { B } from '../datos/balance.js';
 import { blocName } from '../datos/temperamentos.js';
+import { rule } from '../datos/reglas.js';
 import { allied, aliveIds, atWar, clamp, emit, enemies, others, rel, remember, round1, sizeOf, inContact } from './estado.js';
 import { closeness, foreignHeld, nearOf, pay, pressure } from './economia.js';
 import { blocAgainst, blocOf, joined, sanctions } from './bloques.js';
@@ -14,7 +15,9 @@ export function grievance(s, c, x) {
   if (danger(s, x) >= nearOf(s, x)) return 'amenaza'; if (s.countries[x].reputation < B.sanction.low) return 'reputacion';
   return foreignHeld(s, x).some(p => s.provinces[p].occupier === x) ? 'ocupacion' : atWar(s, c, x) || enemies(s, x).some(e => allied(s, c, e)) ? 'guerra' : null;
 }
+const OFF = 'En esta partida no hay sanciones, coaliciones ni ultimátums.';
 export function sanctionCheck(s, c, x, orders = []) {
+  if (!rule(s, 'press')) return OFF;
   if (c === x || !s.countries[x]?.alive) return 'Elige un país.';
   const r = rel(s, c, x), mine = others(c).filter(y => s.countries[y].alive && rel(s, c, y).sanc[c]).length + orders.filter(o => o.t === 'sancionar').length;
   if (r.treaty) return 'Hay un tratado firmado: primero habría que romperlo.';
@@ -35,6 +38,7 @@ export function lift(s, c, x, quiet = false) { const r = rel(s, c, x); if (!r.sa
 /* ───────── Coaliciones ───────── */
 const tied = (s, c, x) => rel(s, c, x).treaty;
 export function foundCheck(s, c, x) {
+  if (!rule(s, 'press')) return OFF;
   if (c === x || !s.countries[x]?.alive) return 'Elige un país.';
   if (blocOf(s, c)) return `Ya formas parte de una coalición: ${blocOf(s, c).name}.`;
   if (blocAgainst(s, x)) return `Ya existe una: ${blocAgainst(s, x).name}.`;
@@ -87,7 +91,7 @@ export const demandSum = (s, a, b) => Math.round(Math.min(s.countries[b].money *
 /* De 1 a 0: lo en serio que se toma el mundo sus amenazas. Cada farol resta */
 export const credit = (s, c) => Math.max(0, 1 - B.ultimatum.bluff * s.countries[c].bluffs);
 export function demandCheck(s, a, b, terms = {}) {
-  const r = rel(s, a, b), x = terms.against;
+  const r = rel(s, a, b), x = terms.against; if (!rule(s, 'press')) return OFF;
   if (r.treaty) return 'No se amenaza a quien tiene un tratado contigo.';
   const no = warCheck(s, a, b); if (no) return no;
   if (!inContact(s, a, b)) return 'Le queda lejos: nadie se lo creería.';

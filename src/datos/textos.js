@@ -18,7 +18,7 @@ export const AREA = {
   mil: { name: 'Ejército', does: '+7 % de combate, −5 % de mantenimiento', joke: 'Las botas nuevas también desfilan.' },
   tec: { name: 'Tecnología', does: '+5 % de ingresos y de combate, +6 % de producción', joke: 'Ahora el trámite se cae en línea.' },
   inf: { name: 'Infraestructura', does: '+12 % de capacidad, +1 de alcance, mejor defensa', joke: 'La autopista se inaugura por cuarta vez.' },
-  dip: { name: 'Diplomacia', does: '+0,7 de influencia por turno, +1 tratado comercial, más confianza', joke: 'Más embajadas, más canapés.' },
+  dip: { name: 'Diplomacia', does: '+0,7 de influencia por turno, +1 tratado comercial a pleno rendimiento, más confianza', joke: 'Más embajadas, más canapés.' },
   int: { name: 'Inteligencia', does: '+1 en espionaje y +1 en contraespionaje', joke: 'El presupuesto es secreto. También para el ministro.' }
 };
 
@@ -27,7 +27,7 @@ const pct = v => `${v > 0 ? '+' : '−'}${String(Math.round(Math.abs(v) * 1000) 
 const md = (text, good = 1, f = pct) => ({ text: v => `${f(v)} ${text}`, good });
 export const MODS = {
   income: md('de ingresos propios'), incomePeace: md('de ingresos mientras estés en paz'), incomeWar: md('de ingresos si estás en guerra'), trade: md('en lo que dejan los tratados comerciales'),
-  toll: { text: v => `cobras ${String(Math.round(v * 100) / 100).replace('.', ',')} de dinero por cada tratado comercial del continente`, good: 1 }, slots: md('tratados comerciales', 1, num), alliance: md('alianza a la vez', 1, num),
+  toll: { text: v => `cobras ${String(Math.round(v * 100) / 100).replace('.', ',')} de dinero por cada tratado comercial del continente`, good: 1 }, slots: md('tratado comercial por turno y a pleno rendimiento', 1, num), alliance: md('alianza por turno y sin que pese a las demás', 1, num),
   capacity: md('de capacidad industrial'), resources: md('de producción de recursos'), sell: md('en el precio al vender recursos'), stability: md('de estabilidad', 1, num), influence: md('de influencia por turno'),
   upkeep: md('de mantenimiento militar', -1), recruit: md('en el coste de reclutar', -1), hardware: md('en el coste de aviones y barcos', -1), invest: md('en el coste de invertir', -1), research: md('en el coste de investigar', -1), annex: md('en el coste de anexionar', -1),
   trust: md('en la rapidez para ganarte confianzas'), shame: md('de reputación perdida al faltar a tu palabra', -1), support: md('de apoyo entre aliados al defender'),
@@ -126,23 +126,29 @@ export const OBJECTIVE = {
   coalicion: { name: 'Gran coalición', does: 'Alianzas de 4 turnos o más con nivel de confianza alto', fmt: v => String(v) },
   secreto: { name: 'Objetivo secreto cumplido' },
   lider_ingresos: { name: 'Primera economía' }, lider_ejercito: { name: 'Primer ejército' }, lider_tecnologia: { name: 'Primera en tecnología' }, lider_influencia: { name: 'Primera en influencia' },
-  perdidas: { name: 'Territorio nacional perdido' }
+  perdidas: { name: 'Territorio nacional perdido' }, tierra: { name: 'Riqueza que controla' }
 };
 /* Cómo se le quita cada fuente de puntos a quien está por ganar */
 export const STOP = {
   crecimiento: 'Ocúpale provincias ricas o corta tu comercio con él.', vanguardia: 'Investiga tú también: puntúa su ventaja sobre la media. Un sabotaje lo retrasa.',
-  expansion: 'Recupera o libera lo que conquistó.', llaves: 'Quítale una de las llaves del mapa.', influencia: 'Baja si pierde tratados o reputación.',
+  tierra: 'Quítale provincias, mejor las ricas.', expansion: 'Recupera o libera lo que conquistó.', llaves: 'Quítale una de las llaves del mapa.', influencia: 'Baja si pierde tratados o reputación.',
   coalicion: 'Siembra discordia entre él y sus aliados.', secreto: 'Eso ya no se lo quita nadie. Ve por lo demás.', lider_ingresos: 'Gana más que él, o hazle ganar menos.',
   lider_ejercito: 'Ten más fuerza por tierra, mar y aire, o destrúyele la suya.', lider_tecnologia: 'Iguálalo: con empate, nadie puntúa.', lider_influencia: 'Supera su influencia con tratados y diplomacia.'
 };
 export const ENDING = {
-  hegemonia: 'Alcanzó la meta de hegemonía y la sostuvo.', dominacion: 'Controla el 40 % de la riqueza del continente.',
-  ultimo: 'No queda nadie más en pie.', derrota: 'Tu país se quedó sin territorio.', retiro: 'Ganó, siguió jugando y terminó cuando quiso, que es otra forma de mandar.'
+  hegemonia: 'Alcanzó la meta de hegemonía y la sostuvo.', dominacion: 'Controla tanta riqueza del continente que ya no queda nada que discutir.', tiempo: 'Iba por delante cuando se acabaron los turnos.',
+  ultimo: 'No queda nadie más en pie.', derrota: 'Tu país se quedó sin territorio.', retiro: 'Siguió jugando y terminó cuando quiso, que es otra forma de mandar.'
 };
 
 /* Reglas de cada nivel, con sus números */
 const few = n => ['ninguna', 'una', 'dos', 'tres', 'cuatro', 'cinco'][n] ?? n;
-export const levelHelp = d => `tus rivales necesitan ${d.margin} puntos más que tú para ganar, no te declaran la guerra en los ${d.calm} primeros turnos y no la empiezan si ya tienes ${few(d.foes)}${d.foes > 1 ? ' abiertas' : ' abierta'}. Se inquietan cuando llevas el ${Math.round(d.wary * 100)} % de tu meta y, si estás a punto de ganar, hasta ${few(d.rally.max).replace('una', 'uno')} más ${d.rally.max > 1 ? 'pueden' : 'puede'} atacarte si no se ${d.rally.max > 1 ? 'fían' : 'fía'} de ti.`;
+/* r = reglas de la partida: lo que no pinta nada en ella no se cuenta */
+export function levelHelp(d, r = { victory: 'puntos', war: true }) {
+  const race = r.victory !== 'conquista', more = race && d.margin ? r.victory === 'dominio' ? `tus rivales tienen que controlar un ${Math.round(d.margin * r.share / 4)} % más que tú para ganar` : `tus rivales necesitan ${d.margin} puntos más que tú para ganar` : '';
+  const calm = r.war && d.calm ? `no te declaran la guerra en los ${d.calm} primeros turnos` : '', cap = r.war && d.foes ? `no la empiezan si ya tienes ${few(d.foes)}${d.foes > 1 ? ' abiertas' : ' abierta'}` : '', list = [more, calm, calm ? cap : cap.replace('no la empiezan', 'no te declaran la guerra')].filter(Boolean);
+  const rush = `hasta ${few(d.rally.max).replace('una', 'uno')} más ${d.rally.max > 1 ? 'pueden' : 'puede'} atacarte si no se ${d.rally.max > 1 ? 'fían' : 'fía'} de ti`;
+  return `${list.length ? list.slice(0, -1).join(', ') + (list.length > 1 ? ' y ' : '') + list.at(-1) : 'nadie te da ventaja'}.${race ? ` Se inquietan cuando llevas el ${Math.round(d.wary * 100)} % de tu meta${r.war ? ` y, si estás a punto de ganar, ${rush}` : ''}.` : ''}`;
+}
 /* Condiciones de paz desde el punto de vista de quien lee */
 export function peaceTerms(terms, me, other) {
   const by = terms?.by ? `Media ${N(terms.by)}. ` : ''; if (!terms?.winner) return `${by}Paz blanca: cada uno devuelve lo que ocupa.`;
@@ -230,9 +236,9 @@ export function headline(e, me) {
     case 'cumbre': return { title: `La cumbre ${e.ok ? 'aprueba' : 'rechaza'}: ${MOTION[e.motion].name(a).replace(/^./, x => x.toLowerCase())}`, body: `${e.yes} a favor y ${e.no} en contra. ${!e.ok ? 'Hubo más canapés que acuerdos.' : e.motion === 'fondo' ? `Se reparten ${cn(e.n)} de dinero entre ${many(e.poor.map(N))}.` : e.motion === 'tregua' ? `Nadie empieza una guerra hasta el turno ${e.until}.` : MOTION[e.motion].does}` };
     case 'desercion': return { title: `Desertan ${e.n} divisiones de ${N(a)}`, body: 'No había con qué pagarles. El patriotismo tampoco acepta vales.' };
     case 'inversion': return { title: `${AREA[e.area].name} sube al nivel ${e.level}`, body: AREA[e.area].joke };
-    case 'aspirante': return { title: a === me ? `Llegaste a la meta con ${e.ph} puntos` : `${N(a)} llega a la meta con ${e.ph} puntos`, body: a === me ? `Si los mantienes ${B.hold} turnos, ganas la partida. El continente acaba de aprenderse tu nombre.` : `Si los mantiene ${B.hold} turnos, gana la partida. Las embajadas no duermen.` };
+    case 'aspirante': return { title: `${a === me ? 'Llegaste' : `${N(a)} llega`} a la meta con ${e.land ? `el ${e.ph} % del continente` : `${e.ph} puntos`}`, body: (n => (a === me ? `Si aguantas ${n}, ganas la partida. El continente acaba de aprenderse tu nombre.` : `Si aguanta ${n}, gana la partida. Las embajadas no duermen.`))((e.hold ?? B.hold) === 1 ? 'un turno más' : `${e.hold ?? B.hold} turnos`) };
     case 'aspirante_cae': return { title: a === me ? 'Bajaste de la meta' : `${N(a)} baja de la meta`, body: a === me ? 'La cuenta vuelve a empezar cuando la alcances otra vez.' : 'Su cuenta atrás se detiene. El continente respira y vuelve a conspirar.' };
-    case 'sigue': return { title: `${N(a)} ganó y no piensa irse`, body: 'Ya no hay meta de puntos. El resto del continente cancela el brindis y revisa sus fronteras.' };
+    case 'sigue': return a === me ? { title: `${N(a)} ganó y no piensa irse`, body: 'Ya no hay meta de puntos. El resto del continente cancela el brindis y revisa sus fronteras.' } : { title: `${N(a)} ganó, pero nadie se va a su casa`, body: 'Ya no hay meta de puntos. El trofeo está entregado; el continente, no.' };
     case 'final': return { title: `${N(a)} gana la partida`, body: ENDING[e.how] };
     default: return { title: e.kind, body: '' };
   }

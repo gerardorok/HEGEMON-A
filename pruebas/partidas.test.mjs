@@ -8,7 +8,6 @@ import { B, DIFFICULTIES } from '../src/datos/balance.js';
 import { PROVINCE_LIST } from '../src/datos/provincias.js';
 import { COUNTRY_IDS } from '../src/datos/paises.js';
 import { TECHS } from '../src/datos/tecnologias.js';
-import { play as rehearse } from '../herramientas/calibrar.mjs';
 
 /* Comprobaciones que deben cumplirse en cualquier estado de cualquier partida */
 function invariants(s) {
@@ -18,7 +17,7 @@ function invariants(s) {
     assert.ok(Number.isFinite(k.influence) && k.reputation >= 0 && k.reputation <= 100);
     for (const a of B.areas) assert.ok(k.dev[a] >= 0 && k.dev[a] <= B.maxLevel);
     assert.equal(k.alive, M.controlled(s, c).length > 0);
-    assert.ok(M.allies(s, c).length <= M.allianceSlots(s, c));
+    for (const k of ['alianza', 'pacto', 'comercio']) assert.ok(M.signedNow(s, c, k) <= M.quota(s, c, k));
     assert.ok(Number.isInteger(k.air) && k.air >= 0 && Number.isInteger(k.navy) && k.navy >= 0, `${c}: aire ${k.air}, mar ${k.navy}`);
     assert.ok(k.deals.length <= B.deals.active && k.curses.every(x => x.until >= s.turn));
     for (const t of k.techs) { const x = TECHS[t]; assert.ok(x && (t === x.base || (k.techs.includes(x.base) && !k.techs.includes(M.rivalTech(t)))), `${c}: ${t} sin requisitos`); }
@@ -77,18 +76,4 @@ test('dos humanos: la partida espera a ambos y las ofertas entre ellos se respon
   assert.equal(h.command('ARG', { t: 'responder', id: r.proposal.id, accept: true }).ok, false, 'solo contesta el destinatario');
   assert.ok(h.command('CHL', { t: 'responder', id: r.proposal.id, accept: true }).ok);
   assert.equal(M.rel(h.state, 'ARG', 'CHL').treaty, 'pacto');
-});
-test('los porcentajes anunciados al atacar y al defender se cumplen en partidas reales', () => {
-  const rows = [['normal', 4], ['experto', 11]].flatMap(([difficulty, variant]) => rehearse({ difficulty, variant }, { war: 1, peace: 12, siege: 1 }));
-  const attacks = rows.filter(r => !r.siege), sieges = rows.filter(r => r.siege && !r.sneak), sneak = rows.filter(r => r.sneak);
-  const check = (name, l, margin) => {
-    const said = l.reduce((a, r) => a + r.odds, 0) / l.length, real = l.reduce((a, r) => a + r.win, 0) / l.length;
-    assert.ok(l.length > 30, `${name}: muestra corta (${l.length})`); assert.ok(Math.abs(said - real) < margin, `${name}: anunciado ${said.toFixed(2)}, real ${real.toFixed(2)} en ${l.length}`);
-    return real;
-  };
-  const low = check('casi perdidos', attacks.filter(r => r.odds < 0.2), 0.05), mid = check('dudosos', attacks.filter(r => r.odds >= 0.2 && r.odds < 0.8), 0.15), high = check('casi seguros', attacks.filter(r => r.odds >= 0.8), 0.1);
-  assert.ok(low < mid && mid < high);
-  const safe = sieges.filter(r => r.odds >= 1); assert.ok(safe.length > 30 && safe.every(r => r.win), 'lo que está a salvo no cae ante un enemigo conocido');
-  assert.ok(sneak.length < 0.05 * sieges.length, 'perder una provincia por una guerra nueva es raro');
-  const weak = check('defensas flojas', sieges.filter(r => r.odds < 0.85), 0.15), firm = check('defensas firmes', sieges.filter(r => r.odds >= 0.85 && r.odds < 1), 0.1); assert.ok(weak < firm);
 });

@@ -10,6 +10,8 @@ import { evaluate } from '../ia/diplomatico.js';
 import { PREFERS, covet, reveals } from '../ia/postura.js';
 import * as M from '../motor/index.js';
 import { bar, btn, costText, enc, flag, fold, icon, listOf, low, mood, nd, nf, pc, pips, row, seg, sg, turns } from './piezas.js';
+import { NO_LIMIT, rule, secretsOn } from '../datos/reglas.js';
+import { worth } from './hegemonia.js';
 import { ask, offer } from './tratos.js';
 import { pressView, worldView } from './presion.js';
 import { abilityCard, character, territoryBar } from './nacion.js';
@@ -27,6 +29,11 @@ function wouldSign(u, c) {
     return out;
   })());
 }
+/* Lo que queda por firmar este turno y cuántos tratados rinden enteros. El cupo se renueva cada turno: no hay tope por partida */
+function pactNote(s, me) {
+  const one = (k, label) => { const q = M.quota(s, me, k), n = M.signedNow(s, me, k); return q ? `<div class="${q < NO_LIMIT && n >= q ? 'full' : ''}"><b>${q < NO_LIMIT ? `${n} de ${q}` : 'Sin límite'}</b><span>${label}</span></div>` : ''; }, boxes = one('alianza', 'alianzas') + one('pacto', 'pactos') + one('comercio', 'comercio'), full = M.tradeSlots(s, me), fit = M.allianceFit(s, me), part = pc(B.slots.rest);
+  return `${boxes ? `<h3>Firmado este turno</h3><div class="quota">${boxes}</div>` : ''}<p class="note">${boxes ? 'El cupo se renueva cada turno. ' : ''}Tus ${full} mejores tratados comerciales rinden enteros y los demás, el ${part}. Diplomacia sube ese número. Con más de ${fit} aliados, la confianza de todos ellos baja.</p>`;
+}
 export function foreignView(u) {
   const { s, me } = u, live = M.others(me).filter(c => s.countries[c].alive), near = c => M.inContact(s, me, c), rel = c => M.rel(s, me, c), view = u.seg.cancilleria;
   const tied = live.filter(c => rel(c).treaty || rel(c).trade), foes = M.enemies(s, me), list = view === 'vecinos' ? live.filter(c => near(c) || foes.includes(c)) : view === 'socios' ? tied : live;
@@ -38,19 +45,20 @@ export function foreignView(u) {
   };
   const nav = seg(u, 'cancilleria', [['vecinos', 'Vecinos'], ['socios', 'Socios', tied.length], ['todos', 'Todos'], ['mundo', 'Mundo', s.summit && !u.orders.some(o => o.t === 'votar') ? '!' : '']]); if (view === 'mundo') return nav + worldView(u);
   return `${nav}<section>
-    <p class="note">${view === 'socios' ? `Alianzas ${M.allies(s, me).length} de ${M.allianceSlots(s, me)} · tratados comerciales ${M.tradePartners(s, me).length} de ${M.tradeSlots(s, me)}.` : 'La barra es la confianza mutua. Si aparece «Proponer», hoy ese gobierno diría que sí. Toca un país para ver todo lo demás.'}</p>
+    ${view === 'socios' ? pactNote(s, me) : '<p class="note">La barra es la confianza mutua. Si aparece «Proponer», hoy ese gobierno diría que sí. Toca un país para ver todo lo demás.</p>'}
     <div class="lands">${list.sort((a, b) => rank(b) - rank(a) || N(a).localeCompare(N(b))).map(line).join('') || '<p class="note">Todavía no tienes tratados. Empieza por el comercio: casi nadie dice que no al dinero.</p>'}</div></section>`;
 }
 
 export const countryOf = u => u.country ?? (u.sel ? M.controller(u.s, u.sel) : u.me);
 export function countryTitle(u) {
   const { s } = u, c = countryOf(u), alive = s.countries[c].alive, pos = M.ranking(s).findIndex(x => x.c === c) + 1;
-  return { title: N(c), flag: c, sub: alive ? NATIONS[c].spec : 'Sin territorio. Su gobierno sigue en el exilio', tags: alive ? [`${pos}.º con ${s.endless ? `${M.controlled(s, c).length} provincias` : `${M.scoreOf(s, c).total} puntos`}`] : [] };
+  return { title: N(c), flag: c, sub: alive ? NATIONS[c].spec : 'Sin territorio. Su gobierno sigue en el exilio', tags: alive ? [`${pos}.º con ${worth(s, M.ranking(s)[pos - 1])}`] : [] };
 }
 export function countryView(u) {
   const { s, me } = u, c = countryOf(u); if (!s.countries[c].alive) return exile(u, c);
+  const tabs = [['trato', 'Trato'], rule(s, 'press') && ['presion', 'Presión'], rule(s, 'spies') && ['espionaje', 'Espías'], ['ficha', 'Ficha']].filter(Boolean); if (!tabs.some(t => t[0] === u.seg.pais)) u.seg.pais = 'trato';
   const view = c === me ? 'ficha' : u.seg.pais;
-  return `${c === me ? '' : seg(u, 'pais', [['trato', 'Trato'], ['presion', 'Presión'], ['espionaje', 'Espías'], ['ficha', 'Ficha']])}${{ trato: deal, presion: pressView, espionaje: spying, ficha: file }[view](u, c)}`;
+  return `${c === me ? '' : seg(u, 'pais', tabs)}${{ trato: deal, presion: pressView, espionaje: spying, ficha: file }[view](u, c)}`;
 }
 
 /* Un país sin territorio: quién se quedó con sus provincias */
@@ -87,7 +95,7 @@ function deal(u, c) {
       <p class="note">${ally ? '' : 'Tropas y guerra solo se le piden a un aliado. '}Cada ayuda es un favor que tendrás que devolver.</p></section>` : ''}
     <section><h3>${r.treaty === 'alianza' && r.trade ? 'Cuidar la relación' : 'Acordar'}</h3>${r.trade ? '' : ask(u, c, 'comercio', 'Tratado comercial', { sub: `${sg(M.tradeValue(s, me, c), 1)} de dinero por turno, más con más confianza` })}${r.treaty ? '' : ask(u, c, 'pacto', 'Pacto de no agresión', { sub: 'Romperlo cuesta reputación' })}${ally ? '' : ask(u, c, 'alianza', 'Alianza', { sub: 'Defensa mutua, tropas y ayuda' })}
     ${plot(u, c)}
-    ${P.target ? btn('order', `Usar ${P.name}`, { data: { o: enc({ t: 'habilidad', target: c }) }, off: M.checkOrder(s, me, { t: 'habilidad', target: c }, orders), sub: costText(M.powerCost(me)) }) : ''}</section>
+    ${P.target && rule(s, 'powers') ? btn('order', `Usar ${P.name}`, { data: { o: enc({ t: 'habilidad', target: c }) }, off: M.checkOrder(s, me, { t: 'habilidad', target: c }, orders), sub: costText(M.powerCost(me)) }) : ''}</section>
     ${money(u, c, iOwe)}${mediate(u, c)}
     <section><h3>Romper</h3><div class="acts">${r.treaty ? btn('order', `Romper ${ally ? 'alianza' : 'pacto'}`, { data: { o: enc({ t: 'romper', target: c, kind: r.treaty }) }, off: M.checkOrder(s, me, { t: 'romper', target: c, kind: r.treaty }, orders), confirm: '¿Romperlo? Confirmar' }) : ''}${r.trade ? btn('order', 'Cortar el comercio', { data: { o: enc({ t: 'romper', target: c, kind: 'comercio' }) }, off: M.checkOrder(s, me, { t: 'romper', target: c, kind: 'comercio' }, orders), confirm: '¿Cortarlo? Confirmar' }) : ''}
     ${btn('order', declared ? 'Guerra ordenada' : 'Declarar la guerra', { cls: 'war', data: { o: enc({ t: 'guerra', target: c }) }, off: declared ? 'Está en tus órdenes' : M.checkOrder(s, me, { t: 'guerra', target: c }, orders), confirm: r.treaty ? '¿Traicionarlo? Confirmar' : '¿Guerra? Confirmar' })}</div>${M.pressure(s, c) > 0.15 ? '<p class="note">Va primero: declararle la guerra te cuesta menos reputación.</p>' : ''}</section>`}`;
@@ -125,7 +133,7 @@ const PLAN = new Set(['guerra', 'atacar', 'espiar', 'bombardeo', 'bloqueo', 'rom
 function spying(u, c) {
   const { s, me, orders } = u, st = s.countries[c], know = M.informed(s, me, c), done = orders.find(o => o.t === 'espiar'), K = B.ops;
   const secrets = know ? `<section><h3>Lo que sabes</h3><p class="note">Tu informe vale hasta el turno ${s.countries[me].intel[c]}.</p>${row('Dinero', nd(st.money))}${row('Recursos', nd(st.res))}${row('Investiga', st.study ? `${TECHS[st.study.id].name}, ${turns(st.study.left)}` : 'Nada')}
-    <h4 class="sub">Objetivo secreto</h4><p>${st.secret.done ? 'Ya lo cumplió.' : `${secretText(st.secret)}. Lleva ${nd(M.secretProgress(s, c)[0])} de ${nd(M.secretProgress(s, c)[1])}.`}</p>
+    ${secretsOn(s) ? `<h4 class="sub">Objetivo secreto</h4><p>${st.secret.done ? 'Ya lo cumplió.' : `${secretText(st.secret)}. Lleva ${nd(M.secretProgress(s, c)[0])} de ${nd(M.secretProgress(s, c)[1])}.`}</p>` : ''}
     ${M.plotsOf(s, c).map(p => `<p class="${p.target === me ? 'alertline' : 'lead1'}">Acuerdo secreto con ${N(M.partner(p, c))}: atacar los dos a ${p.target === me ? 'tu país' : N(p.target)} antes de que acabe el turno ${p.until}.</p>`).join('')}
     <h4 class="sub">Lo que planea para este turno</h4>${(l => (l.length ? `<ul class="plan">${l.slice(0, 8).map(o => `<li class="${o.target === me || (o.to && M.controller(s, o.to) === me) ? 'bad' : ''}">${orderText(o)}</li>`).join('')}</ul><p class="note">Puede cambiar si tú cambias algo.</p>` : '<p class="note">Nada que te deba quitar el sueño.</p>'))(u.plan(c).filter(o => PLAN.has(o.t)))}</section>` : '';
   const op = id => {
@@ -140,7 +148,7 @@ function spying(u, c) {
 /* ───────── Ficha ───────── */
 function file(u, c) {
   const { s, me } = u, k = COUNTRIES[c], st = s.countries[c], r = M.economyReport(s, c), t = M.territory(s, c, M.HOME[c], M.km2), ai = st.ai;
-  return `<section>${character(s, c)}${c === me ? '' : abilityCard(u, c)}</section>
+  return `<section>${character(s, c)}${c === me || !rule(s, 'powers') ? '' : abilityCard(u, c)}</section>
   <section><h3>Situación</h3><div class="facts">${row('Ingresos', `${nf(r.gross)} por turno`)}${row('Divisiones', r.troops)}${row('Aviación y flota', `${armText('air', st.air)}, ${armText('navy', st.navy)}`)}
     ${row('Estabilidad', `${r.stability} %`, r.stability < 60 ? 'bad' : '')}${row('Reputación', `${nf(st.reputation)} de 100`)}${row('Influencia', `${nf(st.influence)} (${sg(M.influenceGain(s, c), 1)})`)}</div>
     <div class="devs">${B.areas.map(a => `<div>${icon(a)}<span>${AREA[a].name}</span>${pips(st.dev[a], B.maxLevel)}</div>`).join('')}</div>${st.techs.length ? `<p class="note"><b>Avances:</b> ${listOf(st.techs.map(x => TECHS[x].name))}.</p>` : ''}</section>

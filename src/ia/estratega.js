@@ -1,5 +1,6 @@
 /* IA · decide las órdenes del turno: guerra, ofensivas, movimientos, tropas e inversión. */
 import { B } from '../datos/balance.js';
+import { rule } from '../datos/reglas.js';
 import { PROVINCES, KEYS } from '../datos/provincias.js';
 import { COUNTRIES } from '../datos/paises.js';
 import * as M from '../motor/index.js';
@@ -75,11 +76,12 @@ export function warDesire(ctx, x) {
   if (M.allied(s, me, x) && P.loyalty >= 0.8) return -9;
   const busy = ctx.foes.reduce((a, c) => a + power(c), 0);
   const ratio = Math.min(2.2, Math.max(0, power(me) * 0.72 - busy * 0.6) / resistanceOf(ctx, x));
-  const tier = M.scoreOf(s, me).parts.find(p => p.k === 'expansion').tier;
+  const tier = M.scoreOf(s, me).parts.find(p => p.k === 'expansion')?.tier ?? 3;
   let v = (ratio - 1.05) * 0.75 * P.agg * D.warDesire;
   v += (52 - r.trust) / 90 + (COUNTRIES[me].rivals.includes(x) ? 0.07 : 0);
   v += D.score * 0.1 * P.agg * (tier < 3 ? 1 : 0);
-  if ([...ctx.contact[x]].some(p => KEYS[p])) v += 0.1 * D.score * P.agg;
+  if (M.byLand(s) || s.endless?.how === 'conquista') v += 0.18 * D.score * P.agg;                 // solo cuenta la tierra
+  if (rule(s, 'goals').includes('llaves') && [...ctx.contact[x]].some(p => KEYS[p])) v += 0.1 * D.score * P.agg;
   if (x === ctx.leader && ctx.heat) v += ctx.heat * (0.7 + Math.min(0.3, 0.1 * M.enemies(s, x).length));       // al líder se le caen encima, y más si otros ya empezaron
   const aim = st.secret.done ? null : st.secret;
   if (aim && D.score >= 0.6) { if (aim.id === 'siesta' || aim.id === 'cuartel') v -= 0.25; if (aim.t === x && aim.id === 'rival') v += 0.2; if (aim.id === 'llave' && ctx.contact[x].has(aim.p)) v += 0.4; }
@@ -216,7 +218,7 @@ function spend(ctx) {
   const war = foes.length > 0 || orders.some(o => o.t === 'guerra');
 
   /* Reserva para anexionar en cuanto se cumpla el plazo */
-  const soon = provs.filter(p => s.provinces[p].occupier === me && s.turn - s.provinces[p].since >= B.annex.turns - 1 && !orders.some(o => o.prov === p)).reduce((a, p) => a + M.annexCost(s, me, p), 0);
+  const soon = provs.filter(p => s.provinces[p].occupier === me && s.turn - s.provinces[p].since >= rule(s, 'annex') - 1 && !orders.some(o => o.prov === p)).reduce((a, p) => a + M.annexCost(s, me, p), 0);
   const purse = () => (bud().money - soon) - st.money * (1 - D.spend);
 
   /* Ejército deseado: el mayor entre su tradición y lo que exige la amenaza */
@@ -257,11 +259,11 @@ function spend(ctx) {
   const phValue = 3.2 * size * D.score, produce = eco.produce / (1 + st.dev.eco * 0.12 + st.dev.tec * 0.05);
   const alive = M.aliveIds(s), pad = B.objectives.influencia.pad;
   const infGain = M.influenceGain(s, me), infEnd = pad + alive.reduce((a, c) => a + s.countries[c].influence + M.influenceGain(s, c) * left, 0) / alive.length;
-  const infPts = extra => progress('influencia', (st.influence + pad + (infGain + extra) * left) / infEnd);
+  const infPts = extra => progress(s, 'influencia', (st.influence + pad + (infGain + extra) * left) / infEnd);
   const lead = M.METRICS.vanguardia(s, me);
   const value = {
     eco: 0.12 * produce * left * 0.85 + growthBonus(ctx) * phValue,
-    tec: 0.05 * produce * left + eco.troops * 0.25 + (progress('vanguardia', lead + 0.95) - progress('vanguardia', lead)) * phValue + size * 2,
+    tec: 0.05 * produce * left + eco.troops * 0.25 + (progress(s, 'vanguardia', lead + 0.95) - progress(s, 'vanguardia', lead)) * phValue + size * 2,
     mil: eco.troops * (war ? 0.75 : 0.35) + 2 * size,
     inf: M.capacity(s, me) * 0.8 + eco.res * 0.3 + size * 2,
     dip: (infPts(B.effects.dip.influence) - infPts(0)) * phValue + 4 * size,
@@ -282,7 +284,8 @@ function spend(ctx) {
   if (extra >= 3 && (s.market.price >= B.market.price * 0.75 || extra > 20)) give({ t: 'vender', n: Math.min(B.market.limit, extra) });
 }
 /* Puntos de un objetivo interpolados entre niveles: mide cuánto acerca cada paso aunque no complete el siguiente */
-function progress(k, v) {
+function progress(s, k, v) {
+  if (M.byLand(s) || !rule(s, 'goals').includes(k)) return 0;
   const o = B.objectives[k], t = [k === 'vanguardia' ? -0.8 : 0.8, ...o.tiers], p = [0, ...o.pts];
   if (v <= t[0]) return 0;
   for (let i = 1; i < t.length; i++) if (v < t[i]) return p[i - 1] + (p[i] - p[i - 1]) * (v - t[i - 1]) / (t[i] - t[i - 1]);
@@ -291,5 +294,5 @@ function progress(k, v) {
 /* Puntos que acerca un nivel más de economía */
 function growthBonus({ s, me }) {
   const p = M.scoreOf(s, me).parts.find(x => x.k === 'crecimiento');
-  return p.next ? Math.min(10, 10 * 0.12 / Math.max(0.12, p.next - p.v)) : 0;
+  return p?.next ? Math.min(10, 10 * 0.12 / Math.max(0.12, p.next - p.v)) : 0;
 }

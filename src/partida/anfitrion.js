@@ -27,6 +27,7 @@ export class Host {
       if (!st.ai) continue;
       for (const cmd of M.reading(s, () => initiatives(s, c))) {
         if (cmd.t !== 'proponer') { this.command(c, cmd); continue; }
+        if (M.checkCommand(s, c, cmd)) continue;                                // otro acuerdo de esta misma ronda ya lo impide: lo intentará más adelante
         const human = s.countries[cmd.to].human;
         if (human && cmd.kind === 'ultimatum' && s.proposals.some(p => p.to === cmd.to && p.kind === 'ultimatum')) continue;      // de uno en uno
         if (human && cmd.kind !== 'paz' && cmd.kind !== 'ultimatum' && (offers[cmd.to] = (offers[cmd.to] || 0) + 1) > MAX_HUMAN_OFFERS) continue;
@@ -96,7 +97,7 @@ export class Host {
     this.openTurn();
     return r;
   }
-  /* Quien gana puede seguir jugando sin meta, cerrar la partida cuando quiera y volver a retomarla */
+  /* Gane quien gane, la persona puede seguir jugando sin meta, cerrar la partida cuando quiera y volver a retomarla */
   goOn(c) { if (!M.canGoOn(this.state, c)) return false; this.state = M.goOn(this.state); this.openTurn(); return true; }
   retire(c) { if (!M.canRetire(this.state)) return false; this.state = M.retire(this.state, c); this.orders = {}; return true; }
   save() { return JSON.stringify({ state: this.state, orders: this.orders }); }

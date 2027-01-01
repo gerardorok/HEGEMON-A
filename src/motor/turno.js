@@ -4,7 +4,7 @@ import { COUNTRY_IDS, } from '../datos/paises.js';
 import { clone, createGame, controller, emit, aliveIds, reading, round1 } from './estado.js';
 import { economyReport, collect, marketTick } from './economia.js';
 import { sanitize, orderCost } from './ordenes.js';
-import { declareWar, breakTreaty, diplomacyTick } from './diplomacia.js';
+import { declareWar, breakTreaty, diplomacyTick, warCheck } from './diplomacia.js';
 import { resolveBattles, bombard, blockade, assigned, ARMS } from './militar.js';
 import { applyPower } from './habilidades.js';
 import { startStudy, studyTick } from './investigacion.js';
@@ -40,7 +40,7 @@ export function resolveTurn(prev, ordersBy) {
   each('sancionar', (c, o) => { if (!sanctionCheck(s, c, o.target)) sanction(s, c, o.target); });
   const surprises = new Set();
   each('guerra', (c, o) => {
-    if (atWar(s, c, o.target)) return;
+    if (atWar(s, c, o.target) || (s.countries[c].ai && warCheck(s, c, o.target))) return;      // otra declaración de este mismo turno ya llenó el cupo de guerras contra esa persona
     const surprise = plan[c].some(a => a.t === 'atacar' && controller(s, a.to) === o.target);
     declareWar(s, c, o.target, { surprise });
     if (surprise) surprises.add(c + '>' + o.target);

@@ -36,6 +36,7 @@ export function evaluate(s, me, offer, ctx = look(s, me)) {
     add('Confianza', r.trust - 67);
     add('Carácter', P.sociable);
     add('Ya tiene aliados', -9 * ctx.friends.length);
+    add('Le promete a demasiados', -8 * Math.max(0, M.allies(s, x).length - M.allianceFit(s, x) + 1));
     add('Enemigos comunes', 14 * M.enemies(s, x).filter(e => M.atWar(s, me, e)).length);
     add('Guerras ajenas', -9 * M.enemies(s, x).filter(e => !M.atWar(s, me, e)).length);
     if (force > 1.2) add('Un aliado fuerte conviene', 6);
@@ -52,6 +53,8 @@ export function evaluate(s, me, offer, ctx = look(s, me)) {
   } else if (offer.kind === 'comercio') {
     add('Confianza', r.trust - 38);
     add('Carácter', P.sociable * 0.8 + (P.eco - 1) * 12);
+    add('Ya comercia con muchos', -8 * Math.max(0, M.tradePartners(s, me).length - M.tradeSlots(s, me) + 1));
+    add('Un socio más entre muchos', -5 * Math.max(0, M.tradePartners(s, x).length - M.tradeSlots(s, x)));
     if (st.secret.id === 'feria' && !st.secret.done) add('Colecciona tratados', 10);
   }
   if (ctx.rush.has(x)) add('Está por ganar la partida', -45); else if (x === ctx.leader && ctx.heat > 0.1) add(s.endless ? 'Ya manda en medio continente' : 'Va ganando la partida', -8 - 26 * ctx.heat);
@@ -202,7 +205,7 @@ export function initiatives(s, me) {
       const friend = COUNTRIES[me].friends.includes(x) || COUNTRIES[x].friends.includes(me);
       const useful = near || friend || (!ctx.friends.length && a > 5) || M.enemies(s, x).some(e => ctx.foes.includes(e)) || (danger && M.TOUCH[x].includes(danger));
       /* Le falta poco para fiarse: se le puede ganar con ayuda económica */
-      if (useful && a < 0 && a > -14 && ctx.wealth > 1.3 && ctx.friends.length < M.allianceSlots(s, me) && !M.treatyCheck(s, me, x, 'alianza') && (!courted || a > courted.a)) courted = { x, a };
+      if (useful && a < 0 && a > -14 && ctx.wealth > 1.3 && ctx.friends.length < M.allianceFit(s, me) && !M.treatyCheck(s, me, x, 'alianza') && (!courted || a > courted.a)) courted = { x, a };
       if (a >= 0 && useful) push(x, 'alianza', 30 + a * 0.5 + (P.dip - 1) * 14 + (D.coordinate ? 8 : 0) + (st.secret.id === 'aliados' && !st.secret.done ? 14 : 0));
       const p = evaluate(s, me, { from: x, to: me, kind: 'pacto' }, ctx).score;
       if (p >= 0 && near && ctx.power(x) > ctx.power(me) * 0.55) push(x, 'pacto', 24 + p * 0.3 + (x === danger ? 14 : 0));

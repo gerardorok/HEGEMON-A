@@ -2,8 +2,10 @@
 import { B } from '../datos/balance.js';
 import { PROVINCES } from '../datos/provincias.js';
 import { rel, relKey, others, atWar, allied, allies, aliveIds, clamp, emit, inContact, armyOf, controlled, controller, CAPITAL, NEIGHBORS, round1, sizeOf, remember, enemies, listed, reading } from './estado.js';
-import { tradePartners, tradeSlots, foreignHeld, aidAmount, bond, pressure, front, closeness, economyReport, tradeValue } from './economia.js';
+import { tradePartners, tradeSlots, weigh, foreignHeld, aidAmount, bond, pressure, front, closeness, economyReport, tradeValue } from './economia.js';
 import { mod, factor } from './modificadores.js';
+import { rule, NO_LIMIT } from '../datos/reglas.js';
+import { COUNTRIES } from '../datos/paises.js';
 import { census, settle } from './territorio.js';
 import { blocAgainst, blocOf, joined, mates, sanctions, sworn } from './bloques.js';
 import { defy, demandCheck, demandReady, demandSent, enter, found, foundCheck, giveIn, joinCheck, leave, lift, pressureTick } from './presion.js';
@@ -19,7 +21,17 @@ export const changeReputation = (s, c, v) => { const st = s.countries[c]; st.rep
 export const REQUESTS = ['dinero', 'recursos', 'tropas', 'guerra'];
 export const owes = (s, a, b) => Math.max(0, rel(s, a, b).favor * (a < b ? 1 : -1));
 const favorDone = (s, giver, taker) => { const r = rel(s, giver, taker); r.favor = clamp(r.favor + (taker < giver ? 1 : -1), -3, 3); s.countries[giver].stats.aid++; };
-export const allianceSlots = (s, c) => B.slots.alianza + Math.round(mod(s, c, 'alliance'));
+/* ───────── Cupo por turno ───────── Cada país firma lo que le quepa en el turno; al siguiente vuelve a empezar de cero */
+const QUOTA = { alianza: ['alliances', 'alliance', 'alianzas'], pacto: ['pacts', null, 'pactos'], comercio: ['trades', 'slots', 'tratados comerciales'] };
+export const quota = (s, c, kind) => { const [id, extra] = QUOTA[kind], n = rule(s, id); return n && n < NO_LIMIT ? n + (extra ? Math.max(0, Math.round(mod(s, c, extra))) : 0) : n; };
+export const signedNow = (s, c, kind) => s.countries[c].signed?.[kind] || 0;
+function quotaCheck(s, a, b, kind) {
+  if (!rule(s, QUOTA[kind][0])) return `En esta partida no hay ${QUOTA[kind][2]}.`;
+  const full = [a, b].find(x => signedNow(s, x, kind) >= quota(s, x, kind)); return full ? `${COUNTRIES[full].name} ya firmó ${kind === 'alianza' ? 'las alianzas' : 'los ' + QUOTA[kind][2]} que le caben este turno.` : null;
+}
+/* Aliados que un país puede tener sin que ninguno se sienta uno más */
+export const allianceFit = (s, c) => B.slots.fit + Math.round(mod(s, c, 'alliance'));
+const crowd = (s, c) => Math.max(0, allies(s, c).length - allianceFit(s, c));
 /* Lo que x puede dar si se le pide */
 export function favorAmount(s, x, kind) {
   const st = s.countries[x], F = B.favor;
@@ -81,16 +93,15 @@ export function treatyCheck(s, a, b, kind, terms = {}) {
   if (sanctions(s, a, b) && !r.sanc[a]) return 'Lo impide la coalición contra él.'; if (sanctions(s, b, a) && !r.sanc[b]) return 'Lo impide la coalición contra ti.';
   if (kind === 'comercio') {
     if (r.trade) return 'Ya hay un tratado comercial.';
-    for (const x of [a, b]) if (tradePartners(s, x).length >= tradeSlots(s, x)) return 'Uno de los dos no admite más tratados comerciales.';
-    return null;
+    return quotaCheck(s, a, b, kind);
   }
   if (kind === 'pacto') {
     if (r.treaty) return 'Ya hay un acuerdo de seguridad.';
-    return [a, b].some(x => pacts(s, x).length >= B.slots.pacto) ? 'Uno de los dos ya tiene el máximo de pactos.' : null;
+    return quotaCheck(s, a, b, kind);
   }
   if (kind === 'alianza') {
     if (r.treaty === 'alianza') return 'Ya son aliados.';
-    for (const x of [a, b]) if (allies(s, x).length >= allianceSlots(s, x)) return 'Uno de los dos ya tiene el máximo de alianzas.';
+    const full = quotaCheck(s, a, b, kind); if (full) return full;
     const clash = others(a).find(x => (atWar(s, a, x) && allied(s, b, x)) || (atWar(s, b, x) && allied(s, a, x)));
     return clash ? 'Uno está en guerra con un aliado del otro.' : null;
   }
@@ -124,6 +135,7 @@ export function sign(s, a, b, kind, terms = {}) {
     favorDone(s, b, a); addTrust(s, a, b, B.favor.trust);
     emit(s, 'favor', 'diplomatica', 2, { who: [b, a], what: kind, n: got, prov }); return;
   }
+  for (const x of [a, b]) (s.countries[x].signed ??= {})[kind] = signedNow(s, x, kind) + 1;
   lift(s, a, b, true); lift(s, b, a, true);                       // firmar algo levanta las sanciones entre los dos
   if (kind === 'comercio') { r.trade = true; addTrust(s, a, b, 6); }
   else { r.treaty = kind; r.since = s.turn; addTrust(s, a, b, kind === 'alianza' ? 12 : 6); }
@@ -176,6 +188,7 @@ function shield(s, c, x) {
 }
 export function warCheck(s, c, x) {
   if (c === x || !s.countries[x]?.alive) return 'Ese país no existe ya.';
+  if (!rule(s, 'war')) return 'En esta partida nadie puede declarar la guerra.';
   const r = rel(s, c, x);
   if (r.war) return 'Ya están en guerra.';
   if (s.turn < r.truceUntil) return `Hay tregua hasta el turno ${r.truceUntil}.`;
@@ -196,7 +209,7 @@ export function diplomacyTick(s) {
   s.calls = s.calls.filter(k => s.turn < k.until && atWar(s, k.by, k.against));
   /* Un ultimátum sin respuesta es un no */
   for (const p of s.proposals) if (p.kind === 'ultimatum' && s.turn >= p.until && !demandCheck(s, p.from, p.to, p.terms)) defy(s, p.from, p.to, p.terms);
-  commitmentsTick(s); pressureTick(s);
+  commitmentsTick(s); pressureTick(s); for (const c in s.countries) s.countries[c].signed = {};
   s.proposals = s.proposals.filter(p => s.turn < p.until && !treatyCheck(s, p.from, p.to, p.kind, p.terms));
 
   const ids = aliveIds(s);
@@ -220,7 +233,7 @@ export function diplomacyTick(s) {
 export function trustGoal(s, a, b, threat = null, lead = front(s), gross = null) {
   const r = rel(s, a, b), ca = s.countries[a], cb = s.countries[b], th = x => (threat ? threat[x] : foreignHeld(s, x).length), parts = [], add = (why, v) => { if (v) parts.push([why, v]); };
   add('Historia común', r.base);
-  if (r.treaty) { add(r.treaty === 'alianza' ? 'Alianza' : 'Pacto', r.treaty === 'alianza' ? 22 : 10); add('Turnos cumpliendo lo firmado', Math.min(B.bond.years.max, (s.turn - r.since) * B.bond.years[r.treaty])); }
+  if (r.treaty) { add(r.treaty === 'alianza' ? 'Alianza' : 'Pacto', r.treaty === 'alianza' ? 22 : 10); add('Turnos cumpliendo lo firmado', Math.min(B.bond.years.max, (s.turn - r.since) * B.bond.years[r.treaty])); if (r.treaty === 'alianza') add('Aliados de más', -B.slots.dilute * (crowd(s, a) + crowd(s, b))); }
   if (r.trade) { add('Comercio', 10); add('Dependencia económica', Math.round(Math.min(B.trade.bind.max, dependence(s, a, b, gross) * B.trade.bind.per) * 10) / 10); }
   const foes = enemies(s, a).filter(x => atWar(s, b, x)).length; if (foes && !r.war) add('Enemigos en común', Math.min(10, foes * 5));
   if (mates(s, a, b)) add('Misma coalición', B.bloc.trust); if (sanctions(s, a, b) || sanctions(s, b, a)) add('Sanciones', -B.sanction.goal);
@@ -232,7 +245,7 @@ export function trustGoal(s, a, b, threat = null, lead = front(s), gross = null)
 export const dependence = (s, a, b, gross = null) => { const own = c => Math.max(1, gross ? gross[c] : economyReport(s, c).gross); return rel(s, a, b).trade ? Math.max(tradeValue(s, a, b) / own(a), tradeValue(s, b, a) / own(b)) : 0; };
 export function influenceGain(s, c) {
   const st = s.countries[c], I = B.influence;
-  return Math.round((I.base + st.dev.dip * T.influence + allies(s, c).length * I.alianza + tradePartners(s, c).length * I.comercio + pacts(s, c).length * I.pacto) * (st.reputation / 60) * factor(s, c, 'influence') * 10) / 10;
+  return Math.round((I.base + st.dev.dip * T.influence + weigh(allies(s, c).length, allianceFit(s, c)) * I.alianza + weigh(tradePartners(s, c).length, tradeSlots(s, c)) * I.comercio + weigh(pacts(s, c).length, B.slots.fit) * I.pacto) * (st.reputation / 60) * factor(s, c, 'influence') * 10) / 10;
 }
 
 /* ───────── Mandos inmediatos: se aplican durante la planificación ───────── */

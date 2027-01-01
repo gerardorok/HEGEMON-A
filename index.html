@@ -16,9 +16,10 @@
     <section><h2>Elige país</h2><div id="banderas"></div></section>
     <section><h2>Dificultad</h2><div id="niveles" role="radiogroup" aria-label="Dificultad"></div><p id="nivel-nota" class="note"></p></section>
     <section id="ficha"></section>
-    <section><details><summary>Más opciones de partida</summary><div id="opciones"></div></details></section>
+    <section id="partida"><h2>Partida</h2><div id="modos" class="chips" role="radiogroup" aria-label="Tipo de partida"></div><div id="modo-nota"></div><button class="b" data-act="editor"><span>Cambiar las reglas</span></button></section>
     <div id="salida"><button class="b go" id="jugar" data-act="play"><span>Gobernar</span></button><button class="b" id="seguir" data-act="resume" hidden></button></div>
   </div>
+  <section id="editor" aria-label="Editor de partidas" hidden></section>
 </main>
 
 <header id="barra"><div id="caja"></div><div id="carrera"></div><div id="tiempo"><button id="pausa" data-act="pause" aria-label="Pausar el reloj" data-i="reloj"><b>1:30</b></button><button data-act="menu" aria-label="Menú" data-i="menu"></button></div></header>

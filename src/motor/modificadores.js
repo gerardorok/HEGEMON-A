@@ -3,6 +3,7 @@
 import { B } from '../datos/balance.js';
 import { NATIONS } from '../datos/naciones.js';
 import { TECHS } from '../datos/tecnologias.js';
+import { rule } from '../datos/reglas.js';
 import { CAPITAL, controller } from './estado.js';
 
 const memo = new WeakMap();
@@ -16,7 +17,7 @@ export function mods(s, c) {
   const sig = s.turn * 65536 + st.techs.length * 1024 + cursed * 16 + level * 2 + on, hit = memo.get(st);
   if (hit?.sig === sig) return hit.m;
   const m = {}, add = (o, k = 1) => { for (const x in o) m[x] = (m[x] || 0) + o[x] * k; }, nat = NATIONS[c];
-  add(nat.good.mods, B.pride.good[level]); add(nat.bad.mods, B.pride.bad[level]);
+  const has = rule(s, 'pride'); if (has === 'todo' || has === 'ventajas') add(nat.good.mods, B.pride.good[level]); if (has === 'todo' || has === 'desventajas') add(nat.bad.mods, B.pride.bad[level]);
   for (const t of st.techs) add(TECHS[t].mods);
   if (on && nat.power.mods) add(nat.power.mods);
   for (const k of st.curses) if (s.turn <= k.until) add(k.mods);

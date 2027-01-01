@@ -49,11 +49,16 @@ export function play({ difficulty, variant }, every) {
   return rows;
 }
 
-if (!isMainThread) parentPort.postMessage(workerData.flatMap(j => play(j)));
+/* Juega varias partidas a la vez, una por núcleo */
+export async function rehearse(jobs, every) {
+  const cores = Math.min(os.availableParallelism(), jobs.length);
+  return (await Promise.all(Array.from({ length: cores }, (_, i) => new Promise((ok, no) => { const w = new Worker(fileURLToPath(import.meta.url), { workerData: { jobs: jobs.filter((_, k) => k % cores === i), every } }); w.on('message', ok); w.on('error', no); })))).flat();
+}
+
+if (!isMainThread) { if (workerData?.jobs) parentPort.postMessage(workerData.jobs.flatMap(j => play(j, workerData.every))); }
 else if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const n = +(process.argv[2] || 9), from = +(process.argv[3] || 0), jobs = Object.keys(DIFFICULTIES).flatMap(difficulty => Array.from({ length: n }, (_, i) => ({ difficulty, variant: from + i })));
-  const cores = Math.min(os.availableParallelism(), jobs.length);
-  const R = (await Promise.all(Array.from({ length: cores }, (_, i) => new Promise((ok, no) => { const w = new Worker(fileURLToPath(import.meta.url), { workerData: jobs.filter((_, k) => k % cores === i) }); w.on('message', ok); w.on('error', no); })))).flat();
+  const R = await rehearse(jobs);
   const table = rows => { const g = {}; for (const r of rows) { const k = r.odds >= 1 ? 'a salvo' : r.odds >= 0.95 ? '95–99 %' : r.odds >= 0.9 ? '90–94 %' : `${String(Math.floor(r.odds * 10) * 10).padStart(2, '0')}–${Math.floor(r.odds * 10) * 10 + 9} %`; (g[k] ??= []).push(r); } return Object.fromEntries(Object.entries(g).sort().map(([k, l]) => [k, { casos: l.length, anunciado: (100 * l.reduce((a, r) => a + r.odds, 0) / l.length).toFixed(0) + ' %', real: (100 * l.reduce((a, r) => a + r.win, 0) / l.length).toFixed(0) + ' %' }])); };
   const A = R.filter(r => !r.siege), D = R.filter(r => r.siege && !r.sneak), sneak = R.filter(r => r.sneak);
   console.log(`${A.length} ataques y ${D.length + sneak.length} defensas ensayados en ${jobs.length} partidas`);

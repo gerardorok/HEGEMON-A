@@ -99,15 +99,16 @@ export function apportion(n, weights) {
 
 /* ───────── Partida nueva ───────── */
 export const DEFAULT_CONFIG = {
-  humans: ['COL'], seconds: B.seconds, difficulty: 'normal', perCountry: {},
+  humans: ['COL'], seconds: B.seconds, difficulty: 'normal', rules: {},      // rules = lo que cambia del editor (datos/reglas.js)
+  perCountry: {}, characters: {}, neutral: [],                              // dificultad y temperamento propios de cada país, y los que solo se defienden
   activeRivals: COUNTRY_IDS.length, start: 'normales', variant: 0, seed: 0, goal: B.goal
 };
 
 /* Rivales activos: los más próximos a los humanos por número de fronteras. El resto solo se defiende. */
-function pickActive(humans, count) {
+function pickActive(humans, count, neutral) {
   const dist = Object.fromEntries(humans.map(h => [h, 0])), q = [...humans];
   while (q.length) { const c = q.shift(); for (const n of TOUCH[c]) if (!(n in dist)) { dist[n] = dist[c] + 1; q.push(n); } }
-  return new Set(COUNTRY_IDS.filter(c => !humans.includes(c)).sort((a, b) => (dist[a] ?? 99) - (dist[b] ?? 99) || (a < b ? -1 : 1)).slice(0, count));
+  return new Set(COUNTRY_IDS.filter(c => !humans.includes(c) && !neutral.includes(c)).sort((a, b) => (dist[a] ?? 99) - (dist[b] ?? 99) || (a < b ? -1 : 1)).slice(0, count));
 }
 export const personalityFor = (c, variant) => {
   if (!variant) return COUNTRIES[c].personality;
@@ -117,10 +118,10 @@ export const personalityFor = (c, variant) => {
 
 export function createGame(cfg = {}) {
   const config = { ...DEFAULT_CONFIG, ...cfg };
-  const level = config.humans.length ? DIFFICULTIES[config.difficulty] : {};
+  const level = config.humans.length ? DIFFICULTIES[config.difficulty] : {}; config.rules = { ...config.rules };
   config.margin ??= level.margin || 0; config.calm ??= level.calm || 0; config.foes ??= level.foes || 0; config.rally ??= level.rally || null; config.wary ??= level.wary || 0;
   for (const h of config.humans) if (!COUNTRIES[h]) throw new Error('País desconocido: ' + h);
-  const active = pickActive(config.humans, config.activeRivals), f = B.startFactor[config.start] ?? 1;
+  const active = pickActive(config.humans, config.activeRivals, config.neutral), f = B.startFactor[config.start] ?? 1;
   const s = { v: VERSION, config, turn: 1, over: null, countries: {}, provinces: {}, relations: {}, proposals: [], calls: [], log: [], nextId: 1, scores: {}, claims: {}, ...FRESH(), market: { price: B.market.price, last: B.market.price } };
   for (const p of PROVINCE_LIST) s.provinces[p.id] = { owner: p.origin, occupier: null, since: 1, troops: 0, fort: p.fort, entrench: 1, battleTurn: -9, resistance: 0, works: [], history: [] };
   invalidateHoldings(s);
@@ -131,7 +132,7 @@ export function createGame(cfg = {}) {
       air: NATIONS[c.id].air, navy: NATIONS[c.id].navy, techs: [], study: null, boost: 0, ready: 1, curses: [], intel: {}, alert: 0, deals: [], secret: null,
       stats: { deals: 0, clean: 0, aid: 0, peace: 0, calm: 0 },
       reputation: B.reputation.start, influence: 0, warTurns: 0, aidSent: 0, baseIncome: 0, bluffs: 0, mediated: 0,
-      ai: human ? null : { personality: personalityFor(c.id, config.variant), difficulty: config.perCountry[c.id] || config.difficulty, active: active.has(c.id), memory: {} }
+      ai: human ? null : { personality: config.characters[c.id] || personalityFor(c.id, config.variant), difficulty: config.perCountry[c.id] || config.difficulty, active: active.has(c.id), memory: {} }
     };
     const w = {};
     for (const pid of HOME[c.id]) w[pid] = PROVINCES[pid].tags.includes('capital') ? 3 : NEIGHBORS[pid].some(n => PROVINCES[n.id].origin !== c.id) ? 2 : 0.7;
@@ -144,6 +145,8 @@ export function createGame(cfg = {}) {
     const base = B.trust.start + (rival ? B.trust.rival : 0) + (friend ? B.trust.friend : 0);
     s.relations[relKey(a, b)] = { trust: base, base, treaty: null, since: 0, trade: false, war: null, truceUntil: 0, favor: 0, asked: {}, sanc: {}, threat: {}, past: [] };
   }
+  /* A conquistarlo todo se juega desde el primer turno como en una partida sin meta */
+  if (config.rules.victory === 'conquista') s.endless = { since: 0, how: 'conquista', winner: null };
   return s;
 }
 
@@ -153,6 +156,7 @@ export const FRESH = () => ({ blocs: [], threats: [], loans: [], tributes: [], p
 export function upgrade(s) {
   if (s.v === 4) { s.v = 5; for (const p in s.provinces) s.provinces[p].works ??= []; }      // de antes de las obras
   if (s.v === 5) { Object.assign(s, { ...FRESH(), ...s }); for (const k in s.relations) { const r = s.relations[k]; r.sanc ??= {}; r.threat ??= {}; r.past ??= []; } for (const c in s.countries) { s.countries[c].bluffs ??= 0; s.countries[c].mediated ??= 0; } s.v = 6; }
+  if (s.config) s.config.rules ??= {}; if (s.endless && s.endless.how !== 'conquista') s.endless.winner ??= s.config.humans[0];      // antes solo seguía quien había ganado
   return s;
 }
 

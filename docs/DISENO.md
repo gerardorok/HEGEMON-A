@@ -1,4 +1,4 @@
-# HEGEMONÍA · Diseño, Fases 1, 2 y 3, versión 0.5
+# HEGEMONÍA · Diseño, Fases 1 a 4, versión 0.6
 
 > No gana necesariamente el país más fuerte. Gana el que mejor entiende el tablero.
 
@@ -21,10 +21,10 @@ Este documento responde a los diez puntos del prompt maestro (sección 24). Se e
 ## 1. Arquitectura técnica
 
 ```
-src/datos/     países, banderas, carácter nacional, temperamentos, tecnologías, objetivos secretos, provincias, productos, geometría, balance, textos   (solo datos)
+src/datos/     países, banderas, carácter nacional, temperamentos, tecnologías, objetivos secretos, provincias, productos, geometría, balance, reglas que se pueden cambiar, textos   (solo datos)
 src/motor/     reglas: turno, economía, obras, negocios, militar, territorio, diplomacia, sanciones y ultimátums, coaliciones, compromisos, cumbre, habilidades, investigación, inteligencia, objetivos   (sin DOM, sin reloj, sin azar)
 src/ia/        decide órdenes leyendo el mismo estado que un humano; usa las mismas órdenes. El asesor propone jugadas a la persona con ese mismo criterio
-src/partida/   anfitrión: reúne órdenes, llama a la IA, resuelve, guarda. En multijugador, esto es el servidor
+src/partida/   anfitrión: reúne órdenes, llama a la IA, resuelve, guarda. También los ajustes guardados y sus códigos. En multijugador, esto es el servidor
 src/ui/        mapa en canvas y un archivo por ministerio. Lee el estado y envía órdenes; nunca calcula resultados
 ```
 
@@ -60,7 +60,7 @@ Ocho ramas: economía, industria, ejército terrestre, fuerza aérea, armada, in
 
 ```
 estado
- ├ config        segundos, meta, dificultad, variante, rivales activos…
+ ├ config        segundos, meta, dificultad, variante, rivales activos, rules{…}, ajustes por país…
  ├ turn, over
  ├ countries[id] money, res, dev{eco,mil,tec,inf,dip,int}, air, navy, techs[], study, deals[], curses[], intel{}, secret, reputation, influence, ai{…}
  ├ provinces[id] owner, occupier, troops, works[], fort, entrench, battleTurn, resistance, history[]
@@ -150,20 +150,19 @@ Gana el mayor. Las bajas siguen la ley cuadrática de Lanchester: concentrar fue
 
 La fórmula se ajustó con miles de ataques ensayados en partidas de IA y se comprobó en otras distintas (`npm run calibrar`). Por tramos, lo anunciado y lo ocurrido en estas últimas:
 
-| En guerra | Anunciado | Real |
-|---|---|---|
-| Casi perdidos | 3 % | 3 % |
-| 20–29 % | 26 % | 30 % |
-| 30–39 % | 36 % | 44 % |
-| 40–49 % | 43 % | 44 % |
-| 50–59 % | 54 % | 42 % |
-| 60–69 % | 65 % | 56 % |
-| 70–79 % | 75 % | 67 % |
-| 80–89 % | 85 % | 84 % |
-| 90–94 % | 93 % | 83 % |
-| 95–99 % | 98 % | 95 % |
+| En guerra | Anunciado | Real | Casos |
+|---|---|---|---|
+| Casi perdidos | 2 % | 4 % | 1388 |
+| 30–39 % | 35 % | 34 % | 105 |
+| 40–49 % | 44 % | 36 % | 180 |
+| 50–59 % | 56 % | 42 % | 126 |
+| 60–69 % | 65 % | 65 % | 165 |
+| 70–79 % | 74 % | 79 % | 112 |
+| 80–89 % | 85 % | 88 % | 57 |
+| 90–94 % | 93 % | 97 % | 34 |
+| 95–99 % | 98 % | 94 % | 83 |
 
-Cada tramo tiene entre 23 y 116 casos, salvo los casi perdidos, con 856. Entre el 50 y el 80 % el pronóstico peca de optimista unos 10 puntos. En los ensayos con toda la aviación y la flota, la diferencia no pasa de 12. Está medido contra la IA; una persona puede reaccionar de otra forma.
+El tramo más flojo es el del 50 al 59 %, que peca de optimista. La fórmula se volvió a ajustar en la 0.6, con 2800 ataques, tras recalibrar los niveles: se quedaba corta al contar los refuerzos que la IA manda a provincias que no son su frontera más apretada. Está medido contra la IA; una persona puede reaccionar de otra forma.
 
 ### Defender una provincia
 
@@ -187,14 +186,14 @@ La IA usa las mismas medidas, salvo en Principiante. Lo anunciado y lo ocurrido 
 
 | Conservar | Anunciado | Real | Casos |
 |---|---|---|---|
-| 40–49 % | 41 % | 45 % | 108 |
-| 50–59 % | 55 % | 64 % | 39 |
-| 60–69 % | 66 % | 64 % | 53 |
-| 70–79 % | 75 % | 66 % | 74 |
-| 80–89 % | 85 % | 84 % | 134 |
-| 90–94 % | 93 % | 96 % | 99 |
-| 95–99 % | 97 % | 98 % | 109 |
-| A salvo | 100 % | 100 % | 858 |
+| 40–49 % | 41 % | 37 % | 158 |
+| 50–59 % | 55 % | 66 % | 41 |
+| 60–69 % | 66 % | 67 % | 63 |
+| 70–79 % | 75 % | 67 % | 126 |
+| 80–89 % | 85 % | 81 % | 242 |
+| 90–94 % | 93 % | 88 % | 155 |
+| 95–99 % | 97 % | 95 % | 171 |
+| A salvo | 100 % | 100 % | 1380 |
 
 ## 7. Diplomacia
 
@@ -214,7 +213,12 @@ Entrar en la guerra se le puede pedir a cualquier aliado; que acepte es otra cos
 
 **Favores.** Dinero y recursos se piden a quien tenga alianza o pacto; tropas y apoyo en la guerra, solo a un aliado. Antes de pedir se ve si aceptaría y qué lo frena. Cada ayuda deja un favor pendiente que el otro puede reclamar: negarse baja la confianza, y con dos favores sin devolver no se puede pedir más. Quien promete entrar en una guerra tiene dos turnos para cumplir, o pierde reputación y la confianza del aliado.
 
-**Reputación** mundial: atacar sin declarar guerra antes, romper un pacto o traicionar a un aliado cuestan cada vez más, y todos los testigos toman nota. Hay un máximo de tres alianzas y tres pactos por país, para que no se formen bloques invencibles.
+**Reputación** mundial: atacar sin declarar guerra antes, romper un pacto o traicionar a un aliado cuestan cada vez más, y todos los testigos toman nota.
+
+**Cupo por turno.** Cada país firma como mucho una alianza, dos pactos y dos tratados comerciales en un mismo turno, sea quien sea el que proponga. No hay tope en toda la partida; lo que frena los bloques invencibles y el comercio sin fin es que cada tratado de más vale menos:
+
+- **Comercio**: rinden enteros los dos mejores, más uno por cada nivel de Diplomacia y los que añadan avances y carácter. Los demás rinden una cuarta parte. Lo que se anuncia antes de firmar es ya lo que ese tratado sumaría.
+- **Alianzas**: quien pasa de tres aliados, más los que permitan sus avances y su carácter, pierde 5 puntos de confianza con cada uno por aliado de más. Y a todos hay que acudir cuando los atacan.
 
 **Contra quien va primero.** La carrera de banderas está siempre en pantalla. Desde el 43 % de su meta, el líder despierta un recelo creciente en todos los que no son sus aliados: la confianza se enfría, la IA le declara más guerras, lo espía, lo bloquea y evita venderle armas, y atacarlo se perdona más. Sus aliados no participan: tenerlos es la mejor defensa de un líder.
 
@@ -269,13 +273,14 @@ Medir qué acababa con cada partida explicó el salto. Subir de nivel cambiaba t
 - Cada número del nivel sube **un peldaño** y ninguno da la mitad de la escalera de golpe (lo vigila `pruebas/fase3.test.mjs`).
 - Las tres ventajas declaradas existen en los cuatro niveles y se reducen poco a poco.
 - El recelo contra la persona empieza en una parte de su meta (`wary`) que también baja por peldaños.
+- En la 0.6, los tratados sin tope por partida hicieron más ricas a las personas y las victorias subieron unos diez puntos en los niveles suaves. Cada nivel tomó una parte de lo que distingue al siguiente hasta volver a la escalera de la tabla.
 
 | Nivel | margin | calm | foes | wary | Pasivo | Corriente | Aconsejado | Experto | Media | En la 0.4 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Principiante | 36 | 6 | 1 | 85 % | 70 % | 66 % | 66 % | 84 % | 72 % | 80 % |
-| Normal | 32 | 4 | 2 | 80 % | 54 % | 44 % | 48 % | 54 % | 50 % | 33 % |
-| Experto | 30 | 3 | 2 | 72 % | 28 % | 30 % | 34 % | 30 % | 31 % | 3 % |
-| Extremo | 29 | 2 | 3 | 67 % | 18 % | 16 % | 12 % | 20 % | 17 % | 0 % |
+| Principiante | 34 | 6 | 1 | 82,5 % | 60 % | 74 % | 60 % | 80 % | 69 % | 80 % |
+| Normal | 32 | 4 | 2 | 78,5 % | 46 % | 36 % | 60 % | 48 % | 48 % | 33 % |
+| Experto | 30 | 3 | 2 | 72,5 % | 32 % | 32 % | 40 % | 44 % | 37 % | 3 % |
+| Extremo | 29 | 2 | 3 | 67 % | 10 % | 18 % | 22 % | 24 % | 19 % | 0 % |
 
 Porcentaje de victorias en 50 partidas, dos por país (`npm run dificultad`). `margin` son los puntos de más que necesitan los rivales, `calm` los turnos iniciales sin declaraciones de guerra contra la persona, `foes` las guerras abiertas a partir de las que nadie le declara otra y `wary` la parte de su meta desde la que empieza el recelo. *Pasivo* invierte y firma tratados sin atacar, *corriente* además negocia, se defiende cuando le avisan y ataca con un 80 % de éxito o más, *aconsejado* se defiende y negocia igual pero gobierna aplicando todo lo que sugiere el gabinete, y *experto* es la mejor IA en el lugar de la persona. Con 50 partidas, cada cifra puede variar unos 7 puntos; la media, unos 3. Ninguno de los cuatro usa la diplomacia de la Fase 3 como lo haría una persona.
 
@@ -317,7 +322,7 @@ Gana quien alcance la meta de 70 PH **y la sostenga dos turnos más** (cada paí
 
 **Alerta de hegemonía.** Cuando un país llega a la meta, el reloj se detiene y aparece quién es, cuánto le sobra, de dónde sale cada punto y cómo quitárselo. Mientras se sostenga queda una franja con la cuenta atrás, y al empezar el último turno se avisa otra vez. Si quien llega es el jugador, le dice qué debe proteger y quién puede atacarlo.
 
-**Seguir después de ganar.** Al ganar, la pantalla final ofrece «Seguir jugando». La victoria queda guardada, así que se puede retomar otro día. Desde ahí:
+**Seguir cuando alguien gana.** Gane quien gane, la pantalla final ofrece «Seguir jugando» mientras el país de la persona siga en pie. El resultado queda guardado, así que se puede retomar otro día. Desde ahí:
 
 - No hay meta de puntos, ni victoria por dominio, ni alertas de hegemonía. La carrera pasa a contar provincias, de 138.
 - Acaba si te quedas solo en el continente, si pierdes tu país o cuando eliges «Terminar la partida» en el menú, y aun entonces se puede retomar.
@@ -335,7 +340,8 @@ Gana quien alcance la meta de 70 PH **y la sostenga dos turnos más** (cada paí
 | Líder que se escapa | recelo de quienes no son sus aliados, espionaje, bloqueos, alerta general y ataque de quienes no confían en él cuando está por ganar |
 | Partida que no acaba | la meta baja desde el turno 31 |
 | Pedir ayuda sin parar | cada ayuda es una deuda; tres turnos de espera entre peticiones |
-| Bloques imbatibles | máximo de alianzas y obligación de acudir |
+| Bloques imbatibles | una alianza por turno, menos confianza con demasiados aliados y obligación de acudir |
+| Comerciar con todo el mundo | dos tratados por turno; solo los mejores rinden enteros |
 
 `npm run simular` juega partidas completas solo con IA y mide victorias, supervivencia y duración por país. `npm run dificultad` mide si cada nivel es más duro que el anterior para un jugador corriente.
 
@@ -343,13 +349,14 @@ Gana quien alcance la meta de 70 PH **y la sostenga dos turnos más** (cada paí
 
 32 partidas solo con IA (ocho repartos de personalidades en las cuatro dificultades):
 
-- **Duración**: 23 turnos de media, entre 15 y 35: 35 minutos si se agota siempre el reloj de 90 s. Todas acabaron por hegemonía.
-- **Liderato**: el primer puesto cambia de manos 15 veces por partida y quien lo ocupa recibe 4,8 declaraciones de guerra. Hay 4,5 alertas de hegemonía y se frenan 2,6. El ganador termina con 81 puntos y el segundo, con 70.
-- **Alianzas**: 60 favores y 8 promesas de entrar en guerra por partida; 5 negativas a devolver un favor. De 46 guerras, 15 se declaran por un aliado.
-- **Diplomacia de la Fase 3**, por partida: 61 sanciones, de las que se levantan 19; 5 coaliciones, con 19 adhesiones; 7 acuerdos secretos, casi todos cumplidos; 10 préstamos; 1,8 mediaciones con éxito y 4 ultimátums, más de la mitad aceptados. De cada dos propuestas que aprueba la cumbre, algo más de una es una sanción; el resto son fondos comunes y ferias.
-- **Países**: ganan alguna vez 16 de 25; el máximo son Argentina, Ecuador y Uruguay, con el 13 % cada uno. Los más débiles son Nicaragua (puesto medio 20 de 25) y Honduras (18). Brasil tiene el mayor ejército, pero crecer contra su propio punto de partida le cuesta más que a nadie.
-- **Personalidades**: entre 0,3 (militarista) y 2,5 (tecnológica) veces las victorias esperables. Con 32 partidas la cifra oscila bastante de una tanda a otra, pero la tecnológica sale siempre arriba: es la primera candidata a retocar.
-- **Objetivos secretos**: se cumplen entre el 21 % y el 86 % de las veces. Los más fáciles son firmar negocios y mantener tres alianzas.
+- **Duración**: 23 turnos de media, entre 14 y 42: 35 minutos si se agota siempre el reloj de 90 s. Todas acabaron por hegemonía.
+- **Liderato**: el primer puesto cambia de manos 14 veces por partida y quien lo ocupa recibe 5,5 declaraciones de guerra. Hay 4,7 alertas de hegemonía y se frenan 2,8. El ganador termina con 83 puntos y el segundo, con 71.
+- **Alianzas**: 81 favores y 8 promesas de entrar en guerra por partida; 4 negativas a devolver un favor. De 49 guerras, 15 se declaran por un aliado.
+- **Tratados**, con cupo por turno: 43 alianzas, 26 pactos y 109 tratados comerciales firmados por partida entre los 25 países.
+- **Diplomacia avanzada**, por partida: 64 sanciones, de las que se levantan 21; 5 coaliciones, con 18 adhesiones; 7 acuerdos secretos, casi todos cumplidos; 8 préstamos; 1,7 mediaciones con éxito y 3,5 ultimátums, más de la mitad aceptados. De cada tres propuestas que aprueba la cumbre, dos son sanciones; el resto son fondos comunes y ferias.
+- **Países**: ganan alguna vez 16 de 25; el máximo son Argentina, con el 19 %, y Uruguay, con el 13 %. Los de peor puesto medio, del 16 al 17 de 25, son Colombia, Perú, Paraguay, Brasil, Guatemala, El Salvador, Nicaragua y Bolivia. Colombia y Brasil tienen ejércitos grandes, pero crecer contra su propio punto de partida les cuesta más que a nadie.
+- **Personalidades**: entre 0,3 (defensiva) y 1,5 (tecnológica) veces las victorias esperables. Con 32 partidas la cifra oscila bastante de una tanda a otra; en la 0.5 iba de 0,3 a 2,5.
+- **Objetivos secretos**: se cumplen entre el 21 % y el 75 % de las veces, salvo el de aislar a un país, que se queda en el 9 %.
 - **Dificultad**: la tabla de victorias por nivel está en la sección 8.
 
 Una corrección de la Fase 1: las primeras simulaciones decían que Venezuela era la más débil, y era un error de medida. En las partidas sin jugador, el último país de la lista se quedaba siempre «neutral», y era ella.
@@ -396,3 +403,16 @@ Tres cambios nacieron de las mediciones de la Fase 1: Vanguardia e Influencia pa
 5. IA con temperamento nacional, posturas que cambian y memoria de agravios y favores.
 6. Escalera de dificultad pareja, medida con 800 partidas, 200 por nivel.
 7. Porcentaje de éxito más honesto: ya cuenta con que el rival ordene resistir a toda costa.
+
+## Fase 4 (completada, versión 0.6)
+
+1. **Editor de partidas.** Todas las reglas que se pueden cambiar están descritas en un solo archivo, `src/datos/reglas.js`: nombre, valores, explicación y cuándo tienen sentido. La interfaz dibuja el editor a partir de esa lista y el motor pregunta por cada regla en el sitio donde se aplica, así que añadir una no exige tocar la pantalla.
+2. **Condiciones de victoria**: por puntos, por parte del continente o por conquista total, con meta, turnos de espera, bajada y límite de turnos propios. Con límite, al agotarse gana quien esté más cerca de su meta.
+3. **Configuración de la IA** país por país: dificultad, temperamento o neutralidad.
+4. **Seis partidas listas**, guardado con nombre y códigos para compartir. Un código se limpia al entrar: lo que no reconoce se ignora, y una combinación imposible vuelve a su valor normal.
+5. **Avisos, no prohibiciones**: si la meta no se puede alcanzar con los objetivos elegidos, el editor lo dice y deja seguir.
+6. Seguir jugando gane quien gane, y tratados con cupo por turno en lugar de tope por partida.
+
+La partida **Clásica** es la que se usa para medir el equilibrio y la dificultad. Las demás se comprueban jugándolas enteras en las pruebas, pero sus porcentajes de victoria no están calibrados.
+
+Elegir varias personas como jugadores humanos queda para la Fase 5, con el servidor.

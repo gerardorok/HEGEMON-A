@@ -1,5 +1,6 @@
 /* Sistema territorial: única vía por la que una provincia cambia de manos. Cada cambio queda en su historial. */
 import { B } from '../datos/balance.js';
+import { rule } from '../datos/reglas.js';
 import { PROVINCES } from '../datos/provincias.js';
 import { wreck } from './obras.js';
 import { invalidateHoldings, NEIGHBORS, HOME, CAPITAL, allied, controller, controlled, atWar, emit, rel, others, clamp } from './estado.js';
@@ -51,7 +52,7 @@ export function annexCheck(s, c, pid) {
   const p = s.provinces[pid];
   if (p.occupier !== c) return 'Solo se anexiona una provincia que ocupas.';
   const held = s.turn - p.since;
-  if (held < B.annex.turns) { const n = B.annex.turns - held; return n === 1 ? 'Falta 1 turno de ocupación.' : `Faltan ${n} turnos de ocupación.`; };
+  const need = rule(s, 'annex'); if (held < need) { const n = need - held; return n === 1 ? 'Falta 1 turno de ocupación.' : `Faltan ${n} turnos de ocupación.`; };
   if (s.turn - p.battleTurn <= B.disputedTurns) return 'La provincia sigue en disputa.';
   if (p.troops < garrisonNeed(pid)) return `Hace falta una guarnición de ${garrisonNeed(pid)}.`;
   return null;
