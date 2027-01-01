@@ -1,9 +1,10 @@
-/* Anfitrión de la partida: reúne órdenes, llama a la IA y resuelve. En multijugador esta clase vive en el servidor:
-   los clientes solo envían órdenes y mandos, y reciben el estado. */
+/* Anfitrión de la partida: reúne órdenes, llama a la IA y resuelve. En línea vive en el servidor, dentro de una sala (sala.js):
+   los clientes solo envían órdenes y mandos, y reciben lo que les toca ver (vista.js). */
 import * as M from '../motor/index.js';
 import { DIFFICULTIES } from '../datos/balance.js';
 import { decide } from '../ia/estratega.js';
 import { initiatives, evaluate, recruits } from '../ia/diplomatico.js';
+import { COUNTRIES } from '../datos/paises.js';
 
 const MAX_HUMAN_OFFERS = 3;   // ofertas nuevas de la IA que recibe un humano por turno
 
@@ -12,6 +13,7 @@ export class Host {
     this.state = state;
     this.orders = {};          // órdenes planificadas de cada humano
     this.ready = new Set();
+    this.away = new Set();     // personas sin conexión: un regente lleva sus asuntos mientras tanto
   }
   static create(config) { const h = new Host(M.newGame(config)); h.openTurn(); return h; }
 
@@ -91,11 +93,23 @@ export class Host {
   resolve() {
     const s = this.state, plan = { ...this.orders };
     M.reading(s, () => { for (const c of M.aliveIds(s)) if (s.countries[c].ai) { const d = decide(s, c); plan[c] = d.orders; s.countries[c].ai.memory = d.memory; } });
+    for (const c of this.away) if (s.countries[c].alive && !plan[c]?.length) plan[c] = this.regency(c);
     const r = M.resolveTurn(s, plan);
     this.state = r.state;
     this.lastPlan = plan;
     this.openTurn();
     return r;
+  }
+  /* Regente: defiende y administra el país de quien se desconectó sin dejar órdenes. No empieza guerras, no contrata y no firma nada en su nombre */
+  regency(c) {
+    const s = M.clone(this.state); s.countries[c].ai = { personality: COUNTRIES[c].personality, difficulty: 'gabinete', active: false, memory: {} };
+    return M.reading(s, () => decide(s, c).orders).filter(o => !['guerra', 'sancionar', 'espiar', 'habilidad'].includes(o.t));
+  }
+  /* Alguien deja la partida para siempre: su país sigue, en manos de la máquina */
+  abandon(c) {
+    const s = this.state, st = s.countries[c]; if (!st?.human) return false;
+    s.config.humans = s.config.humans.filter(h => h !== c); Object.assign(st, { human: false, mercs: [], ai: { personality: s.config.characters?.[c] || M.personalityFor(c, s.config.variant), difficulty: s.config.difficulty, active: true, memory: {} } });
+    delete this.orders[c]; this.ready.delete(c); this.away.delete(c); s.proposals = s.proposals.filter(p => p.to !== c && p.from !== c); return true;
   }
   /* Gane quien gane, la persona puede seguir jugando sin meta, cerrar la partida cuando quiera y volver a retomarla */
   goOn(c) { if (!M.canGoOn(this.state, c)) return false; this.state = M.goOn(this.state); this.openTurn(); return true; }

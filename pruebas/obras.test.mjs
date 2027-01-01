@@ -8,6 +8,7 @@ import { WORK } from '../src/datos/textos.js';
 import * as M from '../src/motor/index.js';
 import { advise, pending } from '../src/ia/asesor.js';
 import { Host } from '../src/partida/anfitrion.js';
+import { levelText } from '../src/ui/inicio.js';
 
 const game = (cfg = {}) => M.newGame({ humans: ['COL'], ...cfg });
 const rich = s => { Object.assign(s.countries.COL, { money: 500, res: 200 }); return s; };
@@ -47,6 +48,8 @@ test('productos: las provincias tienen un producto y su obra tiene nombre', () =
 });
 
 test('dificultad: los rivales necesitan más puntos que la persona, sin tocar lo que reciben', () => {
+  /* La ayuda es solo para personas, está a la vista y baja de nivel en nivel */
+  for (const k of ['income', 'defense']) { const l = Object.values(DIFFICULTIES).map(d => d.boon[k]); assert.deepEqual([...l].sort((a, b) => b - a), l, k); } for (const d in DIFFICULTIES) { const g = game({ difficulty: d }), m = (s, c) => M.mods(s, c), bare = M.clone(g); bare.config.boon = null; assert.ok(Math.abs(m(g, 'COL').income - (m(bare, 'COL').income ?? 0) - DIFFICULTIES[d].boon.income) < 1e-9); assert.deepEqual(m(g, 'PER'), m(bare, 'PER'), 'la máquina no recibe nada'); assert.ok(levelText(d).includes(`ingresas un ${Math.round(100 * DIFFICULTIES[d].boon.income)} % más`) && levelText(d).includes(`defienden un ${Math.round(100 * DIFFICULTIES[d].boon.defense)} % mejor`)); }
   const margins = Object.values(DIFFICULTIES).map(d => d.margin); assert.deepEqual([...margins].sort((a, b) => b - a), margins); assert.ok(margins.at(-1) > 0);
   const s = game({ difficulty: 'principiante' }), e = game({ difficulty: 'extremo' }); assert.equal(M.goalOf(s, 'COL'), B.goal); assert.equal(M.goalOf(s, 'PER'), B.goal + DIFFICULTIES.principiante.margin); assert.equal(M.goalOf(e, 'PER'), B.goal + DIFFICULTIES.extremo.margin);
   for (const c in s.countries) for (const k of ['money', 'res', 'dev', 'air', 'navy']) assert.deepEqual(s.countries[c][k], e.countries[c][k]);

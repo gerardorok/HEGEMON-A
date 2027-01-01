@@ -13,8 +13,9 @@
 <main id="inicio">
   <div id="portada"><h1>Hegemonía</h1><p>Veinticinco países, un solo mapa y ningún dado.</p><div class="calle" aria-hidden="true"><i class="house gabinete"></i><i class="house produccion"></i><i class="house hacienda"></i><i class="house desarrollo"></i><i class="house defensa"></i><i class="house cancilleria"></i></div></div>
   <div id="eleccion">
-    <section><h2>Elige país</h2><div id="banderas"></div></section>
-    <section><h2>Dificultad</h2><div id="niveles" role="radiogroup" aria-label="Dificultad"></div><p id="nivel-nota" class="note"></p></section>
+    <section id="quien" hidden><div id="con-quien" class="two" role="radiogroup" aria-label="Con quién juegas"></div><div id="red" hidden></div></section>
+    <section id="paises"><h2>Elige país</h2><div id="banderas"></div></section>
+    <section id="dificultad"><h2>Dificultad</h2><div id="niveles" role="radiogroup" aria-label="Dificultad"></div><p id="nivel-nota" class="note"></p></section>
     <section id="ficha"></section>
     <section id="partida"><h2>Partida</h2><div id="modos" class="chips" role="radiogroup" aria-label="Tipo de partida"></div><div id="modo-nota"></div><button class="b" data-act="editor"><span>Cambiar las reglas</span></button></section>
     <div id="salida"><button class="b go" id="jugar" data-act="play"><span>Gobernar</span></button><button class="b" id="seguir" data-act="resume" hidden></button></div>
@@ -23,9 +24,9 @@
 </main>
 
 <header id="barra"><div id="caja"></div><div id="carrera"></div><div id="tiempo"><button id="pausa" data-act="pause" aria-label="Pausar el reloj" data-i="reloj"><b>1:30</b></button><button data-act="menu" aria-label="Menú" data-i="menu"></button></div></header>
-<div id="menu" hidden><button data-act="retire" id="cerrar" hidden>Terminar la partida</button><button data-act="quit">Salir al inicio</button><p>La partida se guarda sola en este navegador al dar órdenes y al terminar cada turno.</p></div>
+<div id="menu" hidden><button data-act="retire" id="cerrar" hidden>Terminar la partida</button><button data-act="room" id="ir-sala" hidden>Jugadores y mensajes</button><button data-act="quit">Salir al inicio</button><button data-act="desert" id="abandonar" data-confirm="¿Seguro? Tu país pasa a la máquina" hidden><span>Abandonar la partida</span></button><p id="menu-nota">La partida se guarda sola en este navegador al dar órdenes y al terminar cada turno.</p></div>
 <button id="aviso-meta" data-act="alert" hidden></button>
-<div id="camara"><button id="capas" data-act="layer" aria-label="Alternar entre mapa político y mapa de relaciones" data-i="capas"></button><button data-act="zoomin" aria-label="Acercar" data-i="mas"></button><button data-act="zoomout" aria-label="Alejar" data-i="menos"></button><button data-act="home" aria-label="Centrar en mi país" data-i="casa"></button></div>
+<div id="camara"><button id="gente" data-act="room" aria-label="Jugadores y mensajes" data-i="gente" hidden><em hidden></em></button><button id="capas" data-act="layer" aria-label="Alternar entre mapa político y mapa de relaciones" data-i="capas"></button><button data-act="zoomin" aria-label="Acercar" data-i="mas"></button><button data-act="zoomout" aria-label="Alejar" data-i="menos"></button><button data-act="home" aria-label="Centrar en mi país" data-i="casa"></button></div>
 <div id="leyenda" hidden><span><i style="background:#ffc629"></i>Tú</span><span><i style="background:#1f9d6b"></i>Aliado</span><span><i style="background:#8ed6b8"></i>Pacto</span><span><i style="background:#f3efe6"></i>Neutral</span><span><i style="background:#f2b09b"></i>Tensión</span><span><i style="background:#d9281e"></i>Guerra</span></div>
 <section id="hoja" aria-label="Panel"><header id="cabeza"></header><div id="cuerpo"></div></section>
 <nav id="calle" class="calle" aria-label="Ministerios"></nav>

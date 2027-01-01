@@ -8,6 +8,7 @@ import { mod, factor } from './modificadores.js';
 import { nationWorks } from './obras.js';
 import { joined, sanctioned, sanctioners } from './bloques.js';
 import { rule } from '../datos/reglas.js';
+import { annexHalf } from './mercenarios.js';
 
 const E = B.effects;
 export const provinceYield = (s, pid) => B.yields[legalStatus(s, pid)] * (isDisputed(s, pid) ? B.disputed : 1);
@@ -95,7 +96,7 @@ export function investCost(s, c, area) {
     cap: Math.ceil(HOME_CAP[c] * B.buildCap[area])
   };
 }
-export const annexCost = (s, c, pid) => Math.round((B.annex.base + B.annex.perEco * PROVINCES[pid].eco) * factor(s, c, 'annex'));
+export const annexCost = (s, c, pid) => Math.round((B.annex.base + B.annex.perEco * PROVINCES[pid].eco) * factor(s, c, 'annex') * annexHalf(s, c, pid));
 export const aidAmount = c => Math.max(4, Math.round(B.aid.amount * sizeOf(c) * 0.6));
 export const recruitCost = (s, c) => round1(B.recruit.money * factor(s, c, 'recruit'));
 export const armCost = (s, c, arm) => ({ money: round1(B.arms[arm].money * factor(s, c, 'hardware')), res: B.arms[arm].res, cap: B.arms[arm].cap });

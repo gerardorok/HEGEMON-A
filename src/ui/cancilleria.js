@@ -9,10 +9,11 @@ import { temperOf } from '../datos/temperamentos.js';
 import { evaluate } from '../ia/diplomatico.js';
 import { PREFERS, covet, reveals } from '../ia/postura.js';
 import * as M from '../motor/index.js';
-import { bar, btn, costText, enc, flag, fold, icon, listOf, low, mood, nd, nf, pc, pips, row, seg, sg, turns } from './piezas.js';
+import { bar, btn, costText, enc, esc, flag, fold, icon, listOf, low, mood, nd, nf, pc, pips, row, seg, sg, turns } from './piezas.js';
 import { NO_LIMIT, rule, secretsOn } from '../datos/reglas.js';
 import { worth } from './hegemonia.js';
 import { ask, offer } from './tratos.js';
+import { governs } from './linea.js';
 import { pressView, worldView } from './presion.js';
 import { abilityCard, character, territoryBar } from './nacion.js';
 import { orderText } from './gabinete.js';
@@ -53,7 +54,7 @@ export function foreignView(u) {
 export const countryOf = u => u.country ?? (u.sel ? M.controller(u.s, u.sel) : u.me);
 export function countryTitle(u) {
   const { s } = u, c = countryOf(u), alive = s.countries[c].alive, pos = M.ranking(s).findIndex(x => x.c === c) + 1;
-  return { title: N(c), flag: c, sub: alive ? NATIONS[c].spec : 'Sin territorio. Su gobierno sigue en el exilio', tags: alive ? [`${pos}.º con ${worth(s, M.ranking(s)[pos - 1])}`] : [] };
+  const who = governs(u.room, c); return { title: N(c), flag: c, sub: alive ? NATIONS[c].spec : 'Sin territorio. Su gobierno sigue en el exilio', tags: alive ? [...(who && c !== u.me ? [`Gobierna ${esc(who.name)}`] : []), `${pos}.º con ${worth(s, M.ranking(s)[pos - 1])}`] : [] };
 }
 export function countryView(u) {
   const { s, me } = u, c = countryOf(u); if (!s.countries[c].alive) return exile(u, c);
@@ -126,7 +127,7 @@ function money(u, c, iOwe) {
 /* Mediar en las guerras de este país */
 function mediate(u, c) {
   const { s, me } = u, K = B.mediate, list = M.enemies(s, c).filter(x => x !== me).map(x => ({ x, cmd: { t: 'mediar', a: c, b: x } })).map(k => ({ ...k, off: M.checkCommand(s, me, k.cmd) })).filter(k => !k.off); if (!list.length) return '';
-  const says = ({ x }) => mood(Math.min(...(u.memo['media' + c + x] ??= M.reading(s, () => [[c, x], [x, c]].map(([a, b]) => evaluate(s, a, { from: b, to: a, kind: 'paz', terms: { winner: null, by: me } }).score)))));
+  const says = ({ x }) => mood(Math.min(...(u.memo['media' + c + x] ??= M.reading(s, () => [[c, x], [x, c]].map(([a, b]) => s.countries[a].human ? { score: 0 } : evaluate(s, a, { from: b, to: a, kind: 'paz', terms: { winner: null, by: me } }).score)))));
   return `<section><h3>Mediar</h3>${list.slice(0, 3).map(k => { const m = says(k); return `<div class="ask">${btn('mando', `Paz con ${N(k.x)}`, { data: { o: enc(k.cmd) }, sub: `${K.influence} de influencia. Si firman, ganas ${K.pay} y su confianza` })}<em class="${m[1]}">${{ ok: 'Firmarían', mid: 'Les falta poco', no: 'No quieren' }[m[1]]}</em></div>`; }).join('')}</section>`;
 }
 

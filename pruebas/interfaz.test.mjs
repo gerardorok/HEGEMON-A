@@ -19,6 +19,8 @@ import { hegemonyView, claimAlert, claimBanner } from '../src/ui/hegemonia.js';
 import { nationView } from '../src/ui/nacion.js';
 import { provinceTitle, provinceView, dangerAlert } from '../src/ui/provincia.js';
 import { nextMatter, race, street, topBar } from '../src/ui/marcador.js';
+import { roomTitle, roomView, waiting } from '../src/ui/linea.js';
+import { Room } from '../src/partida/sala.js';
 import { ending, flagGrid, levels, levelText, pickCard } from '../src/ui/inicio.js';
 
 const PLAIN = { produccion: productionView, hacienda: treasuryView, desarrollo: growthView, defensa: defenseView, nacion: nationView };
@@ -93,4 +95,22 @@ test('interfaz: la pestaña Mundo se abre aunque a un país en guerra le quede u
 test('interfaz: en la pantalla final, el centro del podio es de quien ganó', () => {
   const s = Host.create({ humans: ['COL'], difficulty: 'normal' }).state, last = M.ranking(s).at(-1).c; s.over = { winner: last, how: 'hegemonia', turn: 20 };
   const html = ending(s, 'COL'); clean(html, 'final'); assert.match(html.replace(/<(?!div class="p\d)[^>]*>/g, ' '), new RegExp(`class="p1">\\s*${COUNTRIES[last].name}`)); assert.equal((html.match(/class="p[123]"/g) ?? []).length, 3);
+});
+/* En línea cada panel se dibuja con lo que manda el servidor, que calla lo que no toca saber. Doce personas, guerras entre ellas, mercenarios, y una que se queda sin país y sigue mirando */
+test('interfaz: en línea, con doce personas y sin los datos ajenos', () => {
+  let n = 0; const key = () => { n++; return Array.from({ length: 5 }, (_, i) => M.keyed(`${n}/${i}`).toString(16).padStart(8, '0')).join('').slice(0, 36); }, r = new Room({ code: 'PRUEB', key, difficulty: 'principiante', setup: { shared: true } }), ids = ['COL', 'VEN', 'BRA', 'PER', 'ECU', 'ARG', 'CHL', 'MEX', 'CUB', 'PAN', 'BOL', 'URY'];
+  const seats = ids.map((c, i) => { const x = r.seat(r.join(`P&${i}`, c, 0).body.token); r.online(x, true, 0); return x; }); assert.ok(r.act(seats[0], 'empezar', {}, 0).body.ok);
+  const see = x => { const g = r.game(x), u = session(); u.me = x.c; u.open = true; u.room = r.view(x, 0); u.host = { state: g.state, orders: { [x.c]: g.orders }, plans: g.plans }; return sync(u); };
+  const lobbyRoom = { ...r.view(seats[1], 0), playing: false }; clean(waiting(lobbyRoom, session()), 'sala de espera'); assert.ok(r.act(seats[0], 'mensaje', { text: '<img src=x onerror="alert(1)">' }, 0).body.ok); assert.doesNotMatch(roomView({ room: r.view(seats[1], 0), say: '"><script>', to: '' }), /<img|<script/, 'lo que escribe otra persona sale como texto');
+  for (let t = 0; t < 7; t++) {
+    const s = r.host.state; if (t === 2) { M.declareWar(s, 'COL', 'VEN'); M.declareWar(s, 'PER', 'ECU'); for (const c of ['COL', 'VEN', 'PER', 'ECU']) s.countries[c].money = 300; }
+    if (t === 4) { for (const p of M.controlled(s, 'URY')) s.provinces[p].owner = s.provinces[p].occupier = null, s.provinces[p].owner = 'ARG'; M.invalidateHoldings(s); s.countries.URY.alive = false; }
+    for (const [i, x] of seats.entries()) {
+      const u = see(x), where = `${x.c} turno ${s.turn}`; if (i % 4 === t % 4 || i === 11) everything(u, (i + t) % 5); clean(roomTitle(u), where); clean(roomView(u), where + ' sala'); if (!u.s.countries[x.c].alive) continue;
+      const l = pending(u.s, x.c, advise(u.s, x.c), []).flatMap(t => t.orders), h = new Host(u.s); h.orders = { [x.c]: [] }; for (const o of l) h.addOrder(x.c, o); if (t === 2 && ['COL', 'VEN'].includes(x.c)) assert.ok(h.addOrder(x.c, { t: 'contratar', id: x.c === 'COL' ? 'morgan' : 'tupac', target: x.c === 'COL' ? 'VEN' : 'COL' }).ok);
+      const a = r.act(x, 'ordenes', { turn: s.turn, list: h.orders[x.c] }, 0).body; assert.equal(a.lost, 0, `${where}: lo que aquí se puede ordenar, el servidor lo admite`); if (i < 11) assert.ok(r.act(x, 'terminar', { turn: s.turn, done: true }, 0).body.ok);
+    }
+    if (t < 4) assert.ok(r.act(seats[11], 'terminar', { turn: s.turn, done: true }, 0).body.ok); assert.ok(r.tick(t + 1), 'quien se quedó sin país no frena a los demás');
+  }
+  const u = see(seats[1]), v = u.room.people; assert.match(hegemonyView({ ...u, tab: 'hegemonia' }), /comparte la victoria/); u.country = 'COL'; assert.match(JSON.stringify(countryTitle(u)), /Gobierna P 0/); assert.ok(v[11].out); assert.match(ending({ ...u.s, over: { winner: 'COL', how: 'hegemonia', turn: 8, with: ['VEN'] } }, 'VEN'), /Venezuela gana con Colombia/); assert.match(ending({ ...u.s, over: { winner: 'COL', how: 'hegemonia', turn: 8, with: ['VEN'] } }, 'BRA'), /Ganan Colombia y Venezuela/);
 });

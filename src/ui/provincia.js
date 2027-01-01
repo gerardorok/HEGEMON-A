@@ -5,7 +5,7 @@ import { PRODUCT } from '../datos/productos.js';
 import { PROVINCES, KEYS } from '../datos/provincias.js';
 import { N, ARM, TERRAIN, TAG, STATUS, HOW, TREATY, armText, describe, peaceTerms } from '../datos/textos.js';
 import * as M from '../motor/index.js';
-import { bar, btn, costText, divs, enc, flag, icon, listOf, mood, nf, pc, row, sg } from './piezas.js';
+import { bar, btn, costText, divs, enc, flag, icon, listOf, moodOf, nf, pc, row } from './piezas.js';
 import { worksSection } from './produccion.js';
 import { mercName } from '../datos/mercenarios.js';
 import { rule } from '../datos/reglas.js';
@@ -51,7 +51,7 @@ const grip = h => (h >= B.loss.alert ? 'win' : h >= 0.5 ? 'even' : 'lose');
 function bestPeace(u, foe) {
   const { s, me } = u, l = [];
   if (M.occupiedBetween(s, me, foe).length) l.push(me); l.push(null); if (M.occupiedBetween(s, foe, me).length) l.push(foe);
-  const all = l.map(winner => ({ winner, err: M.checkCommand(s, me, { t: 'proponer', to: foe, kind: 'paz', terms: { winner } }) })).map(x => ({ ...x, score: x.err ? -99 : u.opinion(foe, 'paz', { winner: x.winner }).score }));
+  const all = l.map(winner => ({ winner, err: M.checkCommand(s, me, { t: 'proponer', to: foe, kind: 'paz', terms: { winner } }) })).map(x => ({ ...x, ...(x.err ? { score: -99 } : u.opinion(foe, 'paz', { winner: x.winner })) }));
   return all.find(x => x.score >= 0) ?? all.sort((a, b) => b.score - a.score)[0];
 }
 export function defenseBox(u) {
@@ -73,7 +73,7 @@ export function defenseBox(u) {
     air: o => [`Cubrir con ${armText('air', o.n)}`, 'La aviación apoya desde el aire. Si el enemigo manda la suya, pueden caer aviones'], navy: o => [`Cubrir con ${armText('navy', o.n)}`, 'La flota apoya desde la costa'],
     replegar: o => ['Replegarse', `Salvas ${divs(o.n)} en ${PROVINCES[o.to].name} y dejas la provincia`]
   };
-  const peace = bestPeace(u, m.foe), md = peace.err ? null : mood(peace.score);
+  const peace = bestPeace(u, m.foe), md = peace.err ? null : moodOf(peace);
   return `<section class="def"><h3>Defensa</h3>${head}<h4>Qué puedes hacer antes del combate</h4><div class="opts">
     ${opts.map(o => { const [t, d] = TXT[o.k](o); return `<button class="b opt ${o === best ? 'main' : ''}" data-act="defend" data-k="${o.k}" ${o.off ? 'disabled' : ''}><span>${t}</span><small>${o.off || d}</small>${o.off || o.k === 'replegar' ? '' : `<em>${holdText(o.hold)}</em>`}</button>`; }).join('')}
     ${friend ? `<button class="b opt" data-act="propose" data-to="${friend.c}" data-kind="tropas" data-p="${sel}"><span>Pedir ${divs(friend.n)} a ${N(friend.c)}</span><small>Llegan ya. Le deberás un favor</small><em class="${friend.mood[1]}">${friend.mood[0]}</em></button>` : ''}
@@ -81,8 +81,8 @@ export function defenseBox(u) {
 }
 /* El aliado más dispuesto a mandar tropas a esa provincia */
 export function helper(u, prov) {
-  const { s, me } = u, l = M.allies(s, me).filter(c => !M.checkCommand(s, me, { t: 'proponer', to: c, kind: 'tropas', terms: { prov } })).map(c => ({ c, n: M.favorAmount(s, c, 'tropas'), score: u.opinion(c, 'tropas', { prov }).score })).sort((a, b) => b.score - a.score);
-  return l[0] && { ...l[0], mood: mood(l[0].score) };
+  const { s, me } = u, l = M.allies(s, me).filter(c => !M.checkCommand(s, me, { t: 'proponer', to: c, kind: 'tropas', terms: { prov } })).map(c => ({ c, n: M.favorAmount(s, c, 'tropas'), ...u.opinion(c, 'tropas', { prov }) })).sort((a, b) => b.score - a.score);
+  return l[0] && { ...l[0], mood: moodOf(l[0]) };
 }
 /* La primera vez, el juego se detiene y lo explica */
 export function dangerAlert(u, pid) {
@@ -126,8 +126,8 @@ export function foreignActions(u, foe) {
   const truce = !war && M.warCheck(s, me, foe), treaty = M.rel(s, me, foe).treaty;
   let fc = '', go = '';
   if (n) {
-    const team = joinArms(orders, sel, u.draft.arms), f = M.odds(v, me, sel, joinParts(orders, sel, parts), team), sent = f.attack.troops, extra = sent - n, big = Math.max(f.attack.power, f.defense.power), sup = M.attackSupply;
-    const why = [f.attack.factors.flanqueo > 1 && `flanqueo ×${nf(f.attack.factors.flanqueo, 2)}`, f.attack.factors.desembarco && 'desembarco penalizado', f.attack.factors.aislado && 'tropas aisladas de la capital', f.surprise && 'sorpresa: sin trincheras', f.sky.atk > 0 && `aire y mar +${nf(f.sky.atk, 1)}`, (team.air || team.navy) && !f.sky.atk && 'su aviación o su flota anula la tuya', orders.some(o => o.t === 'habilidad') && `${NATIONS[me].power.name} en marcha`, mercWhy(f.attack.factors.mercenario), f.defense.factors.cruce && 'San Martín cruza la montaña', f.defense.factors.caracter > 1.05 && `${NATIONS[foe].good.name.toLowerCase()}: defiende ×${nf(f.defense.factors.caracter, 2)}`, f.defense.helpers.length && `apoyo de ${f.defense.helpers.map(N).join(', ')}`].filter(Boolean);
+    const hired = M.contract(v, me, foe), team = joinArms(orders, sel, u.draft.arms), f = M.odds(v, me, sel, joinParts(orders, sel, parts), team), sent = f.attack.troops, extra = sent - n, big = Math.max(f.attack.power, f.defense.power), sup = M.attackSupply;
+    const why = [f.attack.factors.flanqueo > 1 && `flanqueo ×${nf(f.attack.factors.flanqueo, 2)}`, f.attack.factors.desembarco && 'desembarco penalizado', f.attack.factors.aislado && 'tropas aisladas de la capital', f.surprise && 'sorpresa: sin trincheras', f.sky.atk > 0 && `aire y mar +${nf(f.sky.atk, 1)}`, (team.air || team.navy) && !f.sky.atk && 'su aviación o su flota anula la tuya', orders.some(o => o.t === 'habilidad') && `${NATIONS[me].power.name} en marcha`, mercWhy(f.attack.factors.mercenario), hired && `sin ${mercName(hired.id)} sería ${pc(M.odds(M.without(v, me), me, sel, joinParts(orders, sel, parts), team).odds)}`, f.defense.factors.cruce && 'con San Martín el terreno no lo protege', f.defense.factors.puerta && 'La Pola le abre fuertes y trincheras', f.defense.factors.caracter > 1.05 && `${NATIONS[foe].good.name.toLowerCase()}: defiende ×${nf(f.defense.factors.caracter, 2)}`, f.defense.helpers.length && `apoyo de ${f.defense.helpers.map(N).join(', ')}`].filter(Boolean);
     const pct = pc(f.odds), them = N(foe), after = f.win ? M.aftermath(v, me, sel, joinParts(orders, sel, parts), team) : null;
     const risk = f.win
       ? f.need > f.max ? f.stands ? `Solo falla si ${them} resiste a toda costa.` : f.hold <= f.max ? `Solo falla si ${them} resiste a toda costa y además lleva ahí ${divs(f.hold)} o más este turno. Tiene ${f.max} a su alcance.` : `${them} no tiene a su alcance tropas para impedirlo.` : `Falla si ${them} ${f.stands ? 'resiste a toda costa o ' : ''}lleva ahí ${divs(f.need)} o más este turno. Tiene ${f.max} a su alcance${f.first ? ' y es la frontera que más le aprietas' : ', pero otra frontera le urge más'}.`

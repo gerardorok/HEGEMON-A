@@ -148,7 +148,8 @@ export function levelHelp(d, r = { victory: 'puntos', war: true }) {
   const race = r.victory !== 'conquista', more = race && d.margin ? r.victory === 'dominio' ? `tus rivales tienen que controlar un ${Math.round(d.margin * r.share / 4)} % más que tú para ganar` : `tus rivales necesitan ${d.margin} puntos más que tú para ganar` : '';
   const calm = r.war && d.calm ? `no te declaran la guerra en los ${d.calm} primeros turnos` : '', cap = r.war && d.foes ? `no la empiezan si ya tienes ${few(d.foes)}${d.foes > 1 ? ' abiertas' : ' abierta'}` : '', list = [more, calm, calm ? cap : cap.replace('no la empiezan', 'no te declaran la guerra')].filter(Boolean);
   const rush = `hasta ${few(d.rally.max).replace('una', 'uno')} más ${d.rally.max > 1 ? 'pueden' : 'puede'} atacarte si no se ${d.rally.max > 1 ? 'fían' : 'fía'} de ti`;
-  return `${list.length ? list.slice(0, -1).join(', ') + (list.length > 1 ? ' y ' : '') + list.at(-1) : 'nadie te da ventaja'}.${race ? ` Se inquietan cuando llevas el ${Math.round(d.wary * 100)} % de tu meta${r.war ? ` y, si estás a punto de ganar, ${rush}` : ''}.` : ''}`;
+    const aid = d.boon ? `ingresas un ${Math.round(100 * d.boon.income)} % más${r.war ? ` y tus tropas defienden un ${Math.round(100 * d.boon.defense)} % mejor` : ''}. ` : '', says = list.length ? list.slice(0, -1).join(', ') + (list.length > 1 ? ' y ' : '') + list.at(-1) : aid ? '' : 'nadie te da ventaja';
+  return `${aid}${says && (aid ? says[0].toUpperCase() + says.slice(1) : says) + '.'}${race ? ` Se inquietan cuando llevas el ${Math.round(d.wary * 100)} % de tu meta${r.war ? ` y, si estás a punto de ganar, ${rush}` : ''}.` : ''}`;
 }
 /* Condiciones de paz desde el punto de vista de quien lee */
 export function peaceTerms(terms, me, other) {
@@ -167,14 +168,14 @@ export function headline(e, me) {
     case 'guerra': return { title: `${N(a)} declara la guerra a ${N(b)}`, body: e.helping ? 'Acude en auxilio de su aliado.' : e.warned ? pick(e, ['El ultimátum iba en serio.', 'Avisó, esperó y cumplió. Lo de cumplir no lo vio venir nadie.']) : e.stop ? pick(e, ['Estaba por ganar la partida y alguien tenía que hacer algo.', 'Motivo oficial: principios. Motivo real: la tabla de posiciones.', 'No piensa aplaudir la victoria ajena desde la tribuna.']) : e.surprise ? pick(e, ['Ataque sorpresa: el embajador se enteró por la radio.', 'Atacó primero y mandó la carta después.', 'Las tropas cruzaron antes que el comunicado.']) : pick(e, ['Las cancillerías ensayan caras de sorpresa.', 'Se suspenden los asados binacionales.', 'Los mapas escolares piden paciencia.']) };
     case 'traicion': return { title: `Traición: ${N(a)} ataca a su socio ${N(b)}`, body: pick(e, [`La ${TREATY[e.treaty] ?? 'alianza'} duró lo que un discurso.`, 'La foto del abrazo ya se vende como antigüedad.', 'El continente toma nota, y con tinta.']) };
     case 'batalla': {
-      const where = P(e.prov), lossA = e.sent - e.attackersLeft, lossD = e.held - e.defendersLeft, nums = `Bajas: ${N(e.attacker)} ${lossA}, ${N(e.defender)} ${lossD}.`;
+      const where = P(e.prov), lossA = e.sent - e.attackersLeft, lossD = e.held - e.defendersLeft, nums = `${e.star?.c === me ? `Decidió ${MERCS[e.star.id].short ?? MERCS[e.star.id].name}: sin su ayuda, el resultado era el contrario. ` : ''}Bajas: ${N(e.attacker)} ${lossA}, ${N(e.defender)} ${lossD}.`;
       const num = v => String(v).replace('.', ',');
       /* A quien pierde le importa el porqué */
       if (e.win && e.defender === me) return { title: `Perdiste ${where}`, body: `${N(e.attacker)} atacó con ${num(e.A)} y defendías con ${num(e.D)}: ${e.lack === 1 ? 'faltó 1 división' : `faltaron ${e.lack} divisiones`}. ${e.stand ? 'Nadie se replegó. ' : ''}${nums}` };
       if (!e.win) return { title: `${N(e.defender)} resiste en ${where}`, body: `${e.stand ? 'Había orden de no ceder un metro. ' : ''}${N(e.attacker)} se retira. ${nums}` };
       if (e.change === 'recuperada') return { title: `${N(e.attacker)} recupera ${where}`, body: `Campanas, cohetes y tres feriados. ${nums}` };
       if (e.change === 'liberada') return { title: `${N(e.attacker)} libera ${where}`, body: `Y la devuelve a su dueño, para asombro general. ${nums}` };
-      return { title: `${N(e.attacker)} ocupa ${where}`, body: `${e.loot && (e.attacker === me || e.defender === me) ? `Botín: ${String(e.loot).replace('.', ',')} de dinero. ` : ''}${e.port && e.attacker === me ? `Morgan saquea el puerto: ${String(e.port).replace('.', ',')} más. ` : ''}${pick(e, ['Cambió la bandera; el precio del pan, no.', 'Los vecinos preguntan a quién se paga ahora la luz.', 'Primer decreto: aprender el himno nuevo.', 'La plaza central ya estrena estatua.'])} ${nums}` };
+      return { title: `${N(e.attacker)} ocupa ${where}`, body: `${e.loot && (e.attacker === me || e.defender === me) ? `Botín: ${String(e.loot).replace('.', ',')} de dinero. ` : ''}${e.band && e.attacker === me ? `${e.band} divisiones de la zona se suman a Villa. ` : ''}${pick(e, ['Cambió la bandera; el precio del pan, no.', 'Los vecinos preguntan a quién se paga ahora la luz.', 'Primer decreto: aprender el himno nuevo.', 'La plaza central ya estrena estatua.'])} ${nums}` };
     }
     case 'choque': return { title: `Choque de frente entre ${N(a)} y ${N(b)}`, body: `Los dos avanzaban a la vez. ${N(b)} tuvo que replegarse en ${P(e.prov)}.` };
     case 'anexion': return { title: `${N(a)} anexiona ${P(e.prov)}`, body: `${N(b)} no lo reconoce, pero ya imprimieron los mapas.` };
@@ -243,7 +244,7 @@ export function headline(e, me) {
     case 'aspirante': return { title: `${a === me ? 'Llegaste' : `${N(a)} llega`} a la meta con ${e.land ? `el ${e.ph} % del continente` : `${e.ph} puntos`}`, body: (n => (a === me ? `Si aguantas ${n}, ganas la partida. El continente acaba de aprenderse tu nombre.` : `Si aguanta ${n}, gana la partida. Las embajadas no duermen.`))((e.hold ?? B.hold) === 1 ? 'un turno más' : `${e.hold ?? B.hold} turnos`) };
     case 'aspirante_cae': return { title: a === me ? 'Bajaste de la meta' : `${N(a)} baja de la meta`, body: a === me ? 'La cuenta vuelve a empezar cuando la alcances otra vez.' : 'Su cuenta atrás se detiene. El continente respira y vuelve a conspirar.' };
     case 'sigue': return a === me ? { title: `${N(a)} ganó y no piensa irse`, body: 'Ya no hay meta de puntos. El resto del continente cancela el brindis y revisa sus fronteras.' } : { title: `${N(a)} ganó, pero nadie se va a su casa`, body: 'Ya no hay meta de puntos. El trofeo está entregado; el continente, no.' };
-    case 'final': return { title: `${N(a)} gana la partida`, body: ENDING[e.how] };
+    case 'final': return { title: e.who.length > 1 ? `${e.who.slice(0, -1).map(N).join(', ')} y ${N(e.who.at(-1))} ganan la partida juntos` : `${N(a)} gana la partida`, body: ENDING[e.how] };
     default: return { title: e.kind, body: '' };
   }
 }

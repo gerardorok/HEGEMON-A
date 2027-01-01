@@ -63,8 +63,9 @@ export function resolveTurn(prev, ordersBy) {
 
   /* 3 · Movimientos y medidas de emergencia: todo llega antes del combate */
   each('mover', (c, o) => { s.provinces[o.from].troops -= o.n; });
-  each('mover', (c, o) => { s.provinces[o.to].troops += o.n; });
-  each('movilizar', (c, o) => { s.provinces[o.prov].troops += o.n; });
+  const fresh = {}, arrive = (p, n) => { s.provinces[p].troops += n; fresh[p] = (fresh[p] || 0) + n; };
+  each('mover', (c, o) => { arrive(o.to, o.n); });
+  each('movilizar', (c, o) => { arrive(o.prov, o.n); });
   each('resistir', (c, o) => { s.provinces[o.prov].stand = true; });
 
   /* 4 · Combates */
@@ -72,7 +73,7 @@ export function resolveTurn(prev, ordersBy) {
   each('atacar', (c, o) => { if (atWar(s, c, controller(s, o.to))) attacks.push({ c, from: o.from, to: o.to, n: o.n }); });
   const aid = {}, idle = Object.fromEntries(ids.map(c => [c, Object.fromEntries(ARMS.map(a => [a, s.countries[c][a] - assigned(plan[c], a)]))]));
   each('apoyo', (c, o) => { ((aid[o.to] ??= {})[c] ??= { air: 0, navy: 0 })[o.arm] += o.n; });
-  resolveBattles(s, attacks, surprises, aid, idle);
+  resolveBattles(s, attacks, surprises, aid, idle, fresh);
   each('bombardeo', (c, o) => { const foe = controller(s, o.to); if (atWar(s, c, foe)) bombard(s, c, o.to, Math.min(o.n, s.countries[c].air), { air: Math.min(idle[foe].air, s.countries[foe].air) }); });
   each('bloqueo', (c, o) => { if (atWar(s, c, o.target)) blockade(s, c, o.target, Math.min(o.n, s.countries[c].navy), { navy: Math.min(idle[o.target].navy, s.countries[o.target].navy) }); });
   for (const pid in s.provinces) delete s.provinces[pid].stand;

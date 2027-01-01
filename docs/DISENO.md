@@ -1,4 +1,4 @@
-# HEGEMONÍA · Diseño, Fases 1 a 4, versión 0.6
+# HEGEMONÍA · Diseño, Fases 1 a 5, versión 0.8
 
 > No gana necesariamente el país más fuerte. Gana el que mejor entiende el tablero.
 
@@ -24,8 +24,9 @@ Este documento responde a los diez puntos del prompt maestro (sección 24). Se e
 src/datos/     países, banderas, carácter nacional, temperamentos, tecnologías, mercenarios, objetivos secretos, provincias, productos, geometría, balance, reglas que se pueden cambiar, textos   (solo datos)
 src/motor/     reglas: turno, economía, obras, negocios, militar, territorio, diplomacia, sanciones y ultimátums, coaliciones, compromisos, cumbre, habilidades, mercenarios, investigación, inteligencia, objetivos   (sin DOM, sin reloj, sin azar)
 src/ia/        decide órdenes leyendo el mismo estado que un humano; usa las mismas órdenes. El asesor propone jugadas a la persona con ese mismo criterio
-src/partida/   anfitrión: reúne órdenes, llama a la IA, resuelve, guarda. También los ajustes guardados y sus códigos. En multijugador, esto es el servidor
+src/partida/   anfitrión: reúne órdenes, llama a la IA, resuelve, guarda. También los ajustes guardados y sus códigos, y lo que hace falta en línea: la sala, la vista de cada persona y el filtro de lo que llega por la red
 src/ui/        mapa en canvas y un archivo por ministerio. Lee el estado y envía órdenes; nunca calcula resultados
+servidor.mjs   entrega el juego y lleva las salas en línea. Solo red, reloj y disco: las reglas siguen en el motor
 ```
 
 - JavaScript con módulos ES, **sin dependencias en ejecución**. Funciona en ordenador y móvil.
@@ -33,7 +34,7 @@ src/ui/        mapa en canvas y un archivo por ministerio. Lee el estado y enví
 - Virtudes, defectos, habilidades, avances y sabotajes son **modificadores con nombre** que se suman en un solo sitio (`src/motor/modificadores.js`). El texto que ve el jugador se escribe a partir de esas mismas cifras, así que no puede contradecirlas.
 - El motor valida todo dos veces: al recibir la orden y al resolverla. La interfaz no puede hacer trampas.
 
-**Camino al multijugador (Fase 5).** El anfitrión pasa a ejecutarse en un servidor. Los clientes envían órdenes, el servidor resuelve y reparte el estado con su huella (`stateHash`) para detectar desincronizaciones. Reconectar es volver a pedir el estado.
+**Multijugador.** El mismo anfitrión que lleva la partida en solitario se ejecuta en el servidor. Los clientes envían órdenes, el servidor las valida, resuelve y reparte a cada persona lo que le toca ver. Reconectar es volver a pedir la partida. Está contado en [Jugar en línea](#jugar-en-línea-versión-08).
 
 ## 2. Mecánicas principales
 
@@ -263,26 +264,32 @@ Cada IA repite cuatro pasos: **leer** el tablero (amenazas, debilidades, líder)
 
 **Temperamento, postura y memoria.** Cada país trae un temperamento (orgulloso, memorioso, mercader…) que cambia cómo negocia gobierne quien gobierne. Encima lleva una postura que revisa cada turno: crecer, modernizar, defenderse, conquistar, frenar a alguien o rematar la partida. Un país que pierde batallas se vuelve prudente y uno al que le roban tierra se defiende. Los agravios y favores quedan escritos con su turno y su autor, y pesan al negociar. La Ficha enseña el temperamento y la historia siempre, y la postura solo si confía en ti o lo espiaste.
 
-La dificultad cambia **cómo razona contra una persona**, no cuánto recibe: umbral de riesgo, ofensivas e inversiones por turno, dinero que deja parado, flanqueo, concentración previa de tropas, búsqueda de puntos, frecuencia con que atiende el gabinete (negocios, ciencia y habilidad) y coordinación contra el líder. Ninguna recibe recursos extra.
+La dificultad cambia **cómo razona la IA contra una persona**, no cuánto recibe: umbral de riesgo, ofensivas e inversiones por turno, dinero que deja parado, flanqueo, concentración previa de tropas, búsqueda de puntos, frecuencia con que atiende el gabinete (negocios, ciencia y habilidad) y coordinación contra el líder. Ninguna recibe recursos extra.
 
-**Calibrar la escalera.** El director avisó dos veces, y las dos tenía razón. En la versión 0.3, Principiante no se podía ganar sin atacar. En la 0.4 había un abismo entre niveles: de ganar cuatro de cada cinco partidas en Principiante se pasaba a una de cada tres en Normal y a casi ninguna en Experto.
+**Calibrar la escalera.** El director avisó tres veces, y las tres tenía razón.
 
-Medir qué acababa con cada partida explicó el salto. Subir de nivel cambiaba tres cosas a la vez: cada IA gobernaba mejor, las ventajas de la persona desaparecían y, sobre todo, las IA dejaban de frenarse entre ellas del mismo modo, así que alguna se escapaba antes. Bajar solo los márgenes no arreglaba los niveles altos. Lo que funcionó:
+1. En la 0.3, Principiante no se podía ganar sin atacar.
+2. En la 0.4 había un abismo: de cuatro victorias de cada cinco en Principiante se pasaba a una de cada tres en Normal y a casi ninguna en Experto.
+3. En la 0.7, Principiante era «un infierno». Las medidas decían 69 % y no era cierto para una persona real.
 
-- Frenar a una IA que va a ganar se hace **siempre a fondo**, sea cual sea el nivel (`rivalry`). Ya no se pierde por una carrera en la que nadie intervino.
-- Cada número del nivel sube **un peldaño** y ninguno da la mitad de la escalera de golpe (lo vigila `pruebas/fase3.test.mjs`).
-- Las tres ventajas declaradas existen en los cuatro niveles y se reducen poco a poco.
-- El recelo contra la persona empieza en una parte de su meta (`wary`) que también baja por peldaños.
-- En la 0.6, los tratados sin tope por partida hicieron más ricas a las personas y las victorias subieron unos diez puntos en los niveles suaves. Cada nivel tomó una parte de lo que distingue al siguiente hasta volver a la escalera de la tabla.
+De la segunda vez quedaron estas reglas, que siguen en pie: frenar a una IA que va a ganar se hace **siempre a fondo** (`rivalry`), cada número del nivel sube **un peldaño** (lo vigila `pruebas/fase3.test.mjs`) y las ventajas declaradas existen en los cuatro niveles.
 
-| Nivel | margin | calm | foes | wary | Pasivo | Corriente | Aconsejado | Experto | Media | En la 0.4 |
-|---|---|---|---|---|---|---|---|---|---|---|
-| Principiante | 34 | 6 | 1 | 82,5 % | 60 % | 74 % | 60 % | 80 % | 69 % | 80 % |
-| Normal | 32 | 4 | 2 | 78,5 % | 46 % | 36 % | 60 % | 48 % | 48 % | 33 % |
-| Experto | 30 | 3 | 2 | 72,5 % | 32 % | 32 % | 40 % | 44 % | 37 % | 3 % |
-| Extremo | 29 | 2 | 3 | 67 % | 10 % | 18 % | 22 % | 24 % | 19 % | 0 % |
+La tercera vez fallaba la forma de medir, no solo los números:
 
-Porcentaje de victorias en 50 partidas, dos por país (`npm run dificultad`). `margin` son los puntos de más que necesitan los rivales, `calm` los turnos iniciales sin declaraciones de guerra contra la persona, `foes` las guerras abiertas a partir de las que nadie le declara otra y `wary` la parte de su meta desde la que empieza el recelo. *Pasivo* invierte y firma tratados sin atacar, *corriente* además negocia, se defiende cuando le avisan y ataca con un 80 % de éxito o más, *aconsejado* se defiende y negocia igual pero gobierna aplicando todo lo que sugiere el gabinete, y *experto* es la mejor IA en el lugar de la persona. Con 50 partidas, cada cifra puede variar unos 7 puntos; la media, unos 3. Ninguno de los cuatro usa la diplomacia de la Fase 3 como lo haría una persona.
+- **Los jugadores simulados jugaban demasiado bien.** Ni el más flojo se equivocaba como una persona en sus primeras partidas. Ahora hay un *novato* que gasta a ojo, hace una o dos cosas por turno, acepta lo que le ofrecen, ataca en cuanto ve un 60 % sin mirar si podrá conservarlo y se defiende una de cada dos veces. En la 0.7 ganaba el **26 %** en Principiante.
+- **La media de 25 países escondía a los difíciles.** Colombia es, para la IA, el de peor puesto medio (18,8 de 25): crecer contra su propio punto de partida le cuesta más que a nadie. Con ella, el novato ganaba el **13 %** en Principiante y un jugador corriente, el 38 %. Por eso ahora se mide también sola.
+- **Para compensar los tratados sin tope de la 0.6 se había hecho más lista a la IA de Principiante.** Subía la media correcta por el camino equivocado: la partida se ponía cuesta arriba justo para quien empezaba.
+
+La IA de Principiante volvió a ser torpe y la ayuda va donde se nota: en lo que **ingresa y defiende la persona** (`boon`), dicho en la pantalla de inicio con sus cifras y sin darle nada a la IA ni quitárselo.
+
+| Nivel | margin | calm | foes | wary | boon | Novato | Pasivo | Corriente | Aconsejado | Experto | Colombia: novato / corriente / aconsejado |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Principiante | 40 | 8 | 1 | 85 % | 25 / 20 % | 80 % | 88 % | 96 % | 96 % | 100 % | 83 / 100 / 100 % |
+| Normal | 38 | 7 | 1 | 82 % | 19 / 16 % | 68 % | 72 % | 80 % | 80 % | 84 % | 25 / 50 / 50 % |
+| Experto | 35 | 5 | 2 | 78 % | 14 / 12 % | 20 % | 20 % | 44 % | 48 % | 52 % | 0 / 0 / 33 % |
+| Extremo | 32 | 3 | 3 | 71 % | 6 / 5 % | 4 % | 24 % | 28 % | 20 % | 28 % | 0 / 0 / 17 % |
+
+Porcentaje de victorias (`npm run dificultad`): una partida por país, 25 por casilla, y 12 por casilla con Colombia sola (`PAISES=COL`). `margin` son los puntos de más que necesitan los rivales, `calm` los turnos iniciales sin declaraciones de guerra contra la persona, `foes` las guerras abiertas a partir de las que nadie le declara otra, `wary` la parte de su meta desde la que empieza el recelo y `boon` lo que ingresa y defiende de más. *Pasivo* invierte y firma tratados sin atacar, *corriente* además negocia, se defiende cuando le avisan y ataca con un 80 % de éxito o más, *aconsejado* se defiende y negocia igual pero gobierna aplicando todo lo que sugiere el gabinete, y *experto* es la mejor IA en el lugar de la persona. Con 25 partidas cada cifra puede variar unos 9 puntos, y con 12, unos 14: sirven para ver la escalera, no para distinguir dos casillas parecidas. Colombia sigue siendo un país difícil desde Normal.
 
 El **asesor** (`src/ia/asesor.js`) propone en Principiante y Normal qué construir, investigar, firmar, reclutar o atacar. Cada consejo se aplica de un toque y se puede cancelar. Nunca empieza una guerra por su cuenta.
 
@@ -341,22 +348,22 @@ Gana quien alcance la meta de 70 PH **y la sostenga dos turnos más** (cada paí
 | Partida que no acaba | la meta baja desde el turno 31 |
 | Pedir ayuda sin parar | cada ayuda es una deuda; tres turnos de espera entre peticiones |
 | Bloques imbatibles | una alianza por turno, menos confianza con demasiados aliados y obligación de acudir |
-| Mercenarios que ganan solos | uno por guerra, precio de dos y medio a siete y medio turnos de ingresos netos de Colombia, efecto solo en esa guerra y una desventaja cada uno |
+| Mercenarios que ganan solos | contratarlos en cada guerra no gana más partidas (medido); uno por guerra, precio de dos y medio a siete y medio turnos de ingresos netos de Colombia, efecto solo en esa guerra y una desventaja cada uno |
 | Comerciar con todo el mundo | dos tratados por turno; solo los mejores rinden enteros |
 
 `npm run simular` juega partidas completas solo con IA y mide victorias, supervivencia y duración por país. `npm run dificultad` mide si cada nivel es más duro que el anterior para un jugador corriente.
 
 ### Lo que miden las simulaciones con 25 países
 
-32 partidas solo con IA (ocho repartos de personalidades en las cuatro dificultades):
+32 partidas solo con IA (ocho repartos de personalidades en las cuatro dificultades), versión 0.8:
 
-- **Duración**: 23 turnos de media, entre 14 y 42: 35 minutos si se agota siempre el reloj de 90 s. Todas acabaron por hegemonía.
-- **Liderato**: el primer puesto cambia de manos 14 veces por partida y quien lo ocupa recibe 5,5 declaraciones de guerra. Hay 4,7 alertas de hegemonía y se frenan 2,8. El ganador termina con 83 puntos y el segundo, con 71.
-- **Alianzas**: 81 favores y 8 promesas de entrar en guerra por partida; 4 negativas a devolver un favor. De 49 guerras, 15 se declaran por un aliado.
-- **Tratados**, con cupo por turno: 43 alianzas, 26 pactos y 109 tratados comerciales firmados por partida entre los 25 países.
-- **Diplomacia avanzada**, por partida: 64 sanciones, de las que se levantan 21; 5 coaliciones, con 18 adhesiones; 7 acuerdos secretos, casi todos cumplidos; 8 préstamos; 1,7 mediaciones con éxito y 3,5 ultimátums, más de la mitad aceptados. De cada tres propuestas que aprueba la cumbre, dos son sanciones; el resto son fondos comunes y ferias.
-- **Países**: ganan alguna vez 16 de 25; el máximo son Argentina, con el 19 %, y Uruguay, con el 13 %. Los de peor puesto medio, del 16 al 17 de 25, son Colombia, Perú, Paraguay, Brasil, Guatemala, El Salvador, Nicaragua y Bolivia. Colombia y Brasil tienen ejércitos grandes, pero crecer contra su propio punto de partida les cuesta más que a nadie.
-- **Personalidades**: entre 0,3 (defensiva) y 1,5 (tecnológica) veces las victorias esperables. Con 32 partidas la cifra oscila bastante de una tanda a otra; en la 0.5 iba de 0,3 a 2,5.
+- **Duración**: 23 turnos de media, entre 11 y 39: 35 minutos si se agota siempre el reloj de 90 s. Todas acabaron por hegemonía.
+- **Liderato**: el primer puesto cambia de manos 14 veces por partida y quien lo ocupa recibe 3,8 declaraciones de guerra. Hay 4,4 alertas de hegemonía y se frenan 2,7. El ganador termina con 79 puntos y el segundo, con 69.
+- **Alianzas**: 63 favores y 9 promesas de entrar en guerra por partida; 4 negativas a devolver un favor. De 46 guerras, 15 se declaran por un aliado.
+- **Tratados**, con cupo por turno: 44 alianzas, 27 pactos y 104 tratados comerciales firmados por partida entre los 25 países.
+- **Diplomacia avanzada**, por partida: 5 coaliciones, con 17 adhesiones, y 7 acuerdos secretos, casi todos cumplidos. De cada tres propuestas que aprueba la cumbre, más o menos dos son sanciones.
+- **Países**: ganan alguna vez 13 de 25; el máximo son Argentina, con el 16 %, y Puerto Rico y Venezuela, con el 13 %. Los de peor puesto medio, del 16 al 19 de 25, son Colombia, Nicaragua, El Salvador, Perú, Guatemala y Brasil.
+- **Personalidades**: entre 0 (aislacionista) y 2,5 (tecnológica) veces las victorias esperables. Con 32 partidas la cifra oscila bastante de una tanda a otra.
 - **Objetivos secretos**: se cumplen entre el 21 % y el 75 % de las veces, salvo el de aislar a un país, que se queda en el 9 %.
 - **Dificultad**: la tabla de victorias por nivel está en la sección 8.
 
@@ -369,7 +376,7 @@ Tres cambios nacieron de las mediciones de la Fase 1: Vanguardia e Influencia pa
 1. **Qué es América Latina.** Decidido: entran los 20 Estados de lengua española, portuguesa y francesa y también Belice, Guyana, Surinam, Puerto Rico y la Guayana Francesa.
 2. **Territorios en disputa real** (Malvinas, Esequibo). Decidido: quedan fuera del juego. Guyana se juega sin el Esequibo, que se dibuja neutral.
 3. **Repositorio.** Decidido: el juego vive en este repositorio propio.
-4. **Servidor para la Fase 5.** Pendiente; no condiciona nada de lo anterior.
+4. **Servidor para la Fase 5.** Un solo archivo de Node sin dependencias, `servidor.mjs`, que se puede poner en cualquier alojamiento. Cuál usar lo decide el director.
 
 ## Plan de implementación de la Fase 1 (completado)
 
@@ -416,9 +423,7 @@ Tres cambios nacieron de las mediciones de la Fase 1: Vanguardia e Influencia pa
 
 La partida **Clásica** es la que se usa para medir el equilibrio y la dificultad. Las demás se comprueban jugándolas enteras en las pruebas, pero sus porcentajes de victoria no están calibrados.
 
-Elegir varias personas como jugadores humanos queda para la Fase 5, con el servidor.
-
-## Mercenarios (versión 0.7)
+## Mercenarios (versión 0.7, pasivas nuevas en la 0.8)
 
 Personajes famosos que una persona contrata para una guerra. La lista la aprobó el director. Reglas comunes:
 
@@ -428,34 +433,80 @@ Personajes famosos que una persona contrata para una guerra. La lista la aprobó
 - La IA no puede contratar, pero sí ve a quién contrataste y lo cuenta en sus cálculos desde el turno siguiente.
 - Se pueden quitar en el editor de partidas (Guerra, «Mercenarios históricos»).
 
+Las pasivas de la 0.7 eran porcentajes pequeños: se pagaban y no se notaban. En la 0.8 cada una **hace algo que nadie más hace** y la pantalla de la guerra cuenta cuánto ha dado hasta ahora. Los precios no cambiaron.
+
 | Mercenario | Precio | Pasiva | Desventaja |
 |---|---|---|---|
-| El Chapulín Colorado | 30 | +25 % de defensa en tu provincia más amenazada | la elige él, al empezar cada turno |
-| Pancho Villa | 35 | doble botín por provincia conquistada | si el rival está quebrado, no hay botín |
-| La Pola | 35 | ves las órdenes del enemigo, desde el turno siguiente | no suma fuerza |
-| Emiliano Zapata | 40 | +20 % al defender o recuperar las provincias de tu país | fuera de él no aporta nada |
-| Che Guevara | 45 | cada turno, una provincia enemiga de selva o montaña pierde 1 división | en Bolivia no funciona |
-| Henry Morgan | 50 | +40 % al desembarcar y 8 de dinero por provincia con costa tomada | tierra adentro no aporta nada |
-| José de San Martín | 55 | la montaña no protege al enemigo y +1 de alcance al mover tropas | no trabaja a la vez que Bolívar |
-| Túpac Amaru II | 55 | el enemigo pierde 2 divisiones por turno en cada provincia de tu país que ocupe | solo sirve si te ocupan algo |
-| Rambo | 60 | +40 % en ataques de 3 divisiones o menos | en los grandes no participa |
-| Juana de Arco | 60 | +5 % por combate ganado, hasta +25 % | una derrota la devuelve a cero |
-| Simón Bolívar | 65 | anexionas con un turno de ocupación y sin guarnición | la anexión se paga igual |
-| Pablo Escobar | 65 | cada turno desertan 2 divisiones de una provincia enemiga en tu frontera | −12 de reputación al contratarlo y −2 por turno, sin recuperación |
-| Dominic Toretto | 70 | +8 % de fuerza por cada aliado, hasta +24 % | sin aliados no arranca, y si traicionas a uno se va |
-| Sun Tzu | 75 | el enemigo se cansa el doble y acepta antes la paz | −10 % al atacar |
-| Napoleón | 85 | +25 % al atacar desde dos provincias o más | si pierde un asalto, se va |
-| Terminator | 90 | la mitad de las divisiones perdidas al atacar regresa al turno siguiente | sin paz posible los 4 primeros turnos |
+| El Chapulín Colorado | 30 | +50 % de defensa en tus 3 provincias más amenazadas | las elige él, y no ayuda a atacar |
+| Pancho Villa | 35 | llega con 5 divisiones; cada conquista da el triple de botín y suma 2 divisiones | si no conquistas, no aporta nada más |
+| La Pola | 35 | ves las órdenes del enemigo, y sus fuertes y trincheras no cuentan | las órdenes llegan desde el turno siguiente; no ayuda a defender |
+| Emiliano Zapata | 40 | +40 % al defender o recuperar tu país y 1 división más por turno donde más peligras | fuera de tu país no aporta nada |
+| Che Guevara | 45 | cada turno, hasta 3 provincias enemigas de selva o montaña pierden 1 división | en Bolivia no funciona |
+| Henry Morgan | 50 | te quedas con el 25 % de lo que ingresa el enemigo y desembarcas con un 60 % más | solo contra países con costa; en tierra firme no suma fuerza |
+| José de San Martín | 55 | +15 % al atacar, ningún terreno protege al enemigo y +1 de alcance | no trabaja a la vez que Bolívar |
+| Túpac Amaru II | 55 | el enemigo ingresa un 40 % menos; lo que te ocupe pierde 3 divisiones por turno y, vacío, vuelve a ser tuyo | no suma fuerza en los combates |
+| Rambo | 60 | tus ataques con 4 divisiones o menos pegan el doble y los refuerzos enemigos llegan tarde | en los grandes no participa |
+| Juana de Arco | 60 | +20 % de fuerza y +10 % más por combate ganado, hasta +50 % | una derrota la devuelve al principio |
+| Simón Bolívar | 65 | +20 % al atacar; anexionas al turno siguiente, a mitad de precio, sin guarnición ni mala fama | defender no es lo suyo, y no trabaja a la vez que San Martín |
+| Pablo Escobar | 65 | cada turno, 2 divisiones enemigas de la frontera se pasan a tu ejército | −12 de reputación al contratarlo y −2 por turno |
+| Dominic Toretto | 70 | +10 % por cada aliado, hasta +30 %, y ningún aliado se niega a entrar en esa guerra | sin aliados no arranca, y si traicionas a uno se va |
+| Sun Tzu | 75 | cada turno que no atacas, el enemigo pierde un 8 % de fuerza contra ti, hasta un 32 %, y firma antes la paz | los turnos en que atacas no cuentan |
+| Napoleón | 85 | +20 % al atacar, y +50 % desde dos provincias o más | si pierde un asalto, se va |
+| Terminator | 90 | todas las divisiones que pierdas regresan a tu capital al turno siguiente | sin paz posible los 4 primeros turnos |
 
-Los efectos son datos con nombre en `src/datos/mercenarios.js` y su significado vive en `src/motor/mercenarios.js`. Quien actúa por su cuenta (el Che, Escobar, Túpac Amaru, Terminator) lo hace **después** de los combates, y la racha de Juana también cambia al final: así el porcentaje anunciado coincide con el combate que se resuelve. `pruebas/mercenarios.test.mjs` lo comprueba con los dieciséis.
+Los efectos son datos con nombre en `src/datos/mercenarios.js` y su significado vive en `src/motor/mercenarios.js`. Quien actúa por su cuenta (el Che, Escobar, Morgan, Túpac Amaru, Zapata, Terminator) lo hace **después** de los combates, y la racha de Juana también cambia al final: así el porcentaje anunciado coincide con el combate que se resuelve. `pruebas/mercenarios.test.mjs` lo comprueba con los dieciséis.
 
 La Pola empieza a escuchar el turno siguiente a propósito. Si fuera al instante, bastaría con contratarla, leer las órdenes y cancelar.
 
-**Efecto en la dificultad.** Jugadores simulados que contratan en cada guerra al más caro que puedan pagar, frente a los mismos sin contratar (`MERCENARIOS=1 npm run dificultad`, 75 partidas por casilla):
+**¿Se nota?** `npm run mercenarios` juega la misma guerra, 25 distintas durante 7 turnos contra un vecino parecido, con cada mercenario, sin ninguno y dando en dinero lo que cuesta el más caro. *Mejor que el dinero* son los puntos de ventaja entre las guerras que acabaron mejor con él y las que acabaron peor que gastando esa suma en lo de siempre.
 
-| Nivel | Corriente sin / con | Experto sin / con |
-|---|---|---|
-| Normal | 56 % / 52 % | 56 % / 52 % |
-| Extremo | 16 % / 15 % | 23 % / 17 % |
+| | Tierra que conquistas | Tierra tuya que pierdes | Mejor que el dinero | Lo que dio |
+|---|---|---|---|---|
+| Sin nadie | 4 % | 7 % | | |
+| Solo el dinero | 3 % | 6 % | 0 | |
+| El Chapulín Colorado | 4 % | 0 % | +8 | |
+| Pancho Villa | 8 % | 1 % | +20 | 6,6 divisiones |
+| La Pola | 9 % | 5 % | +20 | |
+| Emiliano Zapata | 4 % | 0 % | +12 | 6,3 divisiones |
+| Che Guevara | 6 % | 4 % | +21 | 8,7 bajas enemigas |
+| Henry Morgan | 4 % | 4 % | +8 | 56 de dinero |
+| José de San Martín | 11 % | 5 % | +28 | |
+| Túpac Amaru II | 4 % | 3 % | +16 | 1,5 bajas enemigas |
+| Rambo | 9 % | 6 % | +16 | |
+| Juana de Arco | 7 % | 2 % | +20 | |
+| Simón Bolívar | 7 % | 5 % | +16 | |
+| Pablo Escobar | 13 % | 1 % | +35 | 13 divisiones |
+| Dominic Toretto | 10 % | 0 % | +25 | |
+| Sun Tzu | 10 % | 1 % | +16 | |
+| Napoleón | 8 % | 5 % | +16 | |
+| Terminator | 6 % | 1 % | +24 | 8 divisiones |
 
-Con 75 partidas, cada cifra puede variar unos 6 puntos, así que las diferencias no son concluyentes. Lo que sí descartan es que contratar regale la partida: hacerlo por costumbre no gana más, porque ese dinero deja de ir a tropas y fábricas. El mercenario rinde cuando encaja con la guerra que se pelea. Por eso los niveles de dificultad no se tocaron.
+**¿Está roto alguno?** No decide la partida por sí solo. Jugando en Normal con cinco países y tres partidas cada uno, contratar en todas las guerras ganó lo mismo que no contratar nunca (80 % y 80 %), porque ese dinero deja de ir a tropas y fábricas. El mercenario rinde cuando encaja con la guerra que se pelea. Escobar es el que más da, y el único que se paga también en reputación.
+
+## Jugar en línea (versión 0.8)
+
+Hasta doce personas por partida. El servidor es un archivo, [`servidor.mjs`](../servidor.mjs), sin dependencias.
+
+**Quién hace qué.**
+
+| Pieza | Qué sabe |
+|---|---|
+| `servidor.mjs` | red, hora y disco. Recibe peticiones, abre una línea de avisos por persona (SSE) y guarda cada sala en un archivo |
+| `src/partida/sala.js` | la sala: quién está, qué país lleva, el reloj, los mensajes y cuándo se cierra el turno. No toca la red, así que se prueba entera con un reloj de mentira |
+| `src/partida/vista.js` | qué parte de la partida recibe cada persona |
+| `src/partida/entrada.js` | qué órdenes y mandos se aceptan de la red, campo por campo |
+| `src/ui/remoto.js` | el anfitrión visto desde el navegador: los paneles no distinguen si la partida es local o en línea |
+
+**Turnos.** Todos planifican a la vez con el reloj del servidor: 3 minutos si no se cambia la regla, porque en línea no hay pausa. El turno se cierra cuando terminan todos los presentes o cuando se acaba el tiempo, con las órdenes que haya. «Terminar turno» se puede retirar mientras falte alguien.
+
+**Desconexiones.** Los primeros 45 segundos no cuentan: cambiar de aplicación no es irse. Después, un **regente** gobierna el país: invierte y defiende, pero no declara guerras, no sanciona, no espía, no contrata y no firma nada. Si la persona dejó órdenes, se cumplen las suyas. Al volver, el país sigue siendo suyo. Si no queda nadie conectado, el reloj se para, y la sala se conserva un día. Quien **abandona** cede su país a la máquina para siempre. Si se va quien llevaba la sala, la lleva otra persona.
+
+**Trampas.** El navegador de cada persona no recibe lo que no le toca saber: ni las órdenes, la caja, la investigación o el objetivo secreto de los demás, ni a quién planea atacar una IA. Tampoco la clave con la que se repartieron los secretos. Un informe de espionaje abre justo lo que promete. Todo lo que llega se filtra y se valida otra vez en el servidor, y solo se pueden dar órdenes en el país propio. Lo que sí es público (mapa, tropas, ingresos, puntos) llega exacto: `pruebas/linea.test.mjs` comprueba que la clasificación y los porcentajes de éxito salen iguales en el navegador y en el servidor.
+
+Lo que **no** se puede impedir es que dos personas se cuenten sus planes por otro lado. En un juego de diplomacia, eso es jugar.
+
+**Entre personas.** Una propuesta a otra persona la contesta ella; el juego no adivina su respuesta. La confianza entre los dos países sigue existiendo, porque decide cuánto rinde el comercio y con cuánto defiende un aliado. Los mensajes van a todos o a una sola persona, no se guardan fuera de la sala y cada cual puede silenciar a quien quiera.
+
+**Ganar juntos.** La regla «Los aliados ganan juntos» viene apagada. Encendida, quien gana comparte la victoria con los países que lleven 5 turnos o más aliados suyos.
+
+**Dificultad.** En línea vale la misma tabla: todas las personas reciben la misma ventaja frente a la máquina y ninguna entre ellas. No está medida con varias personas a la vez.

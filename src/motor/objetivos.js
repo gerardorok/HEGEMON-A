@@ -77,7 +77,11 @@ export const claimants = s => Object.keys(s.claims).map(c => ({ c, left: rule(s,
 export function checkVictory(s) {
   const table = reading(s, () => ranking(s)), top = table[0];
   s.scores[s.turn] = Object.fromEntries(table.map(r => [r.c, r.ph]));
-  const end = (winner, how) => { s.over = { winner, how, turn: s.turn }; emit(s, 'final', 'critica', 3, { who: [winner], how }); };
+  /* Con victoria compartida ganan también los aliados de siempre, no los del último turno */
+  const end = (winner, how) => {
+    const mates = rule(s, 'shared') && !s.endless && how !== 'derrota' ? allies(s, winner).filter(c => s.turn - rel(s, winner, c).since >= B.shared) : [];
+    s.over = { winner, how, turn: s.turn, ...(mates.length ? { with: mates } : {}) }; emit(s, 'final', 'critica', 3, { who: [winner, ...mates], how });
+  };
   if (table.length === 1) return end(top.c, 'ultimo');
   const humans = s.config.humans, gone = humans.length && humans.every(h => !s.countries[h].alive);
   /* El límite de turnos solo cierra la partida que se pactó, no lo que se juegue de más */

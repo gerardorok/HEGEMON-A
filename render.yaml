@@ -1,0 +1,15 @@
+# Despliegue en Render (render.com): conecta el repositorio y elige «Blueprint».
+# El plan gratuito se duerme cuando nadie lo usa y no conserva archivos: las partidas a medias se pierden al dormirse.
+services:
+  - type: web
+    name: hegemonia
+    runtime: node
+    plan: free
+    buildCommand: echo "jugar.html ya viene construido"
+    startCommand: node servidor.mjs
+    healthCheckPath: /salud
+    envVars:
+      - key: PROXY
+        value: "1"
+      - key: NODE_VERSION
+        value: "22"

@@ -3,12 +3,12 @@ import { B } from '../datos/balance.js';
 import { rule } from '../datos/reglas.js';
 import { PROVINCES } from '../datos/provincias.js';
 import { wreck } from './obras.js';
-import { annexFast, annexWait, garrisonFor } from './mercenarios.js';
+import { annexClean, annexFast, annexWait, garrisonFor } from './mercenarios.js';
 import { invalidateHoldings, NEIGHBORS, HOME, CAPITAL, allied, controller, controlled, atWar, emit, rel, others, clamp } from './estado.js';
 
 export const garrisonNeed = pid => Math.ceil(B.garrison.base + B.garrison.perEco * PROVINCES[pid].eco);
 
-function setControl(s, pid, owner, occupier, how, by) {
+export function setControl(s, pid, owner, occupier, how, by) {
   const p = s.provinces[pid];
   p.owner = owner; p.occupier = occupier; p.since = s.turn; p.resistance = 0; p.entrench = 0;
   invalidateHoldings(s);
@@ -59,11 +59,11 @@ export function annexCheck(s, c, pid) {
   return null;
 }
 export function annex(s, c, pid) {
-  const owner = s.provinces[pid].owner, dead = !s.countries[owner].alive;
+  const owner = s.provinces[pid].owner, dead = !s.countries[owner].alive, clean = annexClean(s, pid);
   setControl(s, pid, c, null, 'anexionada', c);
   s.provinces[pid].entrench = 1;
   const k = 1 + B.effects.dip.penalty * s.countries[c].dev.dip;
-  if (!dead) {
+  if (!dead && !clean) {
     s.countries[c].reputation = clamp(s.countries[c].reputation - B.annex.reputation * k, 0, 100);
     for (const o of others(c)) if (s.countries[o].alive) { const r = rel(s, c, o); r.trust = clamp(r.trust - B.annex.trust * k * (o === owner ? 3 : 1), 0, 100); }
   }

@@ -140,7 +140,7 @@ function evaluateFavor(ctx, x, offer) {
     add('Rival demasiado fuerte', -Math.max(0, odds - 1) * 26); add('Ya tiene otra guerra', -16 * ctx.foes.length); if (!ctx.contact[against]) add('Le queda lejos', -14);
     add(M.rel(s, me, against).trust < 50 ? 'Tampoco lo soporta' : 'Se lleva bien con él', (50 - M.rel(s, me, against).trust) * 0.45);
     if (M.rel(s, me, against).treaty) add('Tiene un tratado con él', -40);
-    if (against === ctx.leader && ctx.heat > 0.1) add('Hay que frenar al líder', 26 * ctx.heat);
+    if (against === ctx.leader && ctx.heat > 0.1) add('Hay que frenar al líder', 26 * ctx.heat); add('Toretto llamó: la familia es lo primero', M.summons(s, x, against));
   } else if (M.enemies(s, x).some(e => ctx.foes.includes(e))) add('Enemigo común', 12);
   if (temperOf(me).favor) add(temperOf(me).name, temperOf(me).favor); if (temperOf(me).grudge) add('No olvida lo que pasó', -4 * sins(s, me, x));
   if (st.secret.id === 'padrino' && !st.secret.done) add('Le conviene quedar bien', 8);

@@ -25,6 +25,7 @@ export const RULES = {
   share: { group: 'victoria', type: 'opcion', name: c => (c.victory === 'puntos' ? 'También se gana controlando' : 'Parte del continente'), def: () => B.domination, when: race, options: c => [...(c.victory === 'puntos' ? [[0, 'No cuenta']] : [[0.2, '20 %']]), [0.3, '30 %'], [0.4, '40 %'], [0.5, '50 %'], [0.6, '60 %']] },
   hold: { group: 'victoria', type: 'opcion', name: 'Turnos que hay que sostenerlo', def: () => B.hold, when: race, options: [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']], hint: 'Son los turnos que tienen los demás para impedirlo.' },
   fall: { group: 'victoria', type: 'opcion', name: 'La meta empieza a bajar', def: () => B.fall.from, when: points, options: [[0, 'Nunca'], [15, 'Desde el turno 15'], [30, 'Desde el turno 30'], [45, 'Desde el turno 45']] },
+  shared: { group: 'victoria', type: 'si', name: 'Los aliados ganan juntos', def: () => false, when: race, hint: () => `Quien gana comparte la victoria con los países que lleven ${B.shared} turnos o más aliados suyos.` },
   limit: { group: 'victoria', type: 'opcion', name: 'Límite de turnos', def: () => 0, options: [[0, 'Sin límite'], [15, '15'], [20, '20'], [30, '30'], [40, '40'], [60, '60']], hint: c => (c.victory === 'conquista' ? 'Al llegar, gana quien tenga más provincias.' : 'Al llegar, gana quien esté más cerca de su meta.') },
 
   goals: { group: 'objetivos', type: 'varios', name: 'Objetivos públicos', def: () => GOALS, when: points, options: GOALS.map(k => [k, k]) },
@@ -36,7 +37,7 @@ export const RULES = {
   foes: { group: 'guerra', cfg: true, auto: true, type: 'opcion', name: 'Guerras a la vez contra ti', def: () => null, when: fights, options: [[null, 'Según la dificultad'], [1, '1'], [2, '2'], [3, '3'], [0, 'Sin tope']], hint: 'Ninguna máquina empieza otra si ya tienes esas.' },
   edge: { group: 'guerra', type: 'opcion', name: 'En el combate pesa más', def: () => 0, when: fights, options: [[-1, 'Defender'], [0, 'Equilibrado'], [1, 'Atacar']], hint: () => `Atacar o defender con un ${Math.round(B.edge * 100)} % más de fuerza.` },
   annex: { group: 'guerra', type: 'opcion', name: 'Ocupación antes de anexionar', def: () => B.annex.turns, when: fights, options: [[1, turns(1)], [2, turns(2)], [4, turns(4)], [6, turns(6)]] },
-  mercs: { group: 'guerra', type: 'si', name: 'Mercenarios históricos', def: () => true, when: fights, hint: 'Solo los contratas tú. Uno por guerra, y cobran nada más que dinero.' },
+  mercs: { group: 'guerra', type: 'si', name: 'Mercenarios históricos', def: () => true, when: fights, hint: 'Solo los contratan las personas: la máquina no puede. Uno por guerra, y cobran nada más que dinero.' },
 
   alliances: { group: 'diplomacia', type: 'opcion', name: 'Alianzas por turno', def: () => B.slots.alianza, options: perTurn.map(([v, t]) => [v, v ? t : 'Ninguna']), hint: 'Las que puede firmar cada país en un mismo turno. No hay tope por partida.' },
   pacts: { group: 'diplomacia', type: 'opcion', name: 'Pactos por turno', def: () => B.slots.pacto, options: perTurn },

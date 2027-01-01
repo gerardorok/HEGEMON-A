@@ -156,6 +156,7 @@ export const B = {
   fall: { from: 30, step: 1, min: 10 },
   secret: 15,                // PH del objetivo secreto cumplido
   hold: 2,                   // turnos que hay que sostenerlos
+  shared: 5,                 // turnos de alianza para ganar juntos, si se juega con esa regla
   surrender: { turns: 2, home: 0.5 },      // sin meta: turnos sin capital y parte de su tierra de origen por debajo de la que un país se rinde
   archive: 4000,             // titulares que se guardan enteros
   domination: 0.4,           // parte del valor económico del mapa
@@ -185,7 +186,8 @@ export const PERSONALITIES = {
 export const PERSONALITY_ORDER = Object.keys(PERSONALITIES);
 
 /* ── Dificultad: cambia cómo razona la IA, nunca lo que recibe ──
-   La ventaja de la persona (margin, calm, foes, wary y rally) se cuenta en la pantalla de inicio con estos mismos números: ver levelHelp en textos.js. Contra otra IA no se aplica nada de esto.
+   La ventaja de la persona (boon, margin, calm, foes, wary y rally) se cuenta en la pantalla de inicio con estos mismos números: ver levelHelp en textos.js. Contra otra IA no se aplica nada de esto.
+   boon = lo que la persona ingresa y defiende de más
    margin = puntos de más que necesitan los rivales de una persona para ganar · calm = primeros turnos sin que le declaren la guerra · foes = con tantas guerras abiertas, la IA no le declara otra: reglas a la vista en la pantalla de inicio
    wary = parte de su meta desde la que una persona empieza a inquietar a los demás
    rally = coalición contra quien está por ganar: at = desde qué parte de su meta reaccionan · max = cuántos se suman por encima de foes · busy = guerras que pueden tener ya abiertas · trust = confianza con la que se quedan en casa · dare = cuánto rebajan su prudencia
@@ -193,10 +195,10 @@ export const PERSONALITY_ORDER = Object.keys(PERSONALITIES);
    guile = herramientas de presión que usa: 0 solo coaliciones ajenas y préstamos; 1 sanciones, coaliciones y ultimátums; 2 acuerdos secretos y rebeldes · adapt = cuánto cambia de prioridades según cómo le va · bloc = desde qué parte de la meta levanta una coalición
    cabinet = cada cuántos turnos se acuerda de firmar negocios, usar su habilidad y elegir investigación */
 export const DIFFICULTIES = {
-  principiante: { name: 'Principiante', margin: 34, calm: 6, foes: 1, wary: 0.825, rally: { at: 1, max: 1, busy: 0, trust: 40, dare: 0.81 }, advice: true, offers: 2, projects: 1, cabinet: 3, works: 1, ratio: 1.65, maxAttacks: 1, flank: true, mass: false, reserve: 1.15, spend: 0.54, score: 0.42, contain: 0.48, coordinate: false, stand: 1, warDesire: 0.75, guile: 0, adapt: 0.45, bloc: 0.92, hint: 'Prudente y despistada: ataca poco y deja dinero sin gastar.' },
-  normal: { name: 'Normal', margin: 32, calm: 4, foes: 2, wary: 0.785, rally: { at: 0.97, max: 2, busy: 0, trust: 45, dare: 0.825 }, advice: true, offers: 2, projects: 1, cabinet: 3, works: 1, ratio: 1.52, maxAttacks: 2, flank: true, mass: false, reserve: 1.08, spend: 0.62, score: 0.55, contain: 0.53, coordinate: false, stand: 1, warDesire: 0.82, guile: 1, adapt: 0.68, bloc: 0.885, hint: 'Juega con sentido común, sanciona y convoca coaliciones, y casi siempre cumple lo que firma.' },
-  experto: { name: 'Experto', margin: 30, calm: 3, foes: 2, wary: 0.725, rally: { at: 0.94, max: 3, busy: 0, trust: 48, dare: 0.84 }, offers: 3, projects: 2, cabinet: 2, works: 1, ratio: 1.41, maxAttacks: 3, flank: true, mass: true, reserve: 1.01, spend: 0.69, score: 0.7, contain: 0.63, coordinate: false, stand: 2, warDesire: 0.89, guile: 2, adapt: 0.96, bloc: 0.83, hint: 'Concentra tropas, amenaza con fundamento y conspira si le conviene.' },
-  extremo: { name: 'Extremo', margin: 29, calm: 2, foes: 3, wary: 0.67, rally: { at: 0.9, max: 4, busy: 1, trust: 52, dare: 0.86 }, offers: 4, projects: 3, cabinet: 2, works: 1, ratio: 1.25, maxAttacks: 4, flank: true, mass: true, reserve: 0.9, spend: 0.8, score: 0.86, contain: 0.78, coordinate: true, stand: 3, warDesire: 1, guile: 3, adapt: 1.3, bloc: 0.75, hint: 'Coordina a sus aliados y huele la debilidad a tres fronteras.' }
+  principiante: { name: 'Principiante', margin: 40, calm: 8, foes: 1, wary: 0.85, boon: { income: 0.25, defense: 0.2 }, rally: { at: 1, max: 1, busy: 0, trust: 40, dare: 0.8 }, advice: true, offers: 2, projects: 1, cabinet: 4, works: 1, ratio: 1.9, maxAttacks: 1, flank: false, mass: false, reserve: 1.3, spend: 0.4, score: 0.2, contain: 0.45, coordinate: false, stand: 0, warDesire: 0.55, guile: 0, adapt: 0.3, bloc: 0.94, hint: 'Prudente y despistada: ataca poco y deja dinero sin gastar.' },
+  normal: { name: 'Normal', margin: 38, calm: 7, foes: 1, wary: 0.82, boon: { income: 0.19, defense: 0.16 }, rally: { at: 0.97, max: 2, busy: 0, trust: 44, dare: 0.82 }, advice: true, offers: 2, projects: 1, cabinet: 3, works: 1, ratio: 1.72, maxAttacks: 2, flank: true, mass: false, reserve: 1.18, spend: 0.5, score: 0.39, contain: 0.53, coordinate: false, stand: 1, warDesire: 0.68, guile: 1, adapt: 0.6, bloc: 0.88, hint: 'Juega con sentido común, sanciona y convoca coaliciones, y casi siempre cumple lo que firma.' },
+  experto: { name: 'Experto', margin: 35, calm: 5, foes: 2, wary: 0.78, boon: { income: 0.14, defense: 0.12 }, rally: { at: 0.94, max: 3, busy: 0, trust: 48, dare: 0.84 }, offers: 3, projects: 2, cabinet: 2, works: 1, ratio: 1.57, maxAttacks: 3, flank: true, mass: true, reserve: 1.09, spend: 0.56, score: 0.54, contain: 0.59, coordinate: false, stand: 2, warDesire: 0.78, guile: 2, adapt: 0.95, bloc: 0.82, hint: 'Concentra tropas, amenaza con fundamento y conspira si le conviene.' },
+  extremo: { name: 'Extremo', margin: 32, calm: 3, foes: 3, wary: 0.71, boon: { income: 0.06, defense: 0.05 }, rally: { at: 0.9, max: 4, busy: 1, trust: 52, dare: 0.86 }, offers: 4, projects: 3, cabinet: 2, works: 1, ratio: 1.32, maxAttacks: 4, flank: true, mass: true, reserve: 0.94, spend: 0.74, score: 0.8, contain: 0.73, coordinate: true, stand: 3, warDesire: 1, guile: 3, adapt: 1.3, bloc: 0.75, hint: 'Coordina a sus aliados y huele la debilidad a tres fronteras.' }
 };
 /* Cómo razona cada gobierno de la IA. «gabinete» no es un nivel: es el equipo que aconseja a una persona, siempre igual de bueno juegue donde juegue */
 export const LEVELS = { ...DIFFICULTIES, gabinete: { ...DIFFICULTIES.extremo, spend: 1, projects: 5, cabinet: 1, works: 2, ratio: 1.22, maxAttacks: 4, reserve: 0.85, score: 1, warDesire: 1, adapt: 1 } };

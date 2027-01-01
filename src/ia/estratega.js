@@ -84,7 +84,7 @@ export function warDesire(ctx, x) {
   if (rule(s, 'goals').includes('llaves') && [...ctx.contact[x]].some(p => KEYS[p])) v += 0.1 * D.score * P.agg;
   if (x === ctx.leader && ctx.heat) v += ctx.heat * (0.7 + Math.min(0.3, 0.1 * M.enemies(s, x).length));       // al líder se le caen encima, y más si otros ya empezaron
   const aim = st.secret.done ? null : st.secret;
-  if (aim && D.score >= 0.6) { if (aim.id === 'siesta' || aim.id === 'cuartel') v -= 0.25; if (aim.t === x && aim.id === 'rival') v += 0.2; if (aim.id === 'llave' && ctx.contact[x].has(aim.p)) v += 0.4; }
+  if (aim && D.score >= 0.5) { if (aim.id === 'siesta' || aim.id === 'cuartel') v -= 0.25; if (aim.t === x && aim.id === 'rival') v += 0.2; if (aim.id === 'llave' && ctx.contact[x].has(aim.p)) v += 0.4; }
   if (D.coordinate && ctx.friends.some(a => M.atWar(s, a, x))) v += 0.22;
   if (M.joined(s, me, x)) v += 0.06 + 0.04 * D.guile; if (M.loanBetween(s, me, x)?.to === x) v -= 0.1;      // no se ataca a quien debe dinero
   v += Math.min(0.15, Math.max(0, ctx.wealth - 1.5) * 0.06);                   // el dinero parado busca destino
@@ -250,7 +250,7 @@ function spend(ctx) {
   if (awake) trade(ctx, purse);
   const unlock = awake ? research(ctx, purse) : null;
   if (D.works && (awake || D.works > 1)) works(ctx, purse, D.works);
-  if (D.score >= 0.6) spy(ctx, purse);
+  if (D.score >= 0.5) spy(ctx, purse);
   equip(ctx, purse, war);
   const muralla = st.secret.id === 'muralla' && !st.secret.done && provs.filter(p => s.provinces[p].fort < B.fort.max).sort((a, b) => s.provinces[b].fort - s.provinces[a].fort || (a < b ? -1 : 1))[0];
   if (muralla && purse() > B.fort.money && bud().res > 5) give({ t: 'fortificar', prov: muralla });

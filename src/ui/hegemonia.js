@@ -6,9 +6,10 @@ import { PROVINCES } from '../datos/provincias.js';
 import { COUNTRY_IDS } from '../datos/paises.js';
 import { volunteers } from '../ia/coalicion.js';
 import * as M from '../motor/index.js';
-import { bar, btn, flag, fold, icon, nd, nf, pc, seg, turns } from './piezas.js';
+import { bar, btn, esc, flag, fold, icon, nd, nf, pc, seg, turns } from './piezas.js';
 import { changeList, changes } from './editor.js';
 import { secretBox } from './nacion.js';
+import { governs } from './linea.js';
 
 /* Lo que cada país ganó o perdió en el último turno */
 const LAND = Object.keys(PROVINCES).length;
@@ -28,7 +29,7 @@ function standings(u) {
   const { s, me } = u, table = M.ranking(s), goal = M.goalOf(s), top = table[0], theirs = goal + M.marginOf(s), heat = M.pressure(s, top.c), land = M.byLand(s), fall = !land && rule(s, 'fall'), limit = rule(s, 'limit'), hold = rule(s, 'hold'), part = M.domination(s), pct = land ? ' %' : '';
   return `<section><p class="lede">${land ? 'Gana quien controle esa parte de la riqueza del continente' : 'Gana quien llegue a su meta'} y la sostenga ${hold === 1 ? 'un turno más' : `${hold} turnos seguidos`}.</p>
     <div class="goals"><div class="me">${flag(me, 'l')}<b>${goal}${pct}</b><span>tu meta</span></div><div>${icon('mundo')}<b>${theirs}${pct}</b><span>la de tus rivales</span></div></div>
-    <p class="note">${limit ? `La partida acaba en el turno ${limit}: si nadie ganó antes, gana quien esté más cerca de su meta.` : 'No hay límite de turnos.'}${fall ? s.turn > fall ? ' Las metas bajan 1 punto cada turno.' : ` Desde el turno ${fall + 1} las metas empiezan a bajar.` : ''}${part ? ` También gana en el acto quien controle el ${pc(part)} de la riqueza del continente.` : ''}</p>
+    <p class="note">${limit ? `La partida acaba en el turno ${limit}: si nadie ganó antes, gana quien esté más cerca de su meta.` : 'No hay límite de turnos.'}${fall ? s.turn > fall ? ' Las metas bajan 1 punto cada turno.' : ` Desde el turno ${fall + 1} las metas empiezan a bajar.` : ''}${part ? ` También gana en el acto quien controle el ${pc(part)} de la riqueza del continente.` : ''}${rule(s, 'shared') ? ` Quien gane comparte la victoria con sus aliados de ${B.shared} turnos o más.` : ''}</p>
     ${heat > 0.05 ? `<p class="lead1">${top.c === me ? `Vas en cabeza, y eso tiene un precio: quien no es tu aliado confía en ti hasta ${nf(heat * B.pressure.trust)} puntos menos y se lo piensa menos antes de atacarte.` : `${N(top.c)} va en cabeza, y eso tiene un precio: quien no es su aliado confía hasta ${nf(heat * B.pressure.trust)} puntos menos en ese gobierno, y declararle la guerra mancha ${pc(heat)} menos.`}</p>` : ''}
   ${M.claimants(s).map(k => `<p class="alertline"><b>${claimText(s, me, k)}.</b> ${k.c === me ? 'Todos miran tu frontera.' : `<button class="lnk" data-act="alert" data-c="${k.c}">Cómo frenarlo</button>`}</p>`).join('')}</section>
   ${rankList(u)}`;
@@ -41,8 +42,8 @@ function empire(u) {
   ${heat > 0.05 ? `<p class="lead1">Eres el más grande del continente, y eso tiene un precio: quien no es tu aliado confía en ti hasta ${nf(heat * B.pressure.trust)} puntos menos.</p>` : top.c === me ? '' : `<p class="lead1">${N(top.c)} tiene más provincias que tú.</p>`}</section>`;
 }
 function rankList(u) {
-  const { s, me } = u;
-  return `<section><div class="rank">${M.ranking(s).map((r, i) => `<button data-act="country" data-c="${r.c}" class="${r.c === me ? 'me' : ''}"><span>${i + 1}</span>${flag(r.c)}<b>${N(r.c)}</b>${r.c === me ? '' : relMark(s, me, r.c)}${move(trend(s, r.c))}<i>${reach(s, r).n}${reach(s, r).mark ?? ''}</i>${bar(100 * reach(s, r).k)}</button>`).join('')}</div></section>`;
+  const { s, me } = u, who = c => { const x = c !== me && governs(u.room, c); return x ? `<small>${esc(x.name)}</small>` : ''; };      // en línea, quién gobierna
+  return `<section><div class="rank">${M.ranking(s).map((r, i) => `<button data-act="country" data-c="${r.c}" class="${r.c === me ? 'me' : ''}"><span>${i + 1}</span>${flag(r.c)}<b>${N(r.c)}${who(r.c)}</b>${r.c === me ? '' : relMark(s, me, r.c)}${move(trend(s, r.c))}<i>${reach(s, r).n}${reach(s, r).mark ?? ''}</i>${bar(100 * reach(s, r).k)}</button>`).join('')}</div></section>`;
 }
 function objectives(u) {
   const { s, me } = u, sc = M.scoreOf(s, me), goal = M.goalOf(s), obj = sc.parts.filter(p => p.tier !== undefined);

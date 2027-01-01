@@ -5,7 +5,7 @@ import { PROVINCES, PROVINCE_LIST, SEA_LINKS } from '../datos/provincias.js';
 import { LAND_LINKS, MAP } from '../datos/mapa.js';
 import { NATIONS } from '../datos/naciones.js';
 
-export const VERSION = 7;
+export const VERSION = 8;
 
 /* ───────── Vecindades (fijas) ───────── */
 export const NEIGHBORS = Object.fromEntries(PROVINCE_LIST.map(p => [p.id, []]));
@@ -119,7 +119,7 @@ export const personalityFor = (c, variant) => {
 export function createGame(cfg = {}) {
   const config = { ...DEFAULT_CONFIG, ...cfg };
   const level = config.humans.length ? DIFFICULTIES[config.difficulty] : {}; config.rules = { ...config.rules };
-  config.margin ??= level.margin || 0; config.calm ??= level.calm || 0; config.foes ??= level.foes || 0; config.rally ??= level.rally || null; config.wary ??= level.wary || 0;
+  config.margin ??= level.margin || 0; config.calm ??= level.calm || 0; config.foes ??= level.foes || 0; config.rally ??= level.rally || null; config.wary ??= level.wary || 0; config.boon ??= level.boon || null;
   for (const h of config.humans) if (!COUNTRIES[h]) throw new Error('País desconocido: ' + h);
   const active = pickActive(config.humans, config.activeRivals, config.neutral), f = B.startFactor[config.start] ?? 1;
   const s = { v: VERSION, config, turn: 1, over: null, countries: {}, provinces: {}, relations: {}, proposals: [], calls: [], log: [], nextId: 1, scores: {}, claims: {}, ...FRESH(), market: { price: B.market.price, last: B.market.price } };
@@ -157,6 +157,8 @@ export function upgrade(s) {
   if (s.v === 4) { s.v = 5; for (const p in s.provinces) s.provinces[p].works ??= []; }      // de antes de las obras
   if (s.v === 5) { Object.assign(s, { ...FRESH(), ...s }); for (const k in s.relations) { const r = s.relations[k]; r.sanc ??= {}; r.threat ??= {}; r.past ??= []; } for (const c in s.countries) { s.countries[c].bluffs ??= 0; s.countries[c].mediated ??= 0; } s.v = 6; }
   if (s.v === 6) { for (const c in s.countries) s.countries[c].mercs ??= []; s.v = 7; }                              // de antes de los mercenarios
+  /* Las pasivas de los mercenarios cambiaron: guardan las provincias que protegen en una lista y lo que llevan aportado */
+  if (s.v === 7) { for (const c in s.countries) for (const m of s.countries[c].mercs) Object.assign(m, { at: m.at ? [m.at].flat() : [], still: 0, struck: false, sum: {} }); s.v = 8; }
   if (s.config) s.config.rules ??= {}; if (s.endless && s.endless.how !== 'conquista') s.endless.winner ??= s.config.humans[0];      // antes solo seguía quien había ganado
   return s;
 }

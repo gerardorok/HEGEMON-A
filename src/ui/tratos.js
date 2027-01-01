@@ -2,12 +2,12 @@
 import { B } from '../datos/balance.js';
 import { N, REQUEST, demand, headline, peaceTerms } from '../datos/textos.js';
 import * as M from '../motor/index.js';
-import { btn, enc, listOf, mood, nd } from './piezas.js';
+import { btn, enc, listOf, moodOf, nd } from './piezas.js';
 
 /* Botón de propuesta con lo que ese gobierno contestaría hoy. says = cómo se dice la respuesta */
 const YIELD = ['Cedería', 'Le falta poco', 'Se negaría'];
 export const ask = (u, c, kind, label, { terms = {}, data = {}, sub = '', confirm = '' } = {}) => {
-  const err = M.checkCommand(u.s, u.me, { t: 'proponer', to: c, kind, terms }), v = err ? null : u.opinion(c, kind, terms), m = v && mood(v.score), words = kind === 'ultimatum' && m ? YIELD[['ok', 'mid', 'no'].indexOf(m[1])] : m?.[0];
+  const err = M.checkCommand(u.s, u.me, { t: 'proponer', to: c, kind, terms }), v = err ? null : u.opinion(c, kind, terms), m = v && moodOf(v), words = kind === 'ultimatum' && m && !v.person ? YIELD[['ok', 'mid', 'no'].indexOf(m[1])] : m?.[0];
   return `<div class="ask">${btn('propose', label, { data: { to: c, kind, t: enc(terms), ...data }, off: err, sub, confirm })}${m ? `<em class="${m[1]}">${words}</em>` : ''}</div>`;
 };
 /* Lo que otro país te pone delante, con sus cifras de hoy */

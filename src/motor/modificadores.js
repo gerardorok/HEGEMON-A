@@ -18,6 +18,7 @@ export function mods(s, c) {
   if (hit?.sig === sig) return hit.m;
   const m = {}, add = (o, k = 1) => { for (const x in o) m[x] = (m[x] || 0) + o[x] * k; }, nat = NATIONS[c];
   const has = rule(s, 'pride'); if (has === 'todo' || has === 'ventajas') add(nat.good.mods, B.pride.good[level]); if (has === 'todo' || has === 'desventajas') add(nat.bad.mods, B.pride.bad[level]);
+  if (st.human && s.config.boon) add(s.config.boon);                    // la ayuda que el nivel da a una persona: está en la pantalla de inicio
   for (const t of st.techs) add(TECHS[t].mods);
   if (on && nat.power.mods) add(nat.power.mods);
   for (const k of st.curses) if (s.turn <= k.until) add(k.mods);

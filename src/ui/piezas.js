@@ -11,6 +11,8 @@ export const divs = n => `${n} ${n === 1 ? 'división' : 'divisiones'}`;
 export const turns = n => `${n} ${n === 1 ? 'turno' : 'turnos'}`;
 export const listOf = l => (l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' y ' + l.at(-1));
 export const low = t => t[0].toLowerCase() + t.slice(1);
+/* Todo lo que escribe una persona (nombres, mensajes) pasa por aquí antes de pintarse */
+export const esc = t => String(t ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 export const enc = o => encodeURIComponent(JSON.stringify(o));
 /* Bandera: el dibujo llega por CSS (ver app.js). Siempre va junto al nombre del país o dentro de un botón que lo dice */
 export const flag = (c, cls = '') => `<i class="fl f-${c} ${cls}"></i>`;
@@ -28,10 +30,12 @@ export const seg = (u, view, list) => `<nav class="seg" role="tablist">${list.ma
 export const fold = (u, key, title, body) => { const open = u.folds.has(key); return `<div class="fold"><button data-act="fold" data-k="${key}" aria-expanded="${open}">${title}</button>${open ? body : ''}</div>`; };
 /* Lista de efectos con su signo: verde lo que ayuda, rojo lo que cuesta */
 export const effects = list => `<ul class="fx">${list.map(x => `<li class="${x.good ? 'ok' : 'bad'}">${x.text}</li>`).join('')}</ul>`;
+/* De otra persona no se sabe lo que dirá: se pregunta */
+export const moodOf = o => (o.person ? [`Lo decide ${o.person}`, 'mid'] : mood(o.score));
 export const mood = v => (v >= 0 ? ['Aceptaría', 'ok'] : v > -10 ? ['Le falta poco', 'mid'] : ['Diría que no', 'no']);
 
 /* Color de cada ministerio. Provincia y país usan el color con que se ven en el mapa */
-export const WALL = { gabinete: '#5a2a66', produccion: '#e8743b', hacienda: '#f6bd27', desarrollo: '#2f55c8', defensa: '#c9302c', cancilleria: '#0a7d7a', hegemonia: '#d81b74', ordenes: '#5a2a66' };
+export const WALL = { gabinete: '#5a2a66', produccion: '#e8743b', hacienda: '#f6bd27', desarrollo: '#2f55c8', defensa: '#c9302c', cancilleria: '#0a7d7a', hegemonia: '#d81b74', ordenes: '#5a2a66', sala: '#5a2a66' };
 const lum = h => { const f = i => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(1) + 0.7152 * f(3) + 0.0722 * f(5); };
 /* Texto claro u oscuro: el que más contraste tenga */
 export const inkOn = h => (1.05 / (lum(h) + 0.05) > (lum(h) + 0.05) / (lum('#2b1a33') + 0.05) ? '#ffffff' : '#2b1a33');

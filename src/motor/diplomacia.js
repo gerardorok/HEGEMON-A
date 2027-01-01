@@ -7,7 +7,7 @@ import { mod, factor } from './modificadores.js';
 import { rule, NO_LIMIT } from '../datos/reglas.js';
 import { COUNTRIES } from '../datos/paises.js';
 import { census, settle } from './territorio.js';
-import { disown, dismiss, peaceFrom, tainted, wearies } from './mercenarios.js';
+import { disown, dismiss, peaceFrom, tainted } from './mercenarios.js';
 import { blocAgainst, blocOf, joined, mates, sanctions, sworn } from './bloques.js';
 import { defy, demandCheck, demandReady, demandSent, enter, found, foundCheck, giveIn, joinCheck, leave, lift, pressureTick } from './presion.js';
 import { commitmentsTick, conspire, lend, lenderOf, loanBetween, loanCheck, mediateCheck, mediated, mediateStart, pledgeTribute, plotCheck, plotsOf } from './compromisos.js';
@@ -226,7 +226,7 @@ export function diplomacyTick(s) {
     const st = s.countries[c];
     st.reputation = Math.min(Math.max(st.reputation, B.reputation.start), st.reputation + (tainted(s, c) ? 0 : B.reputation.recover));
     st.influence = Math.round((st.influence + influenceGain(s, c)) * 10) / 10;
-    st.warTurns = others(c).some(x => atWar(s, c, x)) ? st.warTurns + 1 + wearies(s, c) : Math.max(0, st.warTurns - 2);
+    st.warTurns = others(c).some(x => atWar(s, c, x)) ? st.warTurns + 1 : Math.max(0, st.warTurns - 2);
     st.aidSent = 0; st.alert = Math.max(0, st.alert - 1); st.curses = st.curses.filter(k => s.turn < k.until);
   }
 }

@@ -6,10 +6,11 @@ import { flagURL } from '../datos/banderas.js';
 import { N, REQUEST, TREATY, headline } from '../datos/textos.js';
 import * as M from '../motor/index.js';
 import { Host } from '../partida/anfitrion.js';
+import { Remote, enter as enterRoom, lobby, open as openRoom } from './remoto.js';
 import { advise } from '../ia/asesor.js';
 import { MapView, mapAt, radius } from './mapa.js';
 import { SEGMENTS, session } from './sesion.js';
-import { WALL, icon, inkOn, flag, listOf, pc, wallOf } from './piezas.js';
+import { WALL, esc, icon, inkOn, flag, listOf, pc, wallOf } from './piezas.js';
 import { cabinetTitle, cabinetView, advice } from './gabinete.js';
 import { productionView } from './produccion.js';
 import { treasuryView } from './hacienda.js';
@@ -24,15 +25,19 @@ import { ending, flagGrid, levels, levelText, pickCard } from './inicio.js';
 import { MODES, clean, full, toConfig } from '../datos/reglas.js';
 import { drop, fromCode, keep, readList, tidyName, toCode } from '../partida/ajustes.js';
 import { editorView, modeNote, modePicker } from './editor.js';
+import { folk, governs, mainButton, modeOf, pendingOf, portal, roomList, roomTitle, roomView, talk, waiting, withWhom } from './linea.js';
 
 const $ = id => document.getElementById(id);
-const SAVE = 'hegemonia.partida.v1', PREFS = 'hegemonia.opciones.v3', OLD = 'hegemonia.opciones.v2', RULESETS = 'hegemonia.reglas.v1', LEARNT = 'hegemonia.defensa.v1', PLAYED = 'hegemonia.partidas.v1';
+const SAVE = 'hegemonia.partida.v1', PREFS = 'hegemonia.opciones.v3', OLD = 'hegemonia.opciones.v2', RULESETS = 'hegemonia.reglas.v1', LEARNT = 'hegemonia.defensa.v1', PLAYED = 'hegemonia.partidas.v1', SEAT = 'hegemonia.sala.v1', NICK = 'hegemonia.nombre.v1';
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); } catch { /* sin almacenamiento: se juega igual */ } }, del(k) { try { localStorage.removeItem(k); } catch { /* nada */ } } };
 
 const u = session();
 /* Lo elegido la última vez: dificultad, tipo de partida y sus reglas. mode = id de una partida lista, «=nombre» si es una guardada o «propia» */
 const opt = { difficulty: 'principiante', mode: 'clasica', setup: {}, ...(store.get(PREFS) ?? old()) }; opt.setup = clean(opt.setup); if (!Object.hasOwn(DIFFICULTIES, opt.difficulty)) opt.difficulty = 'principiante';
 function old() { const o = store.get(OLD); if (!o) return null; const setup = clean(o); return { difficulty: o.difficulty ?? 'principiante', mode: Object.keys(setup).length ? 'propia' : 'clasica', setup }; }      // opciones de antes del editor
+/* En línea: on = hay servidor · mode = con quién se juega · remote = la partida que lleva el servidor · news = mensajes sin leer */
+const net = { on: false, mode: 'solo', name: tidyName(store.get(NICK)?.name ?? ''), code: '', open: false, rooms: [], remote: null, room: null, heard: 0, news: 0, line: true, shown: null }, SAVED = $('menu-nota').textContent;
+const live = () => !!net.remote && u.host === net.remote, leads = () => !!net.room?.people.find(x => x.id === net.room.me)?.boss, taken = c => net.room?.people.find(x => x.c === c && x.id !== net.room.me) ?? null;
 const savedRules = () => readList(store.get(RULESETS)), ed = { open: new Set(['victoria']), setup: {}, name: '', code: '', saved: [], me: 'COL' };
 let preview = M.newGame({ humans: ['COL'] }), screen = 'inicio', timer = { left: 0, last: 0, paused: false, hold: false };
 
@@ -43,31 +48,86 @@ for (const c of COUNTRY_IDS) { const im = new Image(); im.onload = () => { map.f
 window.HEGEMONIA = { u, map, M, radius, get timer() { return timer; } };   // para inspección y pruebas de navegador
 
 /* ───────── Inicio ───────── */
-function choose(c) { u.me = c; $('ficha').innerHTML = pickCard(preview, c); $('jugar').firstElementChild.textContent = `Gobernar ${N(c)}`; map.outline = M.HOME[c]; map.dirty = true; $('banderas').innerHTML = flagGrid(c); }
-function level(k) { opt.difficulty = k; $('niveles').innerHTML = levels(k); $('nivel-nota').innerHTML = levelText(k, full(opt.setup)); store.set(PREFS, opt); }
+function choose(c) {
+  const other = taken(c); if (other) return toast(`${other.name} ya lleva ${N(c)}. Elige otro país.`, true);
+  if (net.room && net.remote.me !== c) { net.remote.act('pais', { c }).then(r => { if (!r.ok) { toast(r.error, true); paintLobby(); } }); const x = net.room.people.find(x => x.id === net.room.me); if (x) x.c = c; net.remote.me = c; }
+  u.me = c; paintPick(); if (net.room) patchLobby();
+}
+function paintFlags() { $('banderas').innerHTML = flagGrid(net.room && !net.remote.me ? null : u.me, taken); }
+function paintPick() { const c = u.me; $('ficha').innerHTML = pickCard(preview, c); map.outline = M.HOME[c]; map.dirty = true; paintFlags(); paintMain(); }
+function paintMain() { const k = mainButton(net, u.me), b = $('jugar'); b.dataset.act = k.act; b.disabled = !!k.off; b.firstElementChild.textContent = k.text; }
+function level(k) { opt.difficulty = k; $('niveles').innerHTML = levels(k); $('nivel-nota').innerHTML = levelText(k, full(opt.setup)); keepPrefs(); }
+/* Lo elegido se recuerda, salvo que lo haya elegido quien lleva la sala. Y si la llevo yo, los demás lo ven */
+function keepPrefs() { if (!net.room) return store.set(PREFS, opt); if (!leads()) return; store.set(PREFS, opt); clearTimeout(net.tell); net.tell = setTimeout(() => net.remote?.act('reglas', { difficulty: opt.difficulty, setup: opt.setup }), 60); }
 /* Tipo de partida: las listas, las guardadas y la propia. Cambia la ficha del país, porque el carácter también es una regla */
-function mode(k, setup) { opt.mode = k; opt.setup = clean(setup); preview = M.newGame({ humans: ['COL'], ...toConfig(opt.setup) }); $('modos').innerHTML = modePicker(opt, savedRules()); $('modo-nota').innerHTML = modeNote(opt); level(opt.difficulty); choose(u.me); }
+function mode(k, setup) { opt.mode = k; opt.setup = clean(setup); preview = M.newGame({ humans: ['COL'], ...toConfig(opt.setup) }); $('modos').innerHTML = modePicker(opt, savedRules()); $('modo-nota').innerHTML = modeNote(opt); level(opt.difficulty); paintPick(); }
 const paintEditor = (top = false) => { const b = $('editor').querySelector('.ed-b'), y = top ? 0 : b?.scrollTop ?? 0; $('editor').innerHTML = editorView(ed); $('editor').querySelector('.ed-b').scrollTop = y; };
 function edit(setup) { ed.setup = clean(setup); ed.code = ''; paintEditor(); }
 function showStart() {
   screen = 'inicio'; document.body.dataset.screen = 'inicio'; map.outline = null; map.sel = null; map.targets = null; map.orders = []; map.works = false; map.risks = {};
-  $('final').hidden = true; $('inicio').hidden = false; $('eleccion').scrollTop = 0;
+  $('final').hidden = true; $('inicio').hidden = false; $('eleccion').scrollTop = 0; $('cuerpo').innerHTML = ''; $('cuerpo').dataset.key = '';
   closeEditor();
-  const sv = loadSaved(); $('seguir').hidden = !sv; if (sv) $('seguir').innerHTML = `${flag(sv.state.config.humans[0])}<span>${sv.state.over ? 'Seguir la partida' : 'Continuar'}, turno ${sv.state.over ? sv.state.over.turn + 1 : sv.state.turn}</span>`;
-  map.setMode('politico'); mode(opt.mode, opt.setup); map.setState(preview, null); pads(); map.focus(Object.keys(PROVINCES), 1.04, true);
+  showSaved(); paintLobby(); map.setMode('politico'); mode(opt.mode, opt.setup); map.setState(preview, null); pads(); map.focus(Object.keys(PROVINCES), 1.04, true);
 }
 function closeEditor() { $('editor').hidden = true; $('eleccion').inert = false; }
 function loadSaved() { const t = store.get(SAVE); if (!t) return null; try { return Host.load(JSON.stringify(t)); } catch { return null; } }
 function begin(host) {
-  u.host = host; u.s = host.state; u.me = host.state.config.humans[0]; u.orders = host.orders[u.me]; Object.assign(u, { sel: null, country: null, tab: 'gabinete', back: null, build: null, seg: { ...SEGMENTS }, folds: new Set(), target: null, draft: { kind: null, parts: {}, arms: {} } });
-  screen = 'juego'; document.body.dataset.screen = 'juego'; $('inicio').hidden = true; $('final').hidden = true;
+  u.host = host; u.s = host.state; u.me = host.me ?? host.state.config.humans[0]; u.room = host.room ?? null; u.orders = host.orders[u.me]; Object.assign(u, { sel: null, country: null, tab: 'gabinete', back: null, build: null, seg: { ...SEGMENTS }, folds: new Set(), target: null, draft: { kind: null, parts: {}, arms: {} } });
+  screen = 'juego'; document.body.dataset.screen = 'juego'; $('inicio').hidden = true; $('final').hidden = true; $('red').innerHTML = '';      // la gente y los mensajes se pintan en un solo sitio
   map.outline = null; map.setMode('politico'); map.setState(u.s, u.me); counsel(); render(); sheet(innerWidth >= 900);
   timer = { left: u.s.config.seconds, last: performance.now(), paused: false, hold: false }; alerts = []; u.taught = false; showAlert(); render();
+  for (const id of ['gente', 'ir-sala', 'abandonar']) $(id).hidden = !live(); $('pausa').disabled = live(); $('pausa').setAttribute('aria-label', live() ? 'Tiempo que queda de turno' : 'Pausar el reloj'); $('menu-nota').textContent = live() ? 'La partida vive en el servidor. Puedes salir y volver: mientras tanto, un regente cuida tu país.' : SAVED; paintGente();
   /* Encuadre inicial: tu país y los vecinos pequeños con frontera terrestre. Una isla se ve sola, con algo de mar alrededor */
   const next = [...new Set(M.HOME[u.me].flatMap(p => M.NEIGHBORS[p].filter(n => !n.sea).map(n => PROVINCES[n.id].origin)))].filter(c => c !== u.me && M.HOME[c].length < 9);
   map.focus([u.me, ...next].flatMap(c => M.HOME[c]), next.length ? 1.1 : 2);
   if (u.s.over) showEnd();
 }
+/* ───────── En línea ───────── La sala manda lo que pasa; aquí se pinta y se pide */
+function showSaved() {
+  const sv = loadSaved(), b = $('seguir'), seat = net.on && !net.remote && store.get(SEAT); b.dataset.act = seat && net.mode === 'linea' ? 'back' : 'resume'; b.hidden = net.mode === 'linea' ? !seat : !sv;
+  if (net.mode === 'linea') { if (seat) b.innerHTML = `<span>Volver a la sala ${seat.code}</span>`; } else if (sv) b.innerHTML = `${flag(sv.state.config.humans[0])}<span>${sv.state.over ? 'Seguir la partida' : 'Continuar'}, turno ${sv.state.over ? sv.state.over.turn + 1 : sv.state.turn}</span>`;
+}
+function nick() { net.name = tidyName($('ln-nombre')?.value ?? net.name); if (!net.name) { toast('Dinos cómo te llamas.', true); $('ln-nombre')?.focus(); return false; } store.set(NICK, { name: net.name }); return true; }
+async function refreshRooms() { const l = await lobby(); if (!l || net.room || net.mode !== 'linea' || !$('salas-lista')) return; net.rooms = l; $('salas-lista').innerHTML = roomList(l); }
+async function ask(what, body) { const r = await net.remote.act(what, body); if (!r.ok) toast(r.error, true); return r; }
+function sit(r) { if (!r.ok) return toast(r.error, true); join({ code: r.code, token: r.token }); }
+function join(seat) {
+  net.remote?.close(); net.heard = net.news = 0; store.set(SEAT, { code: seat.code, token: seat.token });
+  net.remote = new Remote({ ...seat, on: {
+    line(ok) { if (net.line !== ok) { net.line = ok; document.body.classList.toggle('corte', !ok); if (!ok) toast('Se cortó la conexión. Reintentando…', true); } },
+    room(room) { const was = net.room; net.room = u.room = room; hear(was); if (!room.playing) { if (screen !== 'inicio') showStart(); else { const c = net.remote.me; if (c && c !== u.me) { u.me = c; paintPick(); } paintLobby(was?.code !== room.code || was.playing); if (!c && !was) toast('Ese país ya tiene dueño. Elige otro.'); } } else if (screen === 'juego') { paintEnd(); paintGente(); if (u.open && u.tab === 'sala') patchRoom(); } else if (screen === 'final') paintFinal(); },
+    game(before) {
+      const s = net.remote.state; if (!before || screen === 'inicio' || (before.over && !s.over)) return begin(net.remote);
+      if (s.turn !== before.turn || (s.over && !before.over)) return screen === 'juego' && arrive(s.log.filter(e => e.id >= before.nextId && e.kind !== 'oferta'));
+      if (screen !== 'juego') return; u.s = s; map.setState(s, u.me); counsel(); if (u.sel && u.draft.kind !== (M.controller(s, u.sel) === u.me ? 'mover' : 'atacar')) resetDraft(); render();
+    },
+    out(why) { const said = { cerrada: 'La sala se cerró.', sacada: 'Te sacaron de la sala.', fuera: 'Ya no estás en esa sala.' }[why]; dropRoom(); showStart(); if (said) toast(said, true); } } });
+  net.line = true; net.remote.connect();
+}
+function dropRoom() { net.remote?.close(); net.remote = net.room = u.room = null; u.say = ''; u.to = ''; u.mute.clear(); net.news = net.heard = 0; net.shown = null; store.del(SEAT); document.body.classList.remove('corte'); Object.assign(opt, { difficulty: 'principiante', mode: 'clasica', setup: {} }, store.get(PREFS) ?? {}); opt.setup = clean(opt.setup); }
+function pauseRoom() { const { code, token } = net.remote; dropRoom(); store.set(SEAT, { code, token, away: true }); }
+/* Mensajes nuevos: se avisan si no se están viendo */
+function hear() {
+  const l = net.room.chat.filter(m => m.id > net.heard && m.from !== net.room.me && !u.mute.has(m.from)), first = !net.heard; net.heard = Math.max(net.heard, 1, ...net.room.chat.map(m => m.id)); if (first || !l.length || screen === 'inicio' || (u.open && u.tab === 'sala')) return;
+  net.news += l.length; const m = l.at(-1); toast(m.from ? `${m.name}${m.to ? ', solo a ti' : ''}: ${m.text.length > 90 ? m.text.slice(0, 88) + '…' : m.text}` : m.text);
+}
+function paintGente() { const e = $('gente').querySelector('em'); if (u.open && u.tab === 'sala') net.news = 0; e.hidden = !net.news; e.textContent = net.news > 9 ? '9+' : net.news; }
+/* «Terminar turno», en línea: se puede retirar mientras falte alguien */
+function paintEnd() { const left = n => (n === 1 ? 'Falta 1' : `Faltan ${n}`), b = $('terminar'), far = live(), done = far && u.host.done, dead = far && !u.s.countries[u.me].alive, n = far ? pendingOf(u.room) : 0; b.classList.toggle('hecho', done || dead); b.disabled = dead; b.lastElementChild.textContent = dead ? 'Solo miras' : done ? n ? left(n) : 'Cerrando…' : 'Terminar turno'; b.setAttribute('aria-label', done ? `Ya terminaste. ${left(n)}. Toca para seguir dando órdenes` : b.lastElementChild.textContent); }
+function paintFinal() { if (!live()) { $('otra').hidden = false; $('otra').firstElementChild.textContent = 'Nueva partida'; return; } const on = M.canGoOn(u.s, u.me) && leads(); $('sigue').hidden = !on; $('otra').firstElementChild.textContent = leads() ? 'Otra con la misma gente' : 'Salir de la sala'; }
+const endOfTalk = () => { const c = $('charla'); if (c) c.scrollTop = c.scrollHeight; };
+/* Repinta solo la gente y los mensajes: así no se interrumpe a quien está escribiendo */
+function patchRoom() { const g = $('gente-lista'), c = $('charla'); if (!g || !c || !u.room) return false; const low = c.scrollHeight - c.scrollTop - c.clientHeight < 40; g.innerHTML = folk(u.room, u); c.innerHTML = talk(u.room, u.mute); if (low) endOfTalk(); if (screen === 'juego') { const t = roomTitle(u), p = $('cabeza').querySelector('p'); if (u.tab === 'sala' && p) p.textContent = t.sub; paintGente(); } return true; }
+function patchLobby() { if (!patchRoom()) return paintLobby(true); paintMain(); paintFlags(); }
+function paintLobby(all = false) {
+  $('quien').hidden = !net.on; const far = net.on && net.mode === 'linea', el = $('red'), r = net.room, guest = !!r && !leads(); el.hidden = !far; for (const id of ['dificultad', 'partida']) { $(id).inert = guest; $(id).classList.toggle('ajena', guest); }
+  $('con-quien').hidden = !!r; $('con-quien').innerHTML = withWhom(net.mode); if (!far) return;
+  /* Quien no lleva la sala ve la dificultad y las reglas de quien la lleva */
+  if (guest) { const m = modeOf(r.setup); opt.difficulty = r.difficulty; if (JSON.stringify([m?.id ?? 'propia', r.setup, r.difficulty]) !== net.shown) { net.shown = JSON.stringify([m?.id ?? 'propia', r.setup, r.difficulty]); mode(m?.id ?? 'propia', m ? m.setup : r.setup); } } else net.shown = null;
+  if (all || !el.innerHTML || (!!$('charla') !== !!r)) { el.innerHTML = r ? `<h2>Sala de ${esc(r.people.find(x => x.boss).name)}</h2>${waiting(r, u)}` : portal(net); endOfTalk(); } else if (r) { patchRoom(); const h = el.querySelector('h2'); h.textContent = `Sala de ${r.people.find(x => x.boss).name}`; }
+  paintMain(); paintFlags();
+}
+
 /* Los ministros opinan una vez por situación; lo ya hecho se descarta al pintar */
 function counsel() { u.memo = {}; u.tips = !u.s.over && u.s.countries[u.me].alive && DIFFICULTIES[u.s.config.difficulty].advice ? advise(u.s, u.me) : []; }
 
@@ -88,24 +148,24 @@ function select(pid, { fly = false } = {}) {
 const VIEWS = {
   gabinete: [cabinetTitle, cabinetView], produccion: [() => ({ title: 'Producción', sub: 'Obras y mercado de recursos' }), productionView], hacienda: [() => ({ title: 'Hacienda', sub: 'Negocios y balance' }), treasuryView],
   desarrollo: [() => ({ title: 'Desarrollo', sub: 'Inversión e investigación' }), growthView], defensa: [() => ({ title: 'Defensa', sub: 'Ejército, aviación y flota' }), defenseView], cancilleria: [() => ({ title: 'Cancillería', sub: 'Tratados, favores y espías' }), foreignView],
-  hegemonia: [() => ({ title: 'Hegemonía', sub: u.s.endless ? 'Cuánto continente te falta' : 'Quién va ganando y por qué' }), hegemonyView], nacion: [() => ({ title: N(u.me), flag: u.me, sub: 'Tu carácter, tu habilidad y tu secreto' }), nationView], provincia: [provinceTitle, provinceView], pais: [countryTitle, countryView]
+  sala: [roomTitle, roomView], hegemonia: [() => ({ title: 'Hegemonía', sub: u.s.endless ? 'Cuánto continente te falta' : 'Quién va ganando y por qué' }), hegemonyView], nacion: [() => ({ title: N(u.me), flag: u.me, sub: 'Tu carácter, tu habilidad y tu secreto' }), nationView], provincia: [provinceTitle, provinceView], pais: [countryTitle, countryView]
 };
 const paintOf = () => (u.tab === 'provincia' && u.sel ? wallOf(M.controller(u.s, u.sel)) : u.tab === 'pais' ? wallOf(countryOf(u)) : u.tab === 'nacion' ? wallOf(u.me) : WALL[u.tab]);
 function render() {
   if (screen !== 'juego') return;
-  if (u.tab === 'provincia' && !u.sel) u.tab = 'gabinete';
+  if ((u.tab === 'provincia' && !u.sel) || (u.tab === 'sala' && !u.room)) u.tab = 'gabinete';
   u.orders = u.host.orders[u.me] ?? []; delete u.memo.asuntos; delete u.memo.consejos; u.dangers = u.s.over ? [] : M.dangers(u.s, u.me, u.orders);
   const s = u.s, body = $('cuerpo'), key = u.tab + (u.seg[u.tab] ?? '') + (u.tab === 'provincia' || u.tab === 'pais' ? (u.country ?? u.sel) : ''), top = body.dataset.key === key ? body.scrollTop : 0, [title, view] = VIEWS[u.tab], t = title(u), wall = paintOf(), panel = $('hoja');
   $('caja').innerHTML = topBar(u); $('carrera').innerHTML = race(u, $('carrera').clientWidth);
   panel.style.setProperty('--wall', wall); panel.style.setProperty('--on', inkOn(wall)); panel.dataset.tab = u.tab;
   $('cabeza').innerHTML = `${(u.tab === 'provincia' || u.tab === 'pais') && u.back ? `<button data-act="goback" aria-label="Volver">${icon('volver')}</button>` : ''}${t.flag ? flag(t.flag, 'xl') : ''}<div><h2>${t.title}</h2><p>${t.sub}</p>${t.tags?.length ? `<span class="tags">${t.tags.map(x => `<i>${x}</i>`).join('')}</span>` : ''}</div><button data-act="close" aria-label="Cerrar el panel">${icon('cerrar')}</button>`;
-  body.innerHTML = view(u); body.dataset.key = key; body.scrollTop = top;
+  if (!(u.tab === 'sala' && body.dataset.key === key && patchRoom())) { body.innerHTML = view(u); body.dataset.key = key; body.scrollTop = top; endOfTalk(); }
   $('calle').innerHTML = street(u);
   const n = nextMatter(u), b = $('siguiente'); b.innerHTML = n.html; b.className = n.hot ? 'hot' : ''; for (const k of Object.keys(b.dataset)) delete b.dataset[k]; Object.assign(b.dataset, n.data);
   map.sel = u.open && u.tab === 'provincia' ? u.sel : u.open && u.tab === 'produccion' ? u.build : null; map.orders = u.orders; map.targets = null; map.works = u.open && u.tab === 'produccion';
   if (map.sel && u.tab === 'provincia' && M.controller(s, u.sel) === u.me) map.targets = Object.fromEntries(M.NEIGHBORS[u.sel].filter(n => M.atWar(s, u.me, M.controller(s, n.id))).map(n => [n.id, 'ataque']));
   map.risks = Object.fromEntries(u.dangers.map(m => [m.pid, holdText(m.hold)]));
-  map.dirty = true; banner();
+  map.dirty = true; banner(); paintEnd(); paintGente(); u.host.sync?.();
 }
 /* En móvil la hoja tapa medio mapa: al abrirla o cerrarla se vuelve a encuadrar lo que se estaba mirando, salvo que el jugador haya movido la cámara */
 function sheet(open) { const was = u.open; u.open = open; document.body.classList.toggle('abierto', open); pads(); if (was !== open && innerWidth < 900 && map.lastFocus) map.focus(...map.lastFocus); }
@@ -116,7 +176,7 @@ function pads() {
   else { const top = Math.max(r('barra').bottom, $('aviso-meta').hidden ? 0 : r('aviso-meta').bottom) + 8; map.pad = wide ? { l: 64, r: u.open ? innerWidth - r('hoja').left + 10 : 14, t: top, b: innerHeight - r('calle').top + 6 } : { l: 8, r: 8, t: top, b: innerHeight - (u.open ? r('hoja').top : r('pie').top) + 6 }; }
 }
 let toastId; function toast(t, bad = false) { const e = $('toast'); e.textContent = t; e.className = bad ? 'bad on' : 'on'; clearTimeout(toastId); toastId = setTimeout(() => (e.className = ''), 3200); }
-const save = () => (u.s.over && !M.canGoOn(u.s, u.me) ? store.del(SAVE) : store.set(SAVE, u.host.save()));      // una partida ganada, por quien sea, se guarda: se puede seguir desde ahí
+const save = () => (live() ? u.host.sync() : u.s.over && !M.canGoOn(u.s, u.me) ? store.del(SAVE) : store.set(SAVE, u.host.save()));      // una partida ganada, por quien sea, se guarda: se puede seguir desde ahí
 function order(o) {
   const r = u.host.addOrder(u.me, o); if (!r.ok) { toast(r.error, true); return false; }
   u.orders = u.host.orders[u.me]; save(); return true;
@@ -135,19 +195,23 @@ function commit(kind) {
 }
 
 /* ───────── Turno ───────── */
-function endTurn() {
+async function endTurn() {
   if (screen !== 'juego' || u.s.over || timer.hold) return;
-  if (!u.host.finish(u.me)) return;
-  const { events } = u.host.resolve(); u.s = u.host.state; u.orders = u.host.orders[u.me] ?? [];
-  timer.left = u.s.config.seconds; timer.last = performance.now(); save();
-  map.setState(u.s, u.me, { events }); counsel(); resetDraft(); u.back = null; u.build = null; u.tab = 'gabinete'; u.seg.gabinete = 'asuntos'; if (innerWidth < 900) sheet(false); render();
+  if (live()) { if (!u.s.countries[u.me].alive) return; const r = await u.host.finish(u.me); if (!r.ok) toast(r.error, true); return; }
+  if (u.host.finish(u.me)) arrive(u.host.resolve().events);
+}
+/* Un turno nuevo, lo haya resuelto este navegador o el servidor */
+function arrive(events) {
+  u.s = u.host.state; u.orders = u.host.orders[u.me] ?? []; timer.left = u.s.config.seconds; timer.last = performance.now(); save();
+  map.setState(u.s, u.me, { events }); counsel(); resetDraft(); u.back = null; u.build = null; u.seg.gabinete = 'asuntos';
+  if (!(live() && u.open && u.tab === 'sala')) { u.tab = 'gabinete'; if (innerWidth < 900) sheet(false); } render();      // a quien está escribiendo un mensaje no se le cierra el panel
   if (u.s.over) return setTimeout(showEnd, map.calm ? 0 : 1900);
   /* Alguien está por ganar: el reloj espera a que se lea la alerta. Se avisa al llegar a la meta y otra vez en el último turno */
   alerts = M.claimants(u.s).filter(k => k.left === 1 || events.some(e => e.kind === 'aspirante' && e.who[0] === k.c)).map(k => k.c).sort((a, b) => (a === u.me) - (b === u.me));
   /* La primera vez que una provincia corre peligro serio se explica cómo defenderla. Después basta con los avisos */
   const first = !store.get(LEARNT) && !u.taught && u.dangers.find(m => m.hold < 0.65);
   if (first) { u.taught = true; alerts.push({ pid: first.pid }); }
-  if (alerts.length) { timer.hold = true; setTimeout(showAlert, map.calm ? 0 : 900); }
+  if (alerts.length) { timer.hold = true; setTimeout(showAlert, map.calm ? 0 : 900); } else if (timer.hold) showAlert();      // en línea puede llegar otro turno con una alerta abierta
   const fell = events.filter(e => e.kind === 'aspirante_cae').map(e => headline(e, u.me).title);
   const mine = events.filter(e => e.kind === 'batalla' && e.who.includes(u.me)), lost = mine.filter(e => e.defender === u.me && e.win).length, won = mine.filter(e => e.attacker === u.me && e.win).length;
   const said = lost || won || fell.length ? [[...fell, won && (won === 1 ? 'Conquistaste una provincia' : `Conquistaste ${won} provincias`), lost && (lost === 1 ? 'Perdiste una provincia' : `Perdiste ${lost} provincias`)].filter(Boolean).join(' · '), !!lost] : null;
@@ -156,14 +220,14 @@ function endTurn() {
 setInterval(() => {
   const now = performance.now(), dt = (now - timer.last) / 1000; timer.last = now;
   if (screen !== 'juego' || !u.s || u.s.over) return;
-  const free = !u.s.config.seconds, el = $('pausa');
-  if (!free && !timer.paused && !timer.hold && !document.hidden) timer.left -= Math.min(dt, 1.5);
+  const far = live(), free = !far && !u.s.config.seconds, el = $('pausa'); if (far) timer.left = u.host.left ?? 0;
+  if (!far && !free && !timer.paused && !timer.hold && !document.hidden) timer.left -= Math.min(dt, 1.5);
   el.querySelector('b').textContent = free ? '∞' : clock(Math.max(0, Math.ceil(timer.left))); el.classList.toggle('prisa', !free && timer.left <= 10 && !timer.paused);
   $('gasto').style.width = free ? '100%' : Math.max(0, 100 * timer.left / u.s.config.seconds) + '%';
-  if (!free && timer.left <= 0) { toast('Se acabó el tiempo: el turno termina con tus órdenes.'); endTurn(); }
+  if (!far && !free && timer.left <= 0) { toast('Se acabó el tiempo: el turno termina con tus órdenes.'); endTurn(); }
 }, 200);
 const clock = t => (t < 60 ? String(t) : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`);
-function pause(v = !timer.paused) { timer.paused = v; $('pausa').firstElementChild.outerHTML = icon(v ? 'sigue' : 'reloj'); $('pausa').setAttribute('aria-label', v ? 'Reanudar el reloj' : 'Pausar el reloj'); document.body.classList.toggle('pausa', v); }
+function pause(v = !timer.paused) { if (live()) return; timer.paused = v; $('pausa').firstElementChild.outerHTML = icon(v ? 'sigue' : 'reloj'); $('pausa').setAttribute('aria-label', v ? 'Reanudar el reloj' : 'Pausar el reloj'); document.body.classList.toggle('pausa', v); }
 
 /* ───────── Alerta de hegemonía ───────── */
 let alerts = [], later = null;
@@ -184,8 +248,8 @@ function banner() {
 let replay = null;
 function finalPads() { const box = $('final').getBoundingClientRect(); map.pad = innerWidth >= 900 ? { l: box.right + 8, r: 10, t: 10, b: 10 } : { l: 8, r: 8, t: 10, b: innerHeight - box.top + 6 }; }
 function showEnd() {
-  const s = u.s, o = s.over; screen = 'final'; document.body.dataset.screen = 'final'; save();
-  $('toast').className = ''; $('final').hidden = false; $('final-texto').innerHTML = ending(s, u.me); const on = M.canGoOn(s, u.me); $('sigue').hidden = !on; $('otra').classList.toggle('go', !on); map.risks = {}; map.works = false;
+  const s = u.s, o = s.over; screen = 'final'; document.body.dataset.screen = 'final'; if (!live()) save();
+  $('toast').className = ''; $('final').hidden = false; $('final-texto').innerHTML = ending(s, u.me); const on = M.canGoOn(s, u.me); $('sigue').hidden = !on; $('otra').classList.toggle('go', !on); paintFinal(); map.risks = {}; map.works = false;
   finalPads();
   const sl = $('linea'); sl.max = o.turn; sl.value = 0; map.sel = null; map.targets = null; map.orders = []; map.setMode('politico'); map.focus(Object.keys(PROVINCES), 1.04); playHistory();
 }
@@ -214,18 +278,18 @@ const ACT = {
     store.set(LEARNT, true); resetDraft(); render(); if (!d.p) $('cuerpo').querySelector('.def')?.scrollIntoView({ block: 'start' });
     const m = M.menace(u.s, u.me, pid, u.orders); toast(d.k === 'replegar' ? 'Repliegue ordenado.' : `${PROVINCES[pid].name}: ${!m || m.hold >= 1 ? 'a salvo este turno' : `${pc(m.hold)} de conservarla`}.`);
   }, more() { u.more = true; render(); },
-  propose(d) {
-    const r = u.host.command(u.me, { t: 'proponer', to: d.to, kind: d.kind, terms: d.t ? JSON.parse(decodeURIComponent(d.t)) : d.kind === 'paz' ? { winner: d.w || null } : d.kind === 'guerra' ? { against: d.a } : d.p ? { prov: d.p } : {} });
-    if (!r.ok) return toast(r.error, true);
+  async propose(d) {
+    const r = await u.host.command(u.me, { t: 'proponer', to: d.to, kind: d.kind, terms: d.t ? JSON.parse(decodeURIComponent(d.t)) : d.kind === 'paz' ? { winner: d.w || null } : d.kind === 'guerra' ? { against: d.a } : d.p ? { prov: d.p } : {} });
+    if (!r.ok) { toast(r.error, true); return live() && refresh(); } if (r.asked) { toast(`Propuesta enviada. La decide ${governs(u.room, d.to)?.name ?? 'una persona'}.`); return refresh(); }
     const why = r.verdict && [...r.verdict.factors].sort((a, b) => a[1] - b[1])[0];
     const loud = { prestamo: 'prestamo', credito: 'prestamo', secreto: 'complot', ultimatum: 'ultimatum' }[d.kind], told = loud && (r.accepted || d.kind === 'ultimatum') && u.host.state.log.findLast(e => e.kind === loud); if (told) { const h = headline(told, u.me); toast(`${h.title}.${d.kind === 'ultimatum' && !r.accepted ? ` Tienes hasta el turno ${told.until} para atacar.` : ''}`, !r.accepted); return refresh(); }
     const got = REQUEST[d.kind] && r.accepted && [...u.host.state.log].reverse().find(e => (e.kind === 'favor' || e.kind === 'promesa') && e.who[0] === d.to);
     toast(got ? headline(got, u.me).title + (got.kind === 'favor' ? `: ${String(got.n).replace('.', ',')}. Le debes un favor.` : '.') : r.accepted ? `${N(d.to)} acepta: ${TREATY[d.kind]}.` : `${N(d.to)} no acepta.${why && why[1] < 0 ? ` Lo que más pesó: ${why[0].toLowerCase()}.` : ''}`, !r.accepted); refresh();
   },
-  answer(d) { const hard = u.s.proposals.find(p => p.id === +d.id)?.kind === 'ultimatum', r = u.host.command(u.me, { t: 'responder', id: +d.id, accept: !!d.yes }); if (!r.ok) toast(r.error, true); else toast(hard ? (d.yes ? 'Cediste.' : 'Te negaste. Cuida la frontera.') : d.yes ? 'Aceptado.' : 'Rechazado.'); refresh(); },
+  async answer(d) { const hard = u.s.proposals.find(p => p.id === +d.id)?.kind === 'ultimatum', r = await u.host.command(u.me, { t: 'responder', id: +d.id, accept: !!d.yes }); if (!r.ok) toast(r.error, true); else toast(hard ? (d.yes ? 'Cediste.' : 'Te negaste. Cuida la frontera.') : d.yes ? 'Aceptado.' : 'Rechazado.'); refresh(); },
   /* Mandos que se resuelven en el acto: ayuda, coaliciones y mediación */
-  mando(d) {
-    const cmd = JSON.parse(decodeURIComponent(d.o)), r = u.host.command(u.me, cmd); if (!r.ok) { toast(r.error, true); return refresh(); }
+  async mando(d) {
+    const cmd = JSON.parse(decodeURIComponent(d.o)), r = await u.host.command(u.me, cmd); if (!r.ok) { toast(r.error, true); return refresh(); }
     const why = r.verdict && [...r.verdict.factors].sort((a, b) => a[1] - b[1])[0];
     if (cmd.t === 'ayuda') toast(`Ayuda enviada a ${N(cmd.to)}.`); else if (cmd.t === 'coalicion') toast(`Nace «${r.bloc.name}» con ${listOf(r.joined.map(N))}.`); else if (cmd.t === 'unirse') toast('Ya formas parte de la coalición.');
     else toast(r.accepted ? `${N(cmd.a)} y ${N(cmd.b)} firman la paz gracias a ti.` : `${N(r.no)} no quiere la paz.${why?.[1] < 0 ? ` Lo que más pesó: ${why[0].toLowerCase()}.` : ''}`, !r.accepted);
@@ -262,10 +326,22 @@ const ACT = {
   paste() { const x = fromCode($('ed-pegar').value); if (!x) return toast('Ese código no es de una partida de Hegemonía.', true); ed.name = x.name; edit(x.setup); toast(`Cargada: «${x.name}». Guárdala si quieres conservarla.`); },
   resume() { const h = loadSaved(); if (h) { h.goOn(h.state.config.humans[0]); begin(h); } },
   /* Cuando alguien gana: seguir sin meta y cerrarla cuando se quiera */
-  goon() { clearInterval(replay); if (!u.host.goOn(u.me)) return; begin(u.host); save(); toast('Sin meta: conquista el continente o ciérrala desde el menú.'); },
-  retire() { $('menu').hidden = true; if (timer.hold || !u.host.retire(u.me)) return; u.s = u.host.state; u.orders = []; render(); showEnd(); },
-  again() { clearInterval(replay); showStart(); }, replay: playHistory,
-  menu() { $('toast').className = ''; $('cerrar').hidden = !M.canRetire(u.s); $('menu').hidden = !$('menu').hidden; }, quit() { $('menu').hidden = true; showStart(); }
+  goon() { clearInterval(replay); if (live()) return ask('seguir'); if (!u.host.goOn(u.me)) return; begin(u.host); save(); toast('Sin meta: conquista el continente o ciérrala desde el menú.'); },
+  retire() { $('menu').hidden = true; if (live()) return ask('cerrar'); if (timer.hold || !u.host.retire(u.me)) return; u.s = u.host.state; u.orders = []; render(); showEnd(); },
+  again() { clearInterval(replay); if (live()) return leads() ? ask('otra') : ACT.leaveroom(); showStart(); }, replay: playHistory,
+  menu() { $('toast').className = ''; $('cerrar').hidden = !M.canRetire(u.s) || (live() && !leads()); $('menu').hidden = !$('menu').hidden; }, quit() { $('menu').hidden = true; if (live()) pauseRoom(); showStart(); },
+  /* Con otras personas */
+  whom(d) { net.mode = d.k; paintLobby(true); showSaved(); paintMain(); if (d.k === 'linea') refreshRooms(); },
+  openness(d) { net.open = !!d.v; if (leads()) ask('reglas', { open: net.open }); paintLobby(true); },
+  async newroom() { if (!nick()) return; sit(await openRoom({ name: net.name, c: u.me, open: net.open, difficulty: opt.difficulty, setup: opt.setup })); },
+  entercode() { net.code = $('ln-codigo').value.trim().toUpperCase(); if (!/^[A-Z0-9]{5}$/.test(net.code)) { toast('El código son cinco letras o números.', true); return $('ln-codigo').focus(); } ACT.entersala({ k: net.code }); },
+  async entersala(d) { if (!nick()) return; sit(await enterRoom(d.k, { name: net.name, c: u.me })); },
+  startroom() { ask('empezar'); }, pickland() { $('paises').scrollIntoView({ block: 'start', behavior: map.calm ? 'auto' : 'smooth' }); }, kick(d) { ask('sacar', { id: +d.id }); }, back() { const x = store.get(SEAT); if (x) { net.mode = 'linea'; join(x); } },
+  async leaveroom() { const r = net.remote; if (!r) return showStart(); await r.act('salir'); dropRoom(); showStart(); },
+  async desert() { $('menu').hidden = true; await ACT.leaveroom(); toast('Dejaste la partida.'); },
+  async invite() { const url = `${location.origin}${location.pathname}?sala=${net.room.code}`, text = `Te reto en Hegemonía. Sala ${net.room.code}: ${url}`; try { await navigator.clipboard.writeText(text); toast('Invitación copiada. Pégala donde quieras.'); } catch { toast(`Comparte este código: ${net.room.code}`); } },
+  room() { $('menu').hidden = true; if (u.open && u.tab === 'sala') return ACT.close(); u.tab = 'sala'; u.back = null; sheet(true); render(); },
+  mute(d) { const id = +d.id; u.mute.has(id) ? u.mute.delete(id) : u.mute.add(id); screen === 'inicio' ? patchLobby() : render(); }
 };
 function refresh() { u.s = u.host.state; map.setState(u.s, u.me); counsel(); save(); resetDraft(); render(); }
 function heed(t, quiet = false) {
@@ -273,10 +349,15 @@ function heed(t, quiet = false) {
   for (const o of t.orders) { if (u.host.orders[u.me].some(x => JSON.stringify(x) === JSON.stringify(o))) continue; const r = u.host.addOrder(u.me, o); if (!r.ok) { u.host.orders[u.me] = before; u.orders = before; if (!quiet) toast(r.error, true); return false; } }
   u.orders = u.host.orders[u.me]; delete u.memo.consejos; save(); return true;
 }
+document.addEventListener('submit', async e => {
+  e.preventDefault(); if (e.target.id !== 'habla') return; const text = $('dice').value.trim(); if (!text) return; const to = +($('para')?.value || 0) || null;
+  u.say = ''; $('dice').value = ''; const r = await net.remote.act('mensaje', { text, to }); if (!r.ok) { toast(r.error, true); if (!$('dice').value) $('dice').value = u.say = text; }
+});
+document.addEventListener('input', e => { if (e.target.id === 'dice') u.say = e.target.value; else if (e.target.id === 'ln-nombre') net.name = tidyName(e.target.value); else if (e.target.id === 'ln-codigo') net.code = e.target.value.trim().toUpperCase(); });
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) { if (!$('menu').hidden) $('menu').hidden = true; return; }
   if (b.disabled) return;
-  if (b.dataset.confirm && armed !== b) { armed = b; b.classList.add('armed'); b.firstElementChild.textContent = b.dataset.confirm; setTimeout(() => { if (armed === b) { armed = null; if (b.isConnected) screen === 'inicio' ? $('editor').hidden || paintEditor() : render(); } }, 4000); return; }
+  if (b.dataset.confirm && armed !== b) { armed = b; b.classList.add('armed'); const said = b.firstElementChild.textContent; b.firstElementChild.textContent = b.dataset.confirm; setTimeout(() => { if (armed !== b) return; armed = null; b.classList.remove('armed'); b.firstElementChild.textContent = said; }, 4000); return; }
   armed = null; ACT[b.dataset.act]?.(b.dataset);
 });
 $('editor').addEventListener('change', e => {
@@ -284,6 +365,7 @@ $('editor').addEventListener('change', e => {
   const k = { ...ed.setup.countries?.[c] }; if (e.target.dataset.k === 'role') { delete k.role; delete k.difficulty; if (v) k[v === 'neutral' ? 'role' : 'difficulty'] = v; } else if (v) k.personality = v; else delete k.personality;
   edit({ ...full(ed.setup), countries: { ...ed.setup.countries, [c]: k } });
 });
+document.addEventListener('change', e => { if (e.target.id === 'para') u.to = e.target.value; });
 $('cuerpo').addEventListener('change', e => { const k = { blanco: 'target', presa: 'prey' }[e.target.id]; if (k) { u[k] = e.target.value; render(); } });
 $('linea').addEventListener('input', e => { clearInterval(replay); historyAt(+e.target.value); });
 addEventListener('resize', () => { screen === 'final' ? finalPads() : pads(); if (screen !== 'juego') map.focus(Object.keys(PROVINCES), 1.04, true); else if (screen === 'juego') render(); });
@@ -298,3 +380,10 @@ addEventListener('keydown', e => {
 for (const el of document.querySelectorAll('[data-i]')) if (!el.dataset.act || el.dataset.i.length > 2) el.insertAdjacentHTML('afterbegin', icon(el.dataset.i));
 document.fonts?.ready.then(() => (map.dirty = true));
 showStart();
+/* Si la página la sirve un servidor de Hegemonía, se puede jugar con otras personas. Una invitación abre la sala; quien ya estaba en una vuelve a ella */
+lobby().then(list => {
+  if (!list) return; net.on = true; net.rooms = list; const code = new URLSearchParams(location.search).get('sala'), seat = store.get(SEAT);
+  if (code) { net.code = code.trim().toUpperCase().slice(0, 5); net.mode = 'linea'; history.replaceState(null, '', location.pathname); }
+  if (screen === 'inicio') paintLobby(true); paintMain(); showSaved(); if (seat && !seat.away && (!code || seat.code === net.code)) { net.mode = 'linea'; join(seat); }
+});
+setInterval(() => { if (screen === 'inicio' && net.mode === 'linea' && !net.room && !document.hidden) refreshRooms(); }, 8000);

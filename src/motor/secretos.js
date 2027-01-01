@@ -30,11 +30,12 @@ export const SECRET_RULES = {
 };
 const IDS = Object.keys(SECRET_RULES);
 
-/* Reparto: cada país recorre la lista desde un punto propio y se queda con el primero que le encaja y que tiene menos gente */
+/* sealed: clave que el servidor se guarda en las partidas en línea. Con la otra, cualquiera podría repetir el reparto en su casa.
+   Reparto: cada país recorre la lista desde un punto propio y se queda con el primero que le encaja y que tiene menos gente */
 export function dealSecrets(s) {
   const used = {};
   for (const c of COUNTRY_IDS) {
-    const at = keyed(`${c}/${s.config.seed}/${s.config.variant}`) % IDS.length, list = IDS.map((_, i) => IDS[(at + i * 5) % IDS.length]);
+    const at = keyed(`${c}/${s.config.sealed ?? s.config.seed}/${s.config.variant}`) % IDS.length, list = IDS.map((_, i) => IDS[(at + i * 5) % IDS.length]);
     const fit = list.map(id => ({ id, x: SECRET_RULES[id].give(c) })).filter(o => o.x).sort((a, b) => (used[a.id] || 0) - (used[b.id] || 0));
     s.countries[c].secret = { id: fit[0].id, ...fit[0].x, done: secretsOn(s) ? null : -1 }; used[fit[0].id] = (used[fit[0].id] || 0) + 1;
   }

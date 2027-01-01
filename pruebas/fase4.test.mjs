@@ -88,7 +88,7 @@ test('diplomacia y avances: lo que se apaga deja de poder hacerse', () => {
   for (const e of [M.sanctionCheck(q, 'COL', 'VEN'), M.foundCheck(q, 'COL', 'BRA'), M.demandCheck(q, 'COL', 'VEN', { want: 'tributo' })]) assert.match(e, /no hay sanciones/); assert.match(M.opCheck(q, 'COL', 'informe', 'VEN'), /no hay espionaje/); assert.match(M.powerCheck(q, 'COL'), /no hay habilidades/);
   q.countries.COL.dev = Object.fromEntries(B.areas.map(a => [a, 3])); assert.equal(M.studyCheck(q, 'COL', 'eco0'), null); assert.match(M.studyCheck(q, 'COL', 'tie0'), /no se investiga/);
   let s = game({ summit: false }); for (let i = 0; i < 9; i++) { s = turn(s); assert.equal(s.summit, null); }
-  const has = pride => Object.keys(M.mods(game({ pride }), 'COL')).sort(), g = Object.keys(NATIONS.COL.good.mods), b = Object.keys(NATIONS.COL.bad.mods); assert.deepEqual(has('todo'), [...new Set([...g, ...b])].sort()); assert.deepEqual(has('ventajas'), [...g].sort()); assert.deepEqual(has('desventajas'), [...b].sort()); assert.deepEqual(has('nada'), []);
+  const has = pride => { const s = game({ pride }); s.config.boon = null; return Object.keys(M.mods(s, 'COL')).sort(); }, g = Object.keys(NATIONS.COL.good.mods), b = Object.keys(NATIONS.COL.bad.mods); assert.deepEqual(has('todo'), [...new Set([...g, ...b])].sort()); assert.deepEqual(has('ventajas'), [...g].sort()); assert.deepEqual(has('desventajas'), [...b].sort()); assert.deepEqual(has('nada'), []);
 });
 test('rivales: dificultad, temperamento y papel propios de cada país', () => {
   const s = game({ countries: { BRA: { difficulty: 'extremo', personality: 'comercial' }, PER: { role: 'neutral' } }, margin: 40 }), ai = c => s.countries[c].ai;
@@ -122,4 +122,8 @@ test('partidas listas: se juegan enteras, sin órdenes rechazadas, y siempre se 
     const s = h.state, g = Host.load(h.save()); assert.deepEqual(g.state.config, s.config); g.finish('URY'); g.resolve(); h.finish('URY'); h.resolve(); assert.equal(M.stateHash(g.state), M.stateHash(h.state), m.id);
     const wars = s.log.filter(e => e.kind === 'guerra' || e.kind === 'traicion').length; if (m.id === 'fria') assert.equal(wars, 0); if (m.id === 'sola') assert.ok(!s.log.some(e => ['cumbre', 'sancion', 'coalicion', 'ultimatum'].includes(e.kind) || (e.kind === 'tratado' && e.treaty !== 'comercio'))); assert.equal(rule(s, 'victory'), m.setup.victory ?? 'puntos');
   }
+});
+test('regla «los aliados ganan juntos»: cuentan los aliados de siempre, no los del último turno', () => {
+  const win = setup => { const s = give(game({ share: 0.3, ...setup }), 'COL', ['BRA', 'MEX', 'ARG'].flatMap(c => M.HOME[c])); s.turn = 20; for (const [c, since] of [['ECU', 5], ['PER', 18]]) Object.assign(M.rel(s, 'COL', c), { treaty: 'alianza', since }); M.checkVictory(s); return s; };
+  const s = win({ shared: true }), t = win({}); assert.deepEqual([s.over.winner, s.over.with], ['COL', ['ECU']]); assert.equal(t.over.with, undefined); assert.deepEqual(s.log.at(-1).who, ['COL', 'ECU']); assert.match(headline(s.log.at(-1), 'BRA').title, /Colombia y Ecuador ganan la partida juntos/); assert.equal(clean({ shared: true }).shared, true);
 });
